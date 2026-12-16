@@ -8,6 +8,8 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [1.0.0-beta.3] - 2026-12-16
+
 ### Added
 
 - Mouse Steering & Flying, off by default: hold the left mouse button in a
@@ -16,8 +18,32 @@ in the VODKA builds it is forked from, are kept in
 - Aircraft Roll Left and Roll Right keys, in the app and in F10 › Controls.
 - The exported settings file carries your key binds too. Named profiles
   still leave keys alone.
+- `scripts\bench.ps1` comes with every release, to measure a run and share
+  its summary. It records the game's video memory on any card, not only
+  NVIDIA, and ends its summary with the figures a PortWatch Lab report asks
+  for.
+- Settings › Upscaling › Apply Lab settings sets the setup PortWatch Lab
+  scores every build at: 1440p upscaled to a 4K output with DLSS or FSR on
+  Quality, the Series X picture with ray tracing, no frame generation and a
+  120 FPS cap.
+- Settings › Controller lists the connected controllers: DualSense,
+  DualSense Edge, both DualShock 4 models and Sony's wireless adapter, Xbox
+  controllers and others, with USB or Bluetooth.
+- The Saves page finds saves from 20 other ports: VODKA and vodka-rdna,
+  LarpCity, Victory, ReVIctory, ReVive, Darner, JustCity, Mandy, kestrel-next,
+  Leila, DarlingLucia, Whiskey and portable copies named after a port.
+- The Mods page has an install guide and a link to PortWatch's mod list.
+- Game starts set `VICEHOOK_GAME_DIR`, so ViceHook mods find the game's
+  pictures without VODKA's settings file.
 
 ### Changed
+
+- A mod's `.zip` keeps its own folders: its `mods` folder when it has one,
+  otherwise the folder of its top plugin. Installers, scripts and loose
+  readme files are left out, and VISE archives point to their own
+  installer.
+- The On-Screen Button Prompts setting explains that Auto follows the
+  device you use last, and its Auto choice is no longer labelled PC.
 
 - Vehicles, aircraft and the phone follow GTA V's keys: E sounds the horn
   while driving and stays Interact on foot, the middle mouse button opens
@@ -127,6 +153,7 @@ First Moonshine release, forked from VODKA 0.7.6.
 
 - Upstream's donation, chat and mirror links, and its update checks.
 
-[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.2...HEAD
+[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.3...HEAD
+[1.0.0-beta.3]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.2...v1.0.0-beta.3
 [1.0.0-beta.2]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.1...v1.0.0-beta.2
 [1.0.0-beta.1]: https://github.com/drmemez/Moonshine/releases/tag/v1.0.0-beta.1
