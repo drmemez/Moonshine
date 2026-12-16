@@ -5,17 +5,19 @@ import type { Bindings } from '../../types'
 export const bindingDefaults: Omit<Bindings, 'enabled' | 'keys'> = {
   sensitivity: 0.135, nativeAim: true, aimSensitivity: 0.0015, invertY: false,
   menuMouse: true, prompts: 'auto', keyboardDriving: true, vehicleAutoCenter: 'auto',
-  nativeActions: true, autoPadLayout: true, menuTabKeys: true, wheelWeaponSwitch: true, sprintMode: 'tap',
+  nativeActions: true, autoPadLayout: true, menuTabKeys: true, wheelWeaponSwitch: true, mouseSteering: false,
+  layoutVersion: 2, sprintMode: 'tap',
 }
 
 export const defaultKeys: Bindings['keys'] = {
   MoveUp: ['W'], MoveDown: ['S'], MoveLeft: ['A'], MoveRight: ['D'], Sprint: [],
   RT: ['Mouse1'], LT: ['Mouse2'], A: ['Shift', 'Enter'], B: ['R', 'Backspace'],
-  X: ['Space', 'X'], Y: ['F'], LB: ['Tab'], RB: ['Q', 'Mouse5'], LS: ['Ctrl'], RS: ['C', 'Mouse3'],
-  Menu: ['Esc'], View: ['V', 'P'], DpadUp: ['Up'], DpadDown: ['Down'], DpadLeft: ['Left'], DpadRight: ['E', 'Right'],
+  X: ['Space', 'X'], Y: ['F'], LB: ['Tab'], RB: ['Q', 'Mouse5'], LS: ['Ctrl'], RS: ['C'],
+  Menu: ['Esc'], View: ['V', 'P'], DpadUp: ['Up', 'Mouse3'], DpadDown: ['Down', 'Z'], DpadLeft: ['Left'], DpadRight: ['E', 'Right'],
   Headlights: ['H'], QuickThrow: ['G'], SwitchShoulder: ['X'], Dive: ['Ctrl'], VehicleAim: ['Mouse2'],
-  Horn: ['N'], Handbrake: ['Space'], AircraftYawLeft: ['Q'], AircraftYawRight: ['E'],
-  AircraftPitchForward: ['Shift'], AircraftPitchBack: ['Ctrl'], AircraftGear: ['G'], Focus: ['CapsLock', 'Mouse4'],
+  Horn: ['E'], Handbrake: ['Space'], AircraftYawLeft: ['A'], AircraftYawRight: ['D'],
+  AircraftPitchForward: ['Num8'], AircraftPitchBack: ['Num5'], AircraftRollLeft: ['Num4'], AircraftRollRight: ['Num6'],
+  AircraftGear: ['G'], Focus: ['CapsLock', 'Mouse4'],
   RightStickMouse: ['Alt'], LookUp: ['I'], LookDown: ['K'], LookLeft: ['J'], LookRight: ['L'],
 }
 
@@ -48,7 +50,8 @@ export const actionContexts: Record<string, string[]> = {
   DpadLeft: navigation, DpadRight: navigation,
   Headlights: driving, QuickThrow: onFoot, SwitchShoulder: ['aim'], Dive: ['swim'], VehicleAim: driving,
   Horn: driving, Handbrake: ['vehicle'], AircraftYawLeft: ['aircraft'], AircraftYawRight: ['aircraft'],
-  AircraftPitchForward: ['aircraft'], AircraftPitchBack: ['aircraft'], AircraftGear: ['aircraft'],
+  AircraftPitchForward: ['aircraft'], AircraftPitchBack: ['aircraft'], AircraftRollLeft: ['aircraft'],
+  AircraftRollRight: ['aircraft'], AircraftGear: ['aircraft'],
   Focus: gameplay, RightStickMouse: ['stick'], LookUp: ['stick'], LookDown: ['stick'], LookLeft: ['stick'], LookRight: ['stick'],
 }
 
@@ -72,6 +75,17 @@ function codes(token: string): (number | string)[] {
 
 export type BindingConflict = { index: number; others: string[] }
 
+// In the seat they share, the game gives these actions the key: the horn wins
+// over pad buttons while driving (E is also D-Pad Right), and aircraft yaw over
+// the move keys in flight (A and D steer on the ground and yaw in the air).
+const padButtons = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LS', 'RS', 'Menu', 'View', 'DpadUp', 'DpadDown', 'DpadLeft', 'DpadRight']
+const overrides: Record<string, string[]> = {
+  Horn: padButtons,
+  AircraftYawLeft: ['MoveLeft', 'MoveRight'],
+  AircraftYawRight: ['MoveLeft', 'MoveRight'],
+}
+const overridden = (a: string, b: string) => !!(overrides[a]?.includes(b) || overrides[b]?.includes(a))
+
 export function bindingConflicts(keys: Bindings['keys'], single: string[]): Map<string, BindingConflict[]> {
   const result = new Map<string, BindingConflict[]>()
   const slots = Object.entries(keys).flatMap(([action, list]) =>
@@ -80,6 +94,7 @@ export function bindingConflicts(keys: Bindings['keys'], single: string[]): Map<
     })))
   for (const slot of slots) {
     const others = slots.filter(other => other.action !== slot.action &&
+      !overridden(slot.action, other.action) &&
       slot.keys.some(code => other.keys.includes(code)) &&
       slot.contexts.some(ctx => other.contexts.includes(ctx)))
     if (!others.length) continue

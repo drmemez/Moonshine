@@ -8,6 +8,26 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+### Added
+
+- Mouse Steering & Flying, off by default: hold the left mouse button in a
+  car, boat or aircraft to steer or fly with the mouse, as in GTA V. Aiming
+  with the right button first keeps the left button for firing.
+- Aircraft Roll Left and Roll Right keys, in the app and in F10 › Controls.
+- The exported settings file carries your key binds too. Named profiles
+  still leave keys alone.
+
+### Changed
+
+- Vehicles, aircraft and the phone follow GTA V's keys: E sounds the horn
+  while driving and stays Interact on foot, the middle mouse button opens
+  the phone, Z holds Quick Navigation, and aircraft yaw on A and D, pitch
+  on Numpad 8 and 5 and roll on Numpad 4 and 6. Look behind is C alone.
+  Key files from earlier versions move to the new keys once; keys you
+  changed yourself stay.
+- While driving, D-Pad Right prompts show the right arrow, since E is the
+  horn there.
+
 ## [1.0.0-beta.2] - 2026-12-16
 
 ### Added

@@ -267,6 +267,10 @@ pub(super) fn build(
             .ok()
         };
         if let Some(bindings) = bindings_file {
+            // Older files move to the current key layout once (GTA V defaults).
+            if write {
+                let _ = crate::bindings::upgrade_file(&bindings);
+            }
             child.env("LARP_MNK_BINDINGS", bindings);
         }
         child.env("LARP_OVERLAY_THEME", overlay_theme_env(&config.theme));

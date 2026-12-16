@@ -253,6 +253,10 @@ export interface Bindings {
   autoPadLayout: boolean
   menuTabKeys: boolean
   wheelWeaponSwitch: boolean
+  /** Hold the left mouse button in a vehicle to steer or fly with the mouse. */
+  mouseSteering: boolean
+  /** bindings.ini `LayoutVersion`; files of an older layout move to GTA V's keys once. Round-tripped only. */
+  layoutVersion: number
   sprintMode: SprintMode
   keys: Record<string, string[]>
 }

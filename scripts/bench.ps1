@@ -13,7 +13,8 @@ summary when the build can tell. Real frames only: this build never generates fr
 .PARAMETER Label
 A short name for the run, such as "city-drive-120".
 .PARAMETER Launcher
-The launcher to start. Defaults to Moonshine.exe beside this script.
+The launcher to start. Defaults to Moonshine.exe beside this script, or one folder up (a release
+keeps this script in scripts\).
 .PARAMETER Summarize
 Only rebuild the summary of an existing run folder.
 .PARAMETER CpuProfile
@@ -45,8 +46,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-if (-not $Launcher) { $Launcher = Join-Path $here 'Moonshine.exe' }
-if (-not $OutDir) { $OutDir = Join-Path $here 'benchmarks' }
+if (-not $Launcher) {
+    $Launcher = Join-Path $here 'Moonshine.exe'
+    $up = Join-Path (Split-Path -Parent $here) 'Moonshine.exe'
+    if (-not (Test-Path -LiteralPath $Launcher) -and (Test-Path -LiteralPath $up)) { $Launcher = $up }
+}
+if (-not $OutDir) { $OutDir = Join-Path (Split-Path -Parent $Launcher) 'benchmarks' }
 $invariant = [Globalization.CultureInfo]::InvariantCulture
 
 function Get-Percentile([double[]]$sorted, [double]$q) {

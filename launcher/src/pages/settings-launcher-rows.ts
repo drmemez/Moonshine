@@ -8,9 +8,10 @@ import { t } from '../i18n'
 import { flushSettingWrites, saveConfig } from '../persistence'
 import { el, tx } from '../render'
 import { state } from '../state'
-import type { Config, Values } from '../types'
+import type { Bindings, Config, Values } from '../types'
 import { esc, renderSwitch } from '../ui'
 import { views } from '../views'
+import { persistBindings, refreshBindings } from './keybinds'
 
 let savingWindowState: boolean | undefined
 let editingShortcut = false
@@ -21,7 +22,7 @@ let listingProfiles = false
 let profileDraft = ''
 let profilePick = ''
 
-type Imported = { config: Config; game: Values }
+type Imported = { config: Config; game: Values; keys?: Bindings | null }
 
 export function renderLauncherRows(): string {
   const checked = savingWindowState ?? state.config.rememberWindowState ?? true
@@ -49,7 +50,7 @@ export function renderLauncherRows(): string {
     <div class="setting-row" data-row-key="settingsFile">
       <div class="setting-info">
         <span class="setting-label" id="settings-file-label">${tx('Settings file')}</span>
-        <p class="setting-desc">${tx('Carry Moonshine\'s and the game\'s settings to a new install or another PC. Folders stay as they are.')}</p>
+        <p class="setting-desc">${tx('Carry Moonshine\'s and the game\'s settings and your key binds to a new install or another PC. Folders stay as they are.')}</p>
       </div>
       <div class="setting-control-cell shortcut-actions" role="group" aria-labelledby="settings-file-label">
         <button type="button" class="btn sm" id="settings-export" data-transfer="export"${transferring ? ' disabled' : ''}>${tx('Export…')}</button>
@@ -119,8 +120,18 @@ async function applyImported(imported: Imported, changeLanguage: (value: string)
   }
   await saveConfig()
   await flushSettingWrites(done)
+  if (imported.keys) await applyImportedKeys(imported.keys, done)
   if (language !== state.config.language) await changeLanguage(language)
   else views.refreshSettingsViewPreservingFocus()
+}
+
+// The file's keys replace this PC's through the Keybinds tab's own save, which
+// keeps bindings.ini's on/off switch and refuses to write over newer edits.
+async function applyImportedKeys(keys: Bindings, done: string): Promise<void> {
+  if (!state.bindingsSource) await refreshBindings()
+  if (!state.bindingsSource) return
+  state.bindingsState = { ...keys, enabled: state.bindingsState?.enabled ?? keys.enabled }
+  await persistBindings(done)
 }
 
 function setTransferring(disabled: boolean): void {

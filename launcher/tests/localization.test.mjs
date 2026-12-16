@@ -825,7 +825,7 @@ test('Map / View stays rebindable and explains the camera shortcuts in every lan
   assert.equal(view.pad, 'View')
   assert.match(view.description, /View button.*open the map.*Quick Navigation.*D-Pad Down.*Space.*F7.*first-person/)
   const runtime = read('../../crates/larp-hle/src/modules/gameinput/mnk.rs').replaceAll('\r\n', '\n')
-  for (const [row, binding] of [[view, 'V, P'], [down, 'Down']]) {
+  for (const [row, binding] of [[view, 'V, P'], [down, 'Down, Z']]) {
     const meta = runtime.split('\n').find(line => line.includes('ControlMeta { key: "' + row.key + '"'))
     assert.ok(meta.includes(row.label) && meta.includes(row.description) && meta.includes('default_text: "' + binding + '"'))
     assert.ok(runtime.includes('\n' + row.key + ' = ' + binding + '\n'))
@@ -878,8 +878,10 @@ test('aircraft bindings match F10 defaults and have translated controls', async 
   const runtime = read('../../crates/larp-hle/src/modules/gameinput/mnk.rs').replaceAll('\r\n', '\n')
   const aircraft = keybindGroups.find(group => group.title === 'Vehicles & Aircraft').actions
   for (const [key, pad, binding] of [
-    ['AircraftPitchForward', 'LS Up', 'Shift'],
-    ['AircraftPitchBack', 'LS Down', 'Ctrl'],
+    ['AircraftPitchForward', 'LS Up', 'Num8'],
+    ['AircraftPitchBack', 'LS Down', 'Num5'],
+    ['AircraftRollLeft', 'LS Left', 'Num4'],
+    ['AircraftRollRight', 'LS Right', 'Num6'],
     ['AircraftGear', 'LS', 'G'],
   ]) {
     const rows = aircraft.filter(action => action.key === key)

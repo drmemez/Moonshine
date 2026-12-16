@@ -1,9 +1,11 @@
 //! The launcher's and the game's settings in one file, to carry to a new
-//! install or another PC. Folders and file paths stay with the PC they were
-//! picked on, so the file holds none and an import keeps the current ones.
+//! install or another PC, with the key binds when they could be read. Folders
+//! and file paths stay with the PC they were picked on, so the file holds none
+//! and an import keeps the current ones.
 //!
-//! Named profiles are the same files, kept in `profiles/` beside the
-//! launcher's config and named after the profile.
+//! Named profiles are the same files without the key binds, kept in
+//! `profiles/` beside the launcher's config and named after the profile:
+//! loading a graphics profile never moves keys.
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -13,6 +15,7 @@ use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    bindings::{self, Bindings},
     config::{self, Config, LaunchOptions, Theme},
     settings::{self, Values},
 };
@@ -35,6 +38,8 @@ struct Bundle {
     language: String,
     #[serde(default)]
     game: Values,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    keys: Option<Bindings>,
 }
 
 #[derive(Debug, Serialize)]
@@ -42,9 +47,11 @@ struct Bundle {
 pub struct Imported {
     pub config: Config,
     pub game: Values,
+    /// The file's key binds when it has some this build accepts.
+    pub keys: Option<Bindings>,
 }
 
-pub fn export(path: &Path, config: &Config) -> Result<()> {
+pub fn export(path: &Path, config: &Config, keys: Option<Bindings>) -> Result<()> {
     let game = config::data_dir(&config.paths.data_dir)
         .and_then(|dir| settings::load(&dir))
         .unwrap_or_default();
@@ -57,6 +64,7 @@ pub fn export(path: &Path, config: &Config) -> Result<()> {
         theme: config.theme.clone(),
         language: config.language.clone(),
         game,
+        keys,
     };
     let mut bytes = serde_json::to_vec_pretty(&bundle)?;
     bytes.push(b'\n');
@@ -85,7 +93,8 @@ fn read(text: &str, current: &Config) -> Result<Imported> {
     config.theme = bundle.theme;
     config.language = bundle.language;
     config.validate()?;
-    Ok(Imported { config, game: settings::known_changes(&bundle.game) })
+    let keys = bundle.keys.and_then(|keys| bindings::validate_and_normalize(keys).ok());
+    Ok(Imported { config, game: settings::known_changes(&bundle.game), keys })
 }
 
 fn profile_path(base: &Path, name: &str) -> Result<PathBuf> {
@@ -134,7 +143,7 @@ pub fn profiles(base: &Path) -> Vec<String> {
 pub fn save_profile(base: &Path, name: &str, config: &Config) -> Result<Vec<String>> {
     let path = profile_path(base, name)?;
     fs::create_dir_all(base.join(PROFILES)).with_context(|| format!("Could not create {}", base.join(PROFILES).display()))?;
-    export(&path, config)?;
+    export(&path, config, None)?;
     Ok(profiles(base))
 }
 
@@ -173,9 +182,10 @@ mod tests {
         from.theme.preset = "chalk".into();
         settings::save(dir.path(), &Values::from([("frame_rate".into(), "120".into())])).unwrap();
         let file = dir.path().join("Moonshine settings.json");
-        export(&file, &from).unwrap();
+        export(&file, &from, None).unwrap();
         let text = fs::read_to_string(&file).unwrap();
         assert!(!text.contains("elsewhere") && !text.contains("paths") && !text.contains("gameDir"));
+        assert!(!text.contains("keys"));
 
         let imported = import(&file, &current()).unwrap();
         assert_eq!(imported.config.launch.menu_fps, 45);
@@ -183,6 +193,24 @@ mod tests {
         assert_eq!(imported.config.paths.game_dir, PathBuf::from(r"C:\Games\here"));
         assert_eq!(imported.config.launch.mfg_unlocker, PathBuf::from(r"C:\Tools\here.dll"));
         assert_eq!(imported.game.get("frame_rate").map(String::as_str), Some("120"));
+        assert!(imported.keys.is_none());
+    }
+
+    #[test]
+    fn key_binds_travel_in_the_file_and_bad_ones_are_left_out() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut keys = Bindings::default();
+        keys.keys.insert("Horn".into(), vec!["H".into()]);
+        keys.mouse_steering = true;
+        let file = dir.path().join("Moonshine settings.json");
+        export(&file, &current(), Some(keys.clone())).unwrap();
+        let imported = import(&file, &current()).unwrap();
+        assert_eq!(imported.keys, Some(bindings::validate_and_normalize(keys).unwrap()));
+
+        let bad = r#"{"moonshineSettings":1,"launch":{},"theme":{},"language":"en",
+            "keys":{"sensitivity":0.1,"keys":{"Horn":["NoSuchKey"]}}}"#;
+        let imported = read(bad, &current()).unwrap();
+        assert!(imported.keys.is_none());
     }
 
     #[test]

@@ -499,7 +499,11 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
         {
             Some(clean)
         }
-        ("scripts", Some(file)) if file.as_os_str() == "get-runtimes.ps1" && iter.next().is_none() => Some(clean),
+        ("scripts", Some(file))
+            if iter.next().is_none() && matches!(file.as_os_str().to_str()?, "get-runtimes.ps1" | "bench.ps1") =>
+        {
+            Some(clean)
+        }
         ("licenses", Some(file)) if iter.next().is_none() && matches!(
             file.as_os_str().to_str()?, "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt" | "VI-Ultrawide-CREDITS.txt"
         ) => Some(clean),
@@ -854,6 +858,8 @@ mod tests {
             assert!(allowed_release_entry(path).is_none(), "{path:?}");
         }
         assert!(allowed_release_entry(r".\scripts\get-runtimes.ps1").is_some());
+        assert!(allowed_release_entry("scripts/bench.ps1").is_some());
+        assert!(allowed_release_entry("scripts/bench.ps1.").is_none());
     }
 
     use super::*;

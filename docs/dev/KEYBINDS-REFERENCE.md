@@ -1,6 +1,6 @@
 # KEYBINDS-REFERENCE
 
-GTA V's PC key layout, this build's current keys, and the proposed mapping between them. Nothing in the "Proposed" column ships until John approves it (brief section 9, step 4).
+GTA V's PC key layout, this build's current keys, and the proposed mapping between them. Nothing in the "Proposed" column ships until John approves it (brief section 9, step 4). The vehicle, aircraft, phone and radar changes were approved on 2026-12-16 and ship from 1.0.0-beta.3 (`LayoutVersion = 2`).
 
 ## Sources for GTA V's PC defaults
 
@@ -29,6 +29,7 @@ GTA V column: the Cfx table's PC default; "R" means Rockstar's article states it
 
 - **same**: already matches GTA V.
 - **proposed**: a change for John to approve.
+- **done**: approved and shipped.
 - **I1**: whether this game has the action is unknown until the control dump (milestone I1).
 - **check**: matches on paper, needs an in-game check.
 
@@ -51,15 +52,15 @@ GTA V column: the Cfx table's PC default; "R" means Rockstar's article states it
 | Weapon slots | INPUT_SELECT_WEAPON_* | 1 to 9 (R) | none | 1 to 9 by category, if the game has the actions | I1 |
 | Throw grenade | INPUT_THROW_GRENADE | G | G (native quick throw) | | same |
 | Detonate | INPUT_DETONATE | G | G (native) | | same |
-| Look behind | INPUT_LOOK_BEHIND | C | C, Mouse3 (RS) | | same |
+| Look behind | INPUT_LOOK_BEHIND | C | C (RS) | | same |
 | Change camera | INPUT_NEXT_CAMERA | V | V opens the map (View) | V to camera, if the game has a camera action apart from View | I1 |
 | Special ability | INPUT_SPECIAL_ABILITY_PC | Caps Lock (R) | Caps Lock, Mouse4 (Focus) | | same role |
 | Character switch | INPUT_CHARACTER_WHEEL | Left Alt (hold) (R: F5 to F8 pick directly) | Alt is "mouse as right stick" for minigames | Alt to character switch if the game has it; move "mouse as right stick" to another key | I1 |
-| Phone | INPUT_PHONE | Up arrow, middle mouse (R) | Up (D-pad up) | add middle mouse; Mouse3 then leaves look behind (C stays) | proposed |
+| Phone | INPUT_PHONE | Up arrow, middle mouse (R) | Up, middle mouse (D-pad up) | | done |
 | Phone navigate, select, back | INPUT_CELLPHONE_* | Arrows, Enter or left mouse, Backspace or right mouse (R) | Arrows, Enter (A), Backspace (B) | | check |
 | Interaction menu | INPUT_INTERACTION_MENU | M | none | M, if the game has the action | I1 |
 | Pause, map | INPUT_FRONTEND_PAUSE, _ALTERNATE | P, Esc | Esc (Menu), P (View, map) | | same effect |
-| Expand radar | INPUT_HUD_SPECIAL | Z | Down (D-pad down) | add Z | proposed |
+| Expand radar | INPUT_HUD_SPECIAL | Z | Down, Z (D-pad down: Quick Navigation in this game) | | done |
 | Melee light, heavy, block | INPUT_MELEE_ATTACK_LIGHT, _HEAVY, INPUT_MELEE_BLOCK | R, Q, Space | R (B), Shift (A), Space (X) | Q for heavy only in melee, if the game has a separate melee mode | I1 |
 | Skip cutscene | INPUT_SKIP_CUTSCENE | Enter, left mouse, Space | Enter (A) | | check |
 | Switch shoulder | none in GTA V | | X (native) | | this game only |
@@ -72,7 +73,7 @@ GTA V column: the Cfx table's PC default; "R" means Rockstar's article states it
 | Accelerate, brake | INPUT_VEH_ACCELERATE, _BRAKE | W, S | W, S (keyboard driving) | | same |
 | Steer | INPUT_VEH_MOVE_LR | A D | A D | | same |
 | Handbrake | INPUT_VEH_HANDBRAKE | Space | Space | | same |
-| Horn | INPUT_VEH_HORN | E | N | E in vehicles (E stays context on foot) | proposed |
+| Horn | INPUT_VEH_HORN | E | E while driving; E stays Interact on foot, and a driver's D-pad right prompts show the right arrow | | done |
 | Headlights | INPUT_VEH_HEADLIGHT | H | H (native) | | same |
 | Exit | INPUT_VEH_EXIT | F | F (Y) | | same |
 | Duck | INPUT_VEH_DUCK | X | X (pad X in vehicles) | | check |
@@ -80,20 +81,20 @@ GTA V column: the Cfx table's PC default; "R" means Rockstar's article states it
 | Cinematic camera | INPUT_VEH_CIN_CAM | R | R (B) | | check |
 | Look behind | INPUT_VEH_LOOK_BEHIND | C | C (RS) | | same |
 | Aim, fire | INPUT_VEH_AIM, _ATTACK | Right mouse, left mouse | Mouse2 (native vehicle aim), Mouse1 | | same |
-| Mouse steering | INPUT_VEH_MOUSE_CONTROL_OVERRIDE | Hold left mouse (R) | none | optional toggle, off by default | proposed |
+| Mouse steering | INPUT_VEH_MOUSE_CONTROL_OVERRIDE | Hold left mouse (R) | Hold left mouse, with Mouse Steering & Flying on (off by default); aiming first keeps the left button for fire | | done |
 
 ### Aircraft
 
 | Action | GTA V action | GTA V key | Today | Proposed | Status |
 |---|---|---|---|---|---|
 | Throttle | INPUT_VEH_FLY_THROTTLE_UP, _DOWN | W, S | W, S | | same |
-| Yaw | INPUT_VEH_FLY_YAW_LEFT, _RIGHT | A, D | Q, E | A, D in the GTA V preset | proposed |
-| Pitch | INPUT_VEH_FLY_PITCH_UP_ONLY, _DOWN_ONLY | Numpad 8, Numpad 5 (R) | Shift, Ctrl | Numpad 8, 5 in the GTA V preset | proposed |
-| Roll | INPUT_VEH_FLY_ROLL_LEFT_ONLY, _RIGHT_ONLY | Numpad 4, Numpad 6 (R) | A, D | Numpad 4, 6 in the GTA V preset | proposed |
+| Yaw | INPUT_VEH_FLY_YAW_LEFT, _RIGHT | A, D | A, D | | done |
+| Pitch | INPUT_VEH_FLY_PITCH_UP_ONLY, _DOWN_ONLY | Numpad 8, Numpad 5 (R) | Numpad 8, Numpad 5 | | done |
+| Roll | INPUT_VEH_FLY_ROLL_LEFT_ONLY, _RIGHT_ONLY | Numpad 4, Numpad 6 (R) | Numpad 4, Numpad 6 | | done |
 | Landing gear | INPUT_VEH_FLY_UNDERCARRIAGE | G | G | | same |
-| Mouse flying | INPUT_VEH_FLY_MOUSE_CONTROL_OVERRIDE | Hold left mouse (R) | none | optional toggle, off by default | proposed |
+| Mouse flying | INPUT_VEH_FLY_MOUSE_CONTROL_OVERRIDE | Hold left mouse (R) | Hold left mouse, with the same switch: mouse sideways rolls, forward and back pitch | | done |
 
-Today's flight keys (Q E yaw, A D roll, Shift Ctrl pitch) suit a keyboard without a numpad. They move to the Standard PC Shooter preset.
+The numpad keys need Num Lock on: with it off, Windows reports Numpad 8 as the up arrow, which opens the phone. The first layout's flight keys (Q E yaw, A D roll, Shift Ctrl pitch) suit a keyboard without a numpad; set them under Vehicles & Aircraft. A `bindings.ini` without a `LayoutVersion` line moves to these keys once, the next time the app reads it or starts the game; a key the player changed stays, and so does a new key that is already in use.
 
 ### Menus
 

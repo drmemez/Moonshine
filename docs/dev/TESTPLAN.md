@@ -71,8 +71,10 @@ Label: `input`. Spend about 30 seconds in each:
 - on foot: walk, sprint, jump, crouch, cover, aim, shoot, reload
 - weapon wheel (hold Tab)
 - phone (Up arrow)
-- a car: drive, handbrake, horn, headlights, radio
-- a boat, a motorbike or a plane if one is handy
+- a car: drive, handbrake, horn (E), headlights, radio; any partner prompt while driving should show the right arrow
+- the phone with the middle mouse button, and Quick Navigation by holding Z
+- a boat, a motorbike or a plane if one is handy; in a plane, A and D yaw, Numpad 8 and 5 pitch, Numpad 4 and 6 roll (Num Lock on)
+- Settings › Keybinds › Mouse Steering & Flying on, then in a car and a plane: hold the left button and move the mouse; aim with the right button and fire with the left
 - the map (P) and the pause menu (Esc)
 - any lockpick or minigame you meet
 
@@ -88,7 +90,7 @@ Run 2's route twice more, with the Optimizer set to Quiet (`city-quiet`), then C
 
 ## Optional: CPU profile (5 minutes)
 
-`.\bench.ps1 -Label city-profile -CpuProfile`, run 2's settings and route for 3 minutes. Send the folder: `profile.csv` is read here with this build's `moonshine-runtime.pdb`. The sampling slows the game a little, so its frame rate doesn't count.
+`.\bench.ps1 -Label city-profile -CpuProfile`, run 2's settings and route for 3 minutes, then 30 seconds in the pause menu (Esc) before you close the game: the menus still run near 30 and this shows what the game waits on there. Send the folder: `profile.csv` is read here with this build's `moonshine-runtime.pdb`. The sampling slows the game a little, so its frame rate doesn't count.
 
 ## Last: a fresh first start
 

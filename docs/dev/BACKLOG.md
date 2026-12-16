@@ -14,7 +14,7 @@ Measured in session 2 (`..\recordings\2026-12-16_1136`): 65-77 FPS in busy stree
 - [ ] Log: host view heap past slot 606,782 reads null on NVIDIA (title heap 1,245,184, host 1,000,000 less 393,216 list slots). Measure the highest slot the title writes in busy scenes (diagnostics build) before changing the split.
 - [ ] Log: indirect draws dropped once per signature while their pipeline is made (world load): confirm they draw once it is ready.
 - [ ] Log: root signature over 64 DWORDs (one pipeline made without promoted bindings), unordered and plain buffer views left null, rpcrt4.dll refused by the host policy: find what each costs the picture.
-- [ ] Menus: the pause and settings menus run at 30 (the title waits ~28 ms a frame for its own pacing); lift them to the in-world cap.
+- [ ] Menus: the pause and settings menus run at 30 (the title waits ~28 ms a frame for its own pacing); lift them to the in-world cap. Not the frame interval: the session log shows the title asking for 60 Hz and getting the 120 cap, with no menu cap, so the wait is inside the title. Next: a CPU profile with 30 s in the pause menu (TESTPLAN, CPU profile run).
 - [~] Menus: dragging across a row with the left button held steps it left or right, once per 1/80 of the window's width (sliders, option lists); Shift + wheel and a tilting wheel do the same. Presses and wheel steps now last two of the game's frames (16 ms at least, the old lengths at most), so the wheel steps about three times faster at 120 FPS. Still open: a click on a tab switching to it (needs the tab widgets found in the menus' code).
 - [~] Menus: Q and E switch tabs and the prompts say so, as in GTA V on PC. The LB and RB prompts show Q and E while those keys switch tabs (a menu look of their key caps), and Tab and Q again in the world.
 - [x] Rename: Moonshine everywhere a player sees it: `Moonshine.exe`, `moonshine-runtime.exe`, the folders and the package. Settings pointing at `vodka.exe` move over on their own.
@@ -75,7 +75,7 @@ Measured in session 2 (`..\recordings\2026-12-16_1136`): 65-77 FPS in busy stree
 - [x] F10 already had about 40 settings live, the frame-rate cap among them
 - [x] Menu cap, background cap and frame queue limit in F10, live; the launcher row shows F10's choice and replaces it when changed (7560998, 3e052f4)
 - [ ] Texture filtering in F10: needs the game's samplers made again at a change, so it is start-only for now
-- [ ] F9 overlay detail and performance overlay on/off in F10 (F9 itself already cycles them)
+- [x] Dropped: F9 overlay on/off and detail in F10. F9 switches it live and the app sets how it starts; a third saved copy in F10 would disagree with both
 - [x] Mouse in F10: hover selects, left and right click step the choice, the wheel scrolls, page names open their page (e2872bb). Waits on run 1 to be seen in game
 - [~] Every F10 row reachable and readable with mouse and controller. Read through: every row is reached by d-pad or stick with wrap-around, pages by the shoulders or left and right, A edits, B backs out; the mouse reaches the same (e2872bb). The four rows the launcher sets at launch (resolution, upscaler scale, frame rate on Linux pins, frame generation) now say to change them in the launcher. Waits on run 1 step 4 with a pad in hand
 
@@ -97,7 +97,7 @@ Measured in session 2 (`..\recordings\2026-12-16_1136`): 65-77 FPS in busy stree
 - [x] DD logo on the game's own window: taskbar button, title bar, Alt+Tab (e7bfc94)
 - [x] vodka.exe's own icon and version text: the logo in Explorer and on a pinned taskbar button, Doomsday in Task Manager
 - [x] Messages that named VODKA name Doomsday, 13 languages (7d8f8ef)
-- [ ] Carry the Doomsday look further: page headers, the Play page hero, the first-run screens
+- [x] Superseded: the Moonshine look (beta.1) covers page headers, the Play page and the first-run screens
 
 - [x] Rename to MemeZ Loader (short: MemeZ) (5df1e19). Superseded: the name is now Doomsday Launcher by MemeZ
 - [x] Remove the Ko-fi and Fluxer links and anything else asking for money (5df1e19)
@@ -113,7 +113,7 @@ Measured in session 2 (`..\recordings\2026-12-16_1136`): 65-77 FPS in busy stree
 - [x] Setup ends on a profile: the one picked, Custom (keep the settings as they are), or the recommended one, which is marked (889091a, 618e47c)
 - [x] Automatic resolution from the display at setup, and the Resolution menu marks the display size (889091a)
 - [x] Save and load named custom profiles (8033c63)
-- [x] Export and import launcher and game settings (2ff201d). Keybinds are not in the file yet
+- [x] Export and import launcher and game settings (2ff201d), key binds included; named profiles leave keys alone
 
 ## Mods
 
@@ -144,9 +144,9 @@ Measured in session 2 (`..\recordings\2026-12-16_1136`): 65-77 FPS in busy stree
 
 ## Release (after testing is signed off)
 
-- [ ] Only once everything else is done: rename the project folder to Doomsday Launcher, delete the GTA VI caches and prepared shaders, and delete the other VODKA build. Each is confirmed first, by name and size, because it cannot be undone. The packaging script takes VODKA's shader package and runtimes from that build, so they move into this project before it goes
+- [~] Rename the project folder (done: `Downloads\Moonshine`) and remove the other VODKA build (done, Recycle Bin, PROGRESS 51). Still open, only once everything else is done: delete the GTA VI caches and prepared shaders before the fresh first-start test. Confirmed first, by name and size, because it cannot be undone
 - [x] Dropped: a second copy of this build in VODKA's own look as a contribution. This is our own port
 
-- [ ] Private GitHub repo with every version as a tag. Nothing is pushed before you say so
-- [ ] Setup file (installer)
-- [ ] Source package. VODKA is GPL-3.0: anyone you give the build to must be able to get the source
+- [x] GitHub repo `drmemez/Moonshine` with every version as a tag (v1.0.0-beta.1, beta.2)
+- [x] Setup file (installer), published from beta.2
+- [x] Source with every release (GitHub's source archives of the tag). VODKA is GPL-3.0: anyone given the build must be able to get the source

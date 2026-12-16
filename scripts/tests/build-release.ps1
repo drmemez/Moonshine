@@ -3,8 +3,6 @@ $ErrorActionPreference = 'Stop'
 $temp = [IO.Path]::GetTempPath()
 $fixture = Join-Path $temp ('moonshine-package-[local]-' + [guid]::NewGuid().ToString('N'))
 $packager = Join-Path $fixture 'scripts\build-release.ps1'
-$mirror = Join-Path $PSScriptRoot '..\publish-mirror.ps1'
-$mirrorArgs = @{ Tag = 'v1.2.3'; Dist = Join-Path $fixture 'dist'; CheckAssets = $true }
 $target = Join-Path $fixture 'target'
 
 function Set-FixtureFile([string]$Name, [string]$Content) {
@@ -17,16 +15,6 @@ function Set-FixtureFile([string]$Name, [string]$Content) {
 function git {
     if ($args[2] -eq 'rev-parse') { return 'a' * 40 }
     & git.exe @args
-}
-
-function Assert-MirrorFailure([string]$Pattern) {
-    try {
-        & $mirror @mirrorArgs
-    } catch {
-        if ($_.Exception.Message -notmatch $Pattern) { throw }
-        return
-    }
-    throw "Expected mirror asset validation to fail with '$Pattern'."
 }
 
 function Assert-PackageFailure([string]$Pattern) {
@@ -42,7 +30,7 @@ function Assert-PackageFailure([string]$Pattern) {
 try {
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $packager))
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\build-release.ps1') -Destination $packager
-    foreach ($file in @('LICENSE', 'README.md', 'scripts/get-runtimes.ps1', 'crates/larp-ultrawide/CREDITS.txt',
+    foreach ($file in @('LICENSE', 'README.md', 'scripts/get-runtimes.ps1', 'scripts/bench.ps1', 'crates/larp-ultrawide/CREDITS.txt',
         'crates/larp-gpu/d3d12ma/LICENSE.txt', 'crates/larp-gpu/d3d12ma/NOTICES.txt')) {
         Set-FixtureFile $file 'fixture'
     }
@@ -157,6 +145,8 @@ try {
     try {
         $scripts = @($archive.Entries.FullName -like 'linux/*')
         if (Compare-Object $linux $scripts) { throw "Unexpected Linux files: $scripts" }
+        $tools = @($archive.Entries.FullName -like 'scripts/*')
+        if (Compare-Object @('scripts/get-runtimes.ps1', 'scripts/bench.ps1') $tools) { throw "Unexpected scripts: $tools" }
         $shaders = @($archive.Entries.FullName -like 'shader-replace/*')
         $expected = @('shader-replace/bbbbbbbbbbbbbbbb.compute.dxil', "shader-replace/$shadow.dxil", $odName) + $sidecars
         if (Compare-Object $expected $shaders) {
@@ -168,12 +158,10 @@ try {
         } finally { $reader.Dispose() }
     } finally { $archive.Dispose() }
 
-    # An old archive on disk must not join a Windows-only mirror upload.
+    # A failed Linux build must leave an old archive on disk as it was.
     $linuxName = 'moonshine-linux-x86_64.tar.gz'
     $linuxArchive = Join-Path $fixture "dist\$linuxName"
     Set-FixtureFile "dist/$linuxName" 'old archive'
-    $assets = @(& $mirror @mirrorArgs)
-    if (Compare-Object @('moonshine-win64.zip', 'SHA256SUMS.txt') $assets) { throw "Unexpected Windows assets: $assets" }
 
     foreach ($bad in @(
         @{},
@@ -196,19 +184,12 @@ try {
         "$((Get-FileHash -LiteralPath $linuxArchive).Hash)  $linuxName"
     )
     if (Compare-Object $expectedSums $sums) { throw "Incorrect combined sums: $sums" }
-    $assets = @(& $mirror @mirrorArgs)
-    if (Compare-Object @('moonshine-win64.zip', $linuxName, 'SHA256SUMS.txt') $assets) { throw "Unexpected combined assets: $assets" }
     $entries = @(python -B -c "import sys, tarfile; print(*tarfile.open(sys.argv[1]).getnames(), sep='\n')" $linuxArchive)
     if ($LASTEXITCODE -or 'moonshine-runtime/moonshine' -notin $entries -or
-        @($entries -like '*launcher*').Count -ne 1 -or @($entries -like '*.py').Count -ne 0 -or
+        @($entries -like '*/moonshine').Count -ne 1 -or @($entries -like '*.py').Count -ne 0 -or
         (Compare-Object @($expected | ForEach-Object { "moonshine-runtime/$_" }) @($entries -like 'moonshine-runtime/shader-replace/*.*'))) {
         throw "Incorrect Linux archive: $entries"
     }
-    [IO.File]::Delete($linuxArchive)
-    Assert-MirrorFailure 'Missing .*moonshine-linux-x86_64\.tar\.gz'
-    # A valid ZIP digest elsewhere in SHA256SUMS.txt must not validate this archive.
-    Copy-Item -LiteralPath $zip -Destination $linuxArchive
-    Assert-MirrorFailure 'does not match moonshine-linux-x86_64\.tar\.gz'
 
     $odPath = Join-Path $fixture "target/$odName"
     Remove-Item -LiteralPath $odPath

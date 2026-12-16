@@ -43,6 +43,8 @@ pub const ACTION_KEYS: &[&str] = &[
     "AircraftYawRight",
     "AircraftPitchForward",
     "AircraftPitchBack",
+    "AircraftRollLeft",
+    "AircraftRollRight",
     "AircraftGear",
     "Focus",
     "RightStickMouse",
@@ -81,9 +83,30 @@ const BACKFILL_ACTIONS: &[&str] = &[
     "AircraftYawRight",
     "AircraftPitchForward",
     "AircraftPitchBack",
+    "AircraftRollLeft",
+    "AircraftRollRight",
     "AircraftGear",
     "Focus",
     "RightStickMouse",
+];
+
+/// Files without a `LayoutVersion` line use the first layout, from before the
+/// GTA V defaults; `upgrade_layout` moves the keys it changed once.
+pub const LAYOUT_VERSION: u32 = 2;
+
+/// Layout 1's keys for the actions layout 2 changed. A file of layout 1 that
+/// leaves one of these out means these keys, as the game reads it.
+const LAYOUT1_KEYS: &[(&str, &[&str])] = &[
+    ("Horn", &["N"]),
+    ("AircraftYawLeft", &["Q"]),
+    ("AircraftYawRight", &["E"]),
+    ("AircraftPitchForward", &["Shift"]),
+    ("AircraftPitchBack", &["Ctrl"]),
+    ("AircraftRollLeft", &[]),
+    ("AircraftRollRight", &[]),
+    ("RS", &["C", "Mouse3"]),
+    ("DpadUp", &["Up"]),
+    ("DpadDown", &["Down"]),
 ];
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -119,6 +142,10 @@ pub struct Bindings {
     /// In menus Q is the previous tab and E the next, as in GTA V.
     pub menu_tab_keys: bool,
     pub wheel_weapon_switch: bool,
+    /// Hold the left mouse button in a car, boat or aircraft to steer or fly
+    /// with the mouse, as GTA V's mouse steering and mouse flying.
+    pub mouse_steering: bool,
+    pub layout_version: u32,
     pub sprint_mode: String,
     pub keys: BTreeMap<String, Vec<String>>,
 }
@@ -143,11 +170,11 @@ impl Default for Bindings {
             ("LB", &["Tab"][..]),
             ("RB", &["Q", "Mouse5"][..]),
             ("LS", &["Ctrl"][..]),
-            ("RS", &["C", "Mouse3"][..]),
+            ("RS", &["C"][..]),
             ("Menu", &["Esc"][..]),
             ("View", &["V", "P"][..]),
-            ("DpadUp", &["Up"][..]),
-            ("DpadDown", &["Down"][..]),
+            ("DpadUp", &["Up", "Mouse3"][..]),
+            ("DpadDown", &["Down", "Z"][..]),
             ("DpadLeft", &["Left"][..]),
             ("DpadRight", &["E", "Right"][..]),
             ("Headlights", &["H"][..]),
@@ -155,12 +182,14 @@ impl Default for Bindings {
             ("SwitchShoulder", &["X"][..]),
             ("Dive", &["Ctrl"][..]),
             ("VehicleAim", &["Mouse2"][..]),
-            ("Horn", &["N"][..]),
+            ("Horn", &["E"][..]),
             ("Handbrake", &["Space"][..]),
-            ("AircraftYawLeft", &["Q"][..]),
-            ("AircraftYawRight", &["E"][..]),
-            ("AircraftPitchForward", &["Shift"][..]),
-            ("AircraftPitchBack", &["Ctrl"][..]),
+            ("AircraftYawLeft", &["A"][..]),
+            ("AircraftYawRight", &["D"][..]),
+            ("AircraftPitchForward", &["Num8"][..]),
+            ("AircraftPitchBack", &["Num5"][..]),
+            ("AircraftRollLeft", &["Num4"][..]),
+            ("AircraftRollRight", &["Num6"][..]),
             ("AircraftGear", &["G"][..]),
             ("Focus", &["CapsLock", "Mouse4"][..]),
             ("RightStickMouse", &["Alt"][..]),
@@ -188,6 +217,8 @@ impl Default for Bindings {
             auto_pad_layout: true,
             menu_tab_keys: true,
             wheel_weapon_switch: true,
+            mouse_steering: false,
+            layout_version: LAYOUT_VERSION,
             sprint_mode: "tap".to_owned(),
             keys,
         }
@@ -479,6 +510,8 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
         auto_pad_layout: defaults.auto_pad_layout,
         menu_tab_keys: defaults.menu_tab_keys,
         wheel_weapon_switch: defaults.wheel_weapon_switch,
+        mouse_steering: false,
+        layout_version: 1,
         sprint_mode: "tap".to_owned(),
         keys: ACTION_KEYS
             .iter()
@@ -581,6 +614,19 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
                 .with_context(|| format!("bindings.ini line {line_no}: invalid WheelWeaponSwitch"))?;
             continue;
         }
+        if key.eq_ignore_ascii_case("MouseSteering") || key.eq_ignore_ascii_case("mouse_steering") {
+            b.mouse_steering = parse_flag(val)
+                .with_context(|| format!("bindings.ini line {line_no}: invalid MouseSteering"))?;
+            continue;
+        }
+        if key.eq_ignore_ascii_case("LayoutVersion") {
+            b.layout_version = val
+                .parse()
+                .ok()
+                .filter(|v: &u32| *v >= 1)
+                .with_context(|| format!("bindings.ini line {line_no}: invalid LayoutVersion"))?;
+            continue;
+        }
         if key.eq_ignore_ascii_case("SprintMode") {
             sprint_mode_set = true;
             b.sprint_mode = normalize_sprint_mode(val)
@@ -624,28 +670,40 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
             b.sprint_mode = defaults.sprint_mode;
         }
         b.keys = defaults.keys;
+        b.layout_version = LAYOUT_VERSION;
         return Ok(b);
     }
+    let legacy = b.layout_version < LAYOUT_VERSION;
+    let stock_keys = |action: &str| -> Option<Vec<String>> {
+        if legacy && let Some(&(_, keys)) = LAYOUT1_KEYS.iter().find(|(name, _)| *name == action) {
+            return Some(keys.iter().map(|k| (*k).to_owned()).collect());
+        }
+        defaults.keys.get(action).cloned()
+    };
     // Backfill newly added native/vehicle/minigame action defaults when reading
     // an older bindings.ini that never specified them.
     // Existing files can already use N for a different action. Keep that
     // key and serialize Horn = none instead of masking it on the next save.
-    let horn_key_taken = b.keys.values().flatten().any(|key| key == "N" || key == "0x4E");
+    let horn_key_taken = legacy && b.keys.values().flatten().any(|key| key == "N" || key == "0x4E");
     // The game reads a missing Focus line as CapsLock alone. Never add the
     // default file's Mouse4 to Focus when the file gives it to another action.
     let focus_mouse_taken = b.keys.values().flatten().any(|key| key == "Mouse4" || key == "0x05");
     let pitch_explicit = seen_actions.contains("AircraftPitchForward") || seen_actions.contains("AircraftPitchBack");
+    let roll_explicit = seen_actions.contains("AircraftRollLeft") || seen_actions.contains("AircraftRollRight");
     for &action in BACKFILL_ACTIONS {
         if pitch_explicit && matches!(action, "AircraftPitchForward" | "AircraftPitchBack") {
+            continue;
+        }
+        if roll_explicit && matches!(action, "AircraftRollLeft" | "AircraftRollRight") {
             continue;
         }
         if action == "Horn" && horn_key_taken {
             continue;
         }
         if !seen_actions.contains(action)
-            && let Some(def_keys) = defaults.keys.get(action)
+            && let Some(def_keys) = stock_keys(action)
         {
-            let mut keys = def_keys.clone();
+            let mut keys = def_keys;
             if action == "Focus" && focus_mouse_taken {
                 keys.retain(|key| key != "Mouse4");
             }
@@ -655,7 +713,8 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
     // Match runtime migration before an unrelated launcher edit can persist
     // an implicit choice. A missing Focus line is CapsLock alone in game.
     if !explicit_layout && !seen_actions.is_empty() {
-        b.auto_pad_layout = seen_actions.contains("Focus") && defaults.keys.iter().all(|(action, stock)| {
+        b.auto_pad_layout = seen_actions.contains("Focus") && defaults.keys.keys().all(|action| {
+            let stock = stock_keys(action).unwrap_or_default();
             let mut effective = Vec::new();
             for key in &b.keys[action] {
                 let key = stock_key_name(key);
@@ -666,7 +725,7 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
                     break;
                 }
             }
-            effective == *stock
+            effective == stock
         });
     }
     Ok(b)
@@ -690,6 +749,7 @@ pub fn validate_and_normalize(mut b: Bindings) -> Result<Bindings> {
     b.vehicle_auto_center = normalize_auto_center(&b.vehicle_auto_center)
         .context("Vehicle auto-center must be auto, off, or on")?
         .to_owned();
+    b.layout_version = b.layout_version.clamp(1, LAYOUT_VERSION);
 
     let mut normalized_keys: BTreeMap<String, Vec<String>> = ACTION_KEYS
         .iter()
@@ -748,6 +808,8 @@ pub fn format_ini(b: &Bindings) -> String {
     out.push_str(&format!("AutoPadLayout = {}\n", u8::from(b.auto_pad_layout)));
     out.push_str(&format!("MenuTabKeys = {}\n", u8::from(b.menu_tab_keys)));
     out.push_str(&format!("WheelWeaponSwitch = {}\n", u8::from(b.wheel_weapon_switch)));
+    out.push_str(&format!("MouseSteering = {}\n", u8::from(b.mouse_steering)));
+    out.push_str(&format!("LayoutVersion = {}\n", b.layout_version));
 
     let write_action = |out: &mut String, action: &str, write_none: bool| {
         if let Some(list) = b.keys.get(action)
@@ -771,6 +833,8 @@ pub fn format_ini(b: &Bindings) -> String {
         "AircraftYawRight",
         "AircraftPitchForward",
         "AircraftPitchBack",
+        "AircraftRollLeft",
+        "AircraftRollRight",
         "AircraftGear",
         "Focus",
         "RightStickMouse",
@@ -822,7 +886,82 @@ fn digest(text: &str) -> String {
     format!("{:x}", Sha256::digest(text.as_bytes()))
 }
 
+/// Moves a file of an older layout to this one: each key it changed moves
+/// only where the file still has that layout's key and the new key is free,
+/// so a player's own choices stay. Returns whether anything changed.
+pub fn upgrade_layout(b: &mut Bindings) -> bool {
+    if b.layout_version >= LAYOUT_VERSION {
+        return false;
+    }
+    let same = |list: &[String], keys: &[&str]| {
+        list.len() == keys.len()
+            && list.iter().zip(keys).all(|(key, want)| stock_key_name(key).eq_ignore_ascii_case(want))
+    };
+    let is = |b: &Bindings, action: &str, keys: &[&str]| b.keys.get(action).is_some_and(|list| same(list, keys));
+    // Whether `key` is bound anywhere but the actions named.
+    let used = |b: &Bindings, key: &str, except: &[&str]| {
+        b.keys.iter().any(|(action, list)| {
+            !except.contains(&action.as_str())
+                && list.iter().any(|k| stock_key_name(k).eq_ignore_ascii_case(key))
+        })
+    };
+    let set = |b: &mut Bindings, action: &str, keys: &[&str]| {
+        b.keys.insert(action.to_owned(), keys.iter().map(|k| (*k).to_owned()).collect());
+    };
+    if is(b, "AircraftYawLeft", &["Q"]) && is(b, "AircraftYawRight", &["E"]) {
+        set(b, "AircraftYawLeft", &["A"]);
+        set(b, "AircraftYawRight", &["D"]);
+        // A and D leave rolling for yaw: the numpad rolls, as in GTA V.
+        if is(b, "AircraftRollLeft", &[]) && is(b, "AircraftRollRight", &[])
+            && !used(b, "Num4", &[]) && !used(b, "Num6", &[])
+        {
+            set(b, "AircraftRollLeft", &["Num4"]);
+            set(b, "AircraftRollRight", &["Num6"]);
+        }
+    }
+    if is(b, "AircraftPitchForward", &["Shift"]) && is(b, "AircraftPitchBack", &["Ctrl"])
+        && !used(b, "Num8", &[]) && !used(b, "Num5", &[])
+    {
+        set(b, "AircraftPitchForward", &["Num8"]);
+        set(b, "AircraftPitchBack", &["Num5"]);
+    }
+    // E stays the context key on foot; in vehicles it sounds the horn.
+    if is(b, "Horn", &["N"]) && !used(b, "E", &["DpadRight", "AircraftYawRight"]) {
+        set(b, "Horn", &["E"]);
+    }
+    if is(b, "RS", &["C", "Mouse3"]) && is(b, "DpadUp", &["Up"]) {
+        set(b, "RS", &["C"]);
+        if !used(b, "Mouse3", &[]) {
+            set(b, "DpadUp", &["Up", "Mouse3"]);
+        }
+    }
+    if is(b, "DpadDown", &["Down"]) && !used(b, "Z", &[]) {
+        set(b, "DpadDown", &["Down", "Z"]);
+    }
+    b.layout_version = LAYOUT_VERSION;
+    true
+}
+
+/// Upgrades the file's layout in place, once; nothing for a missing or
+/// current file. The file is replaced only while it is still the one read.
+pub fn upgrade_file(path: &Path) -> Result<bool> {
+    let Some(original) = read(path)? else { return Ok(false) };
+    let mut extras = String::new();
+    let mut b = parse_with_extras(&original, |line| {
+        extras.push_str(line);
+        extras.push('\n');
+    })?;
+    if !upgrade_layout(&mut b) {
+        return Ok(false);
+    }
+    let b = validate_and_normalize(b)?;
+    write_bindings(path, b, &extras, Some(&digest(&original)))?;
+    Ok(true)
+}
+
 pub fn load(path: &Path) -> Result<BindingsPayload> {
+    // A read-only or busy file keeps its keys; the next load tries again.
+    let _ = upgrade_file(path);
     let original = read(path)?;
     let source = Source {
         path: path.to_owned(),
@@ -1054,9 +1193,18 @@ mod tests {
     #[test]
     fn aircraft_defaults_match_legacy_files_and_custom_bindings_roundtrip() {
         let defaults = Bindings::default();
-        for b in [defaults, parse("MoveUp = Z\nMoveDown = S").unwrap()] {
-            assert_eq!(b.keys["AircraftPitchForward"], ["Shift"]);
-            assert_eq!(b.keys["AircraftPitchBack"], ["Ctrl"]);
+        assert_eq!(defaults.keys["AircraftPitchForward"], ["Num8"]);
+        assert_eq!(defaults.keys["AircraftPitchBack"], ["Num5"]);
+        assert_eq!((defaults.keys["AircraftRollLeft"].clone(), defaults.keys["AircraftRollRight"].clone()), (vec!["Num4".to_owned()], vec!["Num6".to_owned()]));
+        assert_eq!(parse(&format_ini(&defaults)).unwrap(), defaults);
+        // A file of the first layout reads as the game reads it.
+        let old = parse("MoveUp = Z\nMoveDown = S").unwrap();
+        assert_eq!(old.layout_version, 1);
+        assert_eq!(old.keys["AircraftPitchForward"], ["Shift"]);
+        assert_eq!(old.keys["AircraftPitchBack"], ["Ctrl"]);
+        assert!(old.keys["AircraftRollLeft"].is_empty() && old.keys["AircraftRollRight"].is_empty());
+        assert_eq!(old.keys["AircraftYawLeft"], ["Q"]);
+        for b in [defaults, old] {
             assert_eq!(b.keys["AircraftGear"], ["G"]);
             assert_eq!(parse(&format_ini(&b)).unwrap().keys, b.keys);
         }
@@ -1073,6 +1221,59 @@ mod tests {
         assert!(partial.keys["AircraftPitchBack"].is_empty());
         assert!(partial.keys["AircraftGear"].is_empty());
         assert_eq!(parse(&format_ini(&partial)).unwrap(), partial);
+    }
+
+    #[test]
+    fn upgrading_moves_only_the_old_layout_s_own_keys() {
+        // The whole first layout, as an older app wrote it.
+        let mut stock = Bindings { layout_version: 1, ..Bindings::default() };
+        for &(action, keys) in LAYOUT1_KEYS {
+            stock.keys.insert(action.to_owned(), keys.iter().map(|&k| k.to_owned()).collect());
+        }
+        let mut old = parse(&format_ini(&stock)).unwrap();
+        assert_eq!(old.layout_version, 1);
+        assert_eq!(old.keys["Horn"], ["N"]);
+        assert!(upgrade_layout(&mut old));
+        let new = Bindings::default();
+        for action in ["Horn", "RS", "DpadUp", "DpadDown", "AircraftYawLeft", "AircraftYawRight",
+            "AircraftPitchForward", "AircraftPitchBack", "AircraftRollLeft", "AircraftRollRight"]
+        {
+            assert_eq!(old.keys[action], new.keys[action], "{action}");
+        }
+        assert_eq!(old.layout_version, LAYOUT_VERSION);
+        assert!(!upgrade_layout(&mut old));
+
+        // A player's own choices stay, and a key already in use is not taken.
+        let mut custom = parse(
+            "MoveUp = W\nHorn = H\nRS = C\nDpadDown = Down\nY = Z\nAircraftYawLeft = Q\nAircraftYawRight = E\n\
+             AircraftPitchForward = Shift\nAircraftPitchBack = Ctrl\nHeadlights = Num4",
+        ).unwrap();
+        assert!(upgrade_layout(&mut custom));
+        assert_eq!(custom.keys["Horn"], ["H"]);
+        assert_eq!(custom.keys["RS"], ["C"]);
+        assert!(custom.keys["DpadUp"].is_empty());
+        assert_eq!(custom.keys["DpadDown"], ["Down"]);
+        assert_eq!((custom.keys["AircraftYawLeft"].clone(), custom.keys["AircraftYawRight"].clone()), (vec!["A".to_owned()], vec!["D".to_owned()]));
+        assert!(custom.keys["AircraftRollLeft"].is_empty());
+        assert_eq!(custom.keys["AircraftPitchForward"], ["Num8"]);
+        let mut taken = parse("MoveUp = W\nHorn = N\nRB = E").unwrap();
+        upgrade_layout(&mut taken);
+        assert_eq!(taken.keys["Horn"], ["N"]);
+    }
+
+    #[test]
+    fn upgrade_file_rewrites_an_old_file_once_and_keeps_its_extras() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE);
+        std::fs::write(&path, "# mine\nMoveUp = W\nMoveDown = S\nHorn = N\nRS = C, Mouse3\nDpadUp = Up\nModThing = 3\n").unwrap();
+        assert!(upgrade_file(&path).unwrap());
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("LayoutVersion = 2") && text.contains("Horn = E") && text.contains("ModThing = 3"), "{text}");
+        let loaded = parse(&text).unwrap();
+        assert_eq!(loaded.keys["DpadUp"], ["Up", "Mouse3"]);
+        assert_eq!(loaded.keys["RS"], ["C"]);
+        assert!(!upgrade_file(&path).unwrap());
+        assert!(!upgrade_file(&dir.path().join("missing.ini")).unwrap());
     }
 
     #[test]

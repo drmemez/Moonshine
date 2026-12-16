@@ -129,6 +129,8 @@ test('binding row defaults exactly match Rust, with the non-editable enabled fla
   assert.deepEqual(defaultKeys, expected)
   const props = Object.fromEntries([...defaults.matchAll(/^\s+(\w+): ("[^"]+"|true|false|[\d.]+)(?:\.to_owned\(\))?,/gm)]
     .map(m => [m[1].replace(/_(.)/g, (_, c) => c.toUpperCase()), JSON.parse(m[2])]))
+  assert.match(defaults, /layout_version: LAYOUT_VERSION,/)
+  props.layoutVersion = Number(bindings.match(/pub const LAYOUT_VERSION: u32 = (\d+);/)[1])
   assert.deepEqual({ enabled: true, ...bindingDefaults }, props)
   const b = { enabled: false, ...bindingDefaults, keys: structuredClone(defaultKeys) }
   b.keys.A.reverse()
@@ -144,6 +146,11 @@ test('binding row defaults exactly match Rust, with the non-editable enabled fla
 
 test('#1564 Space and Shift stay available for on-foot prompts, with clashes on the same action context only', () => {
   assert.equal(bindingConflicts(defaultKeys, singles).size, 0)
+  // The horn still clashes with driving's own actions, and yaw with other aircraft keys.
+  assert.deepEqual(bindingConflicts({ Horn: ['E'], Headlights: ['E'], DpadRight: ['E'] }, singles).get('Horn'),
+    [{ index: 0, others: ['Headlights'] }])
+  assert.deepEqual(bindingConflicts({ AircraftYawLeft: ['A'], AircraftRollLeft: ['A'], MoveLeft: ['A'] }, singles).get('AircraftYawLeft'),
+    [{ index: 0, others: ['AircraftRollLeft'] }])
   const conflicts = bindingConflicts({ ...defaultKeys, B: ['R', '0x20'], Sprint: ['RShift'] }, singles)
   assert.deepEqual(conflicts.get('X'), [{ index: 0, others: ['B'] }])
   // B also cancels in the vehicle context. It collides with both actions,

@@ -568,7 +568,11 @@ async fn last_session(config: Config) -> Reply<Option<session::SessionReport>> {
 #[tauri::command]
 fn export_settings(state: State<'_, Launcher>, config: Config, path: PathBuf) -> Reply<()> {
     let _lock = state.settings_io.lock().unwrap();
-    reply(transfer::export(&path, &config))
+    let paths = &config.paths;
+    let keys = bindings::load(&bindings::resolve_path(&paths.bindings, &paths.game_dir, &paths.data_dir, &state.base))
+        .ok()
+        .and_then(|payload| payload.bindings);
+    reply(transfer::export(&path, &config, keys))
 }
 
 #[tauri::command]

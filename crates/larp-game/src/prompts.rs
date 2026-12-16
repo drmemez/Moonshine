@@ -1071,7 +1071,7 @@ pub(crate) fn with_alternates(
             let Some(number) = name.strip_prefix(ICON_CLASS).and_then(|_| icon_number(name)) else {
                 continue;
             };
-            if !matches!(number, 16 | 30..=32 | LITERAL_A_ICON | 35..=37)
+            if !matches!(number, 4..=7 | 16 | 30..=32 | LITERAL_A_ICON | 35..=37)
                 || driving_icons & (1 << number) != 0
             {
                 continue;

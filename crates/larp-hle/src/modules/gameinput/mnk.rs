@@ -215,11 +215,21 @@ const BUTTONS: &[(&str, u32)] = &[
     ("DpadLeft", LEFT),
     ("DpadRight", RIGHT),
 ];
-/// Triggers, movement, look and the two aircraft pitch directions.
-const AXES: [&str; 12] = [
+/// Triggers, movement, look and the aircraft pitch and roll directions.
+const AXES: [&str; 14] = [
     "LT", "RT", "MoveLeft", "MoveRight", "MoveDown", "MoveUp", "LookLeft", "LookRight", "LookDown", "LookUp",
-    "AircraftPitchForward", "AircraftPitchBack",
+    "AircraftPitchForward", "AircraftPitchBack", "AircraftRollLeft", "AircraftRollRight",
 ];
+
+/// Files without a `LayoutVersion` line use the first layout, from before the
+/// GTA V defaults: their missing horn, yaw and pitch lines mean N, Q / E and
+/// Shift / Ctrl, and nothing rolls but A / D.
+const LAYOUT_VERSION: u32 = 2;
+
+/// Mouse steering: the stick moves this share of its throw per mouse count,
+/// times the stick sensitivity (about 450 counts from centre to full lock
+/// at the default sensitivity).
+const STEER_SCALE: f32 = 0.05;
 
 /// The wheel as two pseudo virtual keys (0x0E and 0x0F are unassigned).
 const WHEEL_UP: u8 = 0x0E;
@@ -450,20 +460,22 @@ pub(crate) const CONTROLS: &[ControlMeta] = &[
     ControlMeta { key: "LB", aliases: &[], label: "Weapon Wheel / Loadout (LB)", about: "Xbox Left Bumper.", default_text: "Tab" },
     ControlMeta { key: "RB", aliases: &[], label: "Cover / Car Fire (RB)", about: "Xbox Right Bumper.", default_text: "Q, Mouse5" },
     ControlMeta { key: "LS", aliases: &[], label: "Crouch / Gear (LS)", about: "Crouch on foot. Driving uses Shift/Ctrl to lean. In flight dedicated pitch keys take priority.", default_text: "Ctrl" },
-    ControlMeta { key: "RS", aliases: &[], label: "Look Behind (RS)", about: "Xbox Right Stick click.", default_text: "C, Mouse3" },
+    ControlMeta { key: "RS", aliases: &[], label: "Look Behind (RS)", about: "Xbox Right Stick click.", default_text: "C" },
     ControlMeta { key: "Focus", aliases: &[], label: "Focus / Special (LS+RS)", about: "1-button LS + RS press simultaneously.", default_text: "CapsLock, Mouse4" },
     ControlMeta { key: "Menu", aliases: &[], label: "Pause / Menu (Start)", about: "Open pause menu.", default_text: "Esc" },
     ControlMeta { key: "View", aliases: &[], label: "Map / View", about: "Sends the View button to open the map. For Quick Navigation, hold D-Pad Down and press Space to cycle cameras. Press F7 for first-person view.", default_text: "V, P" },
-    ControlMeta { key: "DpadUp", aliases: &[], label: "D-Pad Up (Phone)", about: "D-Pad Up / Cellphone.", default_text: "Up" },
-    ControlMeta { key: "DpadDown", aliases: &[], label: "D-Pad Down", about: "Hold for Quick Navigation. Press Space while holding to cycle cameras.", default_text: "Down" },
+    ControlMeta { key: "DpadUp", aliases: &[], label: "D-Pad Up (Phone)", about: "Opens the phone or moves up in menus (Up or Middle Click, as in GTA V).", default_text: "Up, Mouse3" },
+    ControlMeta { key: "DpadDown", aliases: &[], label: "D-Pad Down", about: "Hold for Quick Navigation (Down or Z). Press Space while holding to cycle cameras.", default_text: "Down, Z" },
     ControlMeta { key: "DpadLeft", aliases: &[], label: "D-Pad Left", about: "D-Pad Left / Vehicle Menu.", default_text: "Left" },
     ControlMeta { key: "DpadRight", aliases: &[], label: "D-Pad Right / Interact", about: "D-Pad Right / Context Interact / Partner Menu.", default_text: "E, Right" },
-    ControlMeta { key: "Horn", aliases: &[], label: "Horn", about: "Sound the horn while driving. Ctrl and Shift are reserved for leaning by default.", default_text: "N" },
+    ControlMeta { key: "Horn", aliases: &[], label: "Horn", about: "Sound the horn while driving (E, as in GTA V; on foot E stays Interact). Ctrl and Shift are reserved for leaning by default.", default_text: "E" },
     ControlMeta { key: "Handbrake", aliases: &[], label: "Driving Handbrake (A)", about: "Land-vehicle handbrake when KeyboardDriving=1 (boats keep Space=X to jump).", default_text: "Space" },
-    ControlMeta { key: "AircraftYawLeft", aliases: &["aircraft_yaw_left", "YawLeft"], label: "Aircraft Yaw Left (X)", about: "Yaw left in aircraft when KeyboardDriving=1 (Space fires RB when Q is yaw).", default_text: "Q" },
-    ControlMeta { key: "AircraftYawRight", aliases: &["aircraft_yaw_right", "YawRight"], label: "Aircraft Yaw Right (B)", about: "Yaw right in aircraft when KeyboardDriving=1 (default E; Delete disables).", default_text: "E" },
-    ControlMeta { key: "AircraftPitchForward", aliases: &[], label: "Aircraft Pitch Forward", about: "Lower the nose. Bind both pitch directions to use forward/back for throttle.", default_text: "Shift" },
-    ControlMeta { key: "AircraftPitchBack", aliases: &[], label: "Aircraft Pitch Back", about: "Raise the nose. Clear either pitch direction to restore forward/back for pitch.", default_text: "Ctrl" },
+    ControlMeta { key: "AircraftYawLeft", aliases: &["aircraft_yaw_left", "YawLeft"], label: "Aircraft Yaw Left (X)", about: "Yaw left in aircraft when KeyboardDriving=1 (A, as in GTA V; Space fires RB when Q is yaw).", default_text: "A" },
+    ControlMeta { key: "AircraftYawRight", aliases: &["aircraft_yaw_right", "YawRight"], label: "Aircraft Yaw Right (B)", about: "Yaw right in aircraft when KeyboardDriving=1 (D, as in GTA V; Delete disables).", default_text: "D" },
+    ControlMeta { key: "AircraftPitchForward", aliases: &[], label: "Aircraft Pitch Forward", about: "Lower the nose. Bind both pitch directions to use forward/back for throttle. Numpad 8 by default, as in GTA V (with NumLock on).", default_text: "Num8" },
+    ControlMeta { key: "AircraftPitchBack", aliases: &[], label: "Aircraft Pitch Back", about: "Raise the nose. Clear either pitch direction to restore forward/back for pitch. Numpad 5 by default, as in GTA V (with NumLock on).", default_text: "Num5" },
+    ControlMeta { key: "AircraftRollLeft", aliases: &[], label: "Aircraft Roll Left", about: "Roll left while flying. Clear either roll direction to roll with left/right instead. Numpad 4 by default, as in GTA V (with NumLock on).", default_text: "Num4" },
+    ControlMeta { key: "AircraftRollRight", aliases: &[], label: "Aircraft Roll Right", about: "Roll right while flying. Clear either roll direction to roll with left/right instead. Numpad 6 by default, as in GTA V (with NumLock on).", default_text: "Num6" },
     ControlMeta { key: "AircraftGear", aliases: &["aircraft_gear", "LandingGear"], label: "Aircraft Landing Gear (LS)", about: "Toggle landing gear while piloting. This key takes priority over Quick Throw.", default_text: "G" },
     ControlMeta { key: "Headlights", aliases: &["headlights"], label: "Vehicle Headlights (Native)", about: "Native PC headlights toggle in cars without ducking (requires NativeActions=1).", default_text: "H" },
     ControlMeta { key: "QuickThrow", aliases: &["quick_throw"], label: "Quick Throw / Detonate", about: "Native PC quick-throw while aiming and detonate explosives (requires NativeActions=1).", default_text: "G" },
@@ -494,6 +506,9 @@ Prompts = auto
 AutoPadLayout = 1
 # In menus Q is the previous tab and E the next, as in GTA V.
 MenuTabKeys = 1
+# Hold the left mouse button to steer cars and boats and fly aircraft with the mouse.
+MouseSteering = 0
+LayoutVersion = 2
 KeyboardDriving = 1
 VehicleAutoCenter = auto
 NativeActions = 1
@@ -503,12 +518,14 @@ QuickThrow = G
 SwitchShoulder = X
 Dive = Ctrl
 VehicleAim = Mouse2
-Horn = N
+Horn = E
 Handbrake = Space
-AircraftYawLeft = Q
-AircraftYawRight = E
-AircraftPitchForward = Shift
-AircraftPitchBack = Ctrl
+AircraftYawLeft = A
+AircraftYawRight = D
+AircraftPitchForward = Num8
+AircraftPitchBack = Num5
+AircraftRollLeft = Num4
+AircraftRollRight = Num6
 AircraftGear = G
 Focus = CapsLock, Mouse4
 RightStickMouse = Alt
@@ -527,11 +544,11 @@ Y = F
 LB = Tab
 RB = Q, Mouse5
 LS = Ctrl
-RS = C, Mouse3
+RS = C
 Menu = Esc
 View = V, P
-DpadUp = Up
-DpadDown = Down
+DpadUp = Up, Mouse3
+DpadDown = Down, Z
 DpadLeft = Left
 DpadRight = E, Right
 LookUp = I
@@ -598,6 +615,9 @@ struct Bindings {
     /// In the title's menus Q presses LB and E presses RB, in place of
     /// their own bindings.
     menu_tab_keys: bool,
+    /// Holding the left mouse button in a car, boat or aircraft steers or
+    /// flies with the mouse.
+    mouse_steering: bool,
     /// 1-button Focus / Special (`LS + RS` simultaneously; default CapsLock).
     focus: Vec<u8>,
     /// Land-vehicle handbrake key (`Seat::Driver` -> `A`; default Space; yields to `X`
@@ -625,6 +645,8 @@ struct Bindings {
 #[derive(Default)]
 struct FlightControls {
     pitch: [Vec<u8>; 2],
+    /// Left and right roll; empty, the move keys roll (but yaw's own keys).
+    roll: [Vec<u8>; 2],
     gear: u8,
     consumed: Vec<u8>,
     fire_fallback: u8,
@@ -671,6 +693,24 @@ impl FlightControls {
             flight.pitch = Default::default();
         } else {
             for &vk in b.axes[4..6].iter().chain(&flight.pitch).flatten() {
+                flight.consumed.extend(key_sides(vk));
+            }
+        }
+        for (direction, keys) in flight.roll.iter_mut().enumerate() {
+            for &vk in &b.axes[12 + direction] {
+                if !b.buttons.iter().any(|&(key, _)| overlaps(vk, key)) && !occupied(vk)
+                    && !overlaps(vk, flight.gear)
+                    && !flight.pitch.iter().flatten().any(|&pitch| overlaps(vk, pitch))
+                    && !b.axes[13 - direction].iter().any(|&other| overlaps(vk, other))
+                {
+                    keys.push(vk);
+                }
+            }
+        }
+        if flight.roll.iter().any(Vec::is_empty) {
+            flight.roll = Default::default();
+        } else {
+            for &vk in flight.roll.iter().flatten() {
                 flight.consumed.extend(key_sides(vk));
             }
         }
@@ -879,14 +919,21 @@ fn upsert_ini_key(text: &str, key_name: &str, aliases: &[&str], value: &str) -> 
     }
     if !replaced {
         out_lines.push(format!("{key_name} = {value}"));
-        // F10 shows both defaults for files predating pitch controls. Keep
-        // the other displayed key when writing the first explicit direction.
-        if let Some(direction) = AXES[10..].iter().position(|key| key.eq_ignore_ascii_case(key_name)) {
-            let counterpart = AXES[11 - direction];
+        // F10 shows both defaults for files predating pitch and roll controls.
+        // Keep the other displayed key when writing the first explicit direction.
+        if let Some(index) = AXES.iter().position(|key| key.eq_ignore_ascii_case(key_name)).filter(|&i| i >= 10) {
+            let counterpart = AXES[index ^ 1];
+            let current = file_layout_version(text) >= LAYOUT_VERSION;
+            let shown = match counterpart {
+                _ if current => CONTROLS.iter().find(|m| m.key == counterpart).map(|m| m.default_text),
+                "AircraftPitchForward" => Some("Shift"),
+                "AircraftPitchBack" => Some("Ctrl"),
+                _ => Some("none"),
+            };
             if !out_lines.iter().any(|line| {
                 line.split_once('=').is_some_and(|(lhs, _)| lhs.trim().eq_ignore_ascii_case(counterpart))
-            }) && let Some(meta) = CONTROLS.iter().find(|m| m.key == counterpart) {
-                out_lines.push(format!("{counterpart} = {}", meta.default_text));
+            }) && let Some(shown) = shown {
+                out_lines.push(format!("{counterpart} = {shown}"));
             }
         }
     }
@@ -910,15 +957,28 @@ fn parse(file: &str) -> Result<Bindings, String> {
     parse_bindings(file, false)
 }
 
+/// The file's `LayoutVersion`, 1 without one.
+fn file_layout_version(text: &str) -> u32 {
+    text.lines()
+        .filter_map(|line| line.split('#').next()?.split_once('='))
+        .filter(|(key, _)| key.trim().eq_ignore_ascii_case("LayoutVersion"))
+        .filter_map(|(_, value)| value.trim().parse().ok())
+        .last()
+        .unwrap_or(1)
+}
+
 fn parse_bindings(file: &str, live: bool) -> Result<Bindings, String> {
     let (mut b, has_actions, explicit_layout) = decode_bindings(file)?;
     if has_actions && !explicit_layout {
         // Old custom files may already encode the player's preset. Compare
         // effective keys after legacy defaults, independently of INI order,
         // key aliases and unrelated preferences such as mouse sensitivity.
-        static STOCK: OnceLock<Bindings> = OnceLock::new();
-        let stock = STOCK.get_or_init(|| decode_bindings(DEFAULT_BINDINGS_INI).expect("stock bindings").0);
-        b.auto_pad_layout = b.same_keys(stock);
+        static STOCK: OnceLock<[Bindings; 2]> = OnceLock::new();
+        let stock = STOCK.get_or_init(|| {
+            let decode = |text: &str| decode_bindings(text).expect("stock bindings").0;
+            [decode(DEFAULT_BINDINGS_INI), decode(&layout1_ini())]
+        });
+        b.auto_pad_layout = stock.iter().any(|stock| b.same_keys(stock));
     }
     if live && !b.enabled {
         return Err("disabling keyboard input requires a restart".to_owned());
@@ -957,6 +1017,25 @@ impl Bindings {
     }
 }
 
+/// The stock file of the first layout, before the GTA V defaults.
+fn layout1_ini() -> String {
+    [
+        ("LayoutVersion = 2\n", ""),
+        ("Horn = E\n", "Horn = N\n"),
+        ("AircraftYawLeft = A\nAircraftYawRight = D\n", "AircraftYawLeft = Q\nAircraftYawRight = E\n"),
+        ("AircraftPitchForward = Num8\nAircraftPitchBack = Num5\n", "AircraftPitchForward = Shift\nAircraftPitchBack = Ctrl\n"),
+        ("AircraftRollLeft = Num4\nAircraftRollRight = Num6\n", ""),
+        ("RS = C\n", "RS = C, Mouse3\n"),
+        ("DpadUp = Up, Mouse3\n", "DpadUp = Up\n"),
+        ("DpadDown = Down, Z\n", "DpadDown = Down\n"),
+    ]
+    .into_iter()
+    .fold(DEFAULT_BINDINGS_INI.to_owned(), |text, (from, to)| {
+        debug_assert!(text.contains(from), "{from}");
+        text.replace(from, to)
+    })
+}
+
 // Only seed a file that declares no actions at all. A partial mapping or an
 // explicit unbind is a real layout. Existing preferences take precedence.
 fn with_default_keys(file: &str) -> String {
@@ -991,6 +1070,7 @@ fn decode_bindings(file: &str) -> Result<(Bindings, bool, bool), String> {
         prompts: PromptMode::default(),
         auto_pad_layout: true,
         menu_tab_keys: true,
+        mouse_steering: false,
         focus: vec![0x14],
         handbrake: 0x20,
         land_literals: Vec::new(),
@@ -1007,6 +1087,9 @@ fn decode_bindings(file: &str) -> Result<(Bindings, bool, bool), String> {
     let mut focus_explicit = false;
     let mut horn_explicit = false;
     let mut pitch_explicit = false;
+    let mut roll_explicit = false;
+    let mut yaw_explicit = [false; 2];
+    let mut layout_version = 1;
     for (i, line) in file.trim_start_matches('\u{FEFF}').lines().enumerate() {
         let line = line.split('#').next().unwrap_or("").trim();
         if line.is_empty() || (line.starts_with('[') && line.ends_with(']')) {
@@ -1057,6 +1140,14 @@ fn decode_bindings(file: &str) -> Result<(Bindings, bool, bool), String> {
         }
         if out.eq_ignore_ascii_case("MenuTabKeys") || out.eq_ignore_ascii_case("menu_tab_keys") {
             b.menu_tab_keys = flag(input).ok_or_else(err)?;
+            continue;
+        }
+        if out.eq_ignore_ascii_case("MouseSteering") || out.eq_ignore_ascii_case("mouse_steering") {
+            b.mouse_steering = flag(input).ok_or_else(err)?;
+            continue;
+        }
+        if out.eq_ignore_ascii_case("LayoutVersion") {
+            layout_version = input.trim().parse::<u32>().ok().filter(|&v| v >= 1).ok_or_else(err)?;
             continue;
         }
         if out.eq_ignore_ascii_case("KeyboardDriving") || out.eq_ignore_ascii_case("keyboard_driving") {
@@ -1129,6 +1220,7 @@ fn decode_bindings(file: &str) -> Result<(Bindings, bool, bool), String> {
             || out.eq_ignore_ascii_case("YawLeft")
         {
             b.aircraft_yaw_left = single()?;
+            yaw_explicit[0] = true;
             continue;
         }
         if out.eq_ignore_ascii_case("AircraftYawRight")
@@ -1136,6 +1228,7 @@ fn decode_bindings(file: &str) -> Result<(Bindings, bool, bool), String> {
             || out.eq_ignore_ascii_case("YawRight")
         {
             b.aircraft_yaw_right = single()?;
+            yaw_explicit[1] = true;
             continue;
         }
         if out.eq_ignore_ascii_case("AircraftGear")
@@ -1167,15 +1260,33 @@ fn decode_bindings(file: &str) -> Result<(Bindings, bool, bool), String> {
         } else if let Some(bit) = target_btn {
             b.buttons.extend(keys.into_iter().map(|k| (k, bit)));
         } else if let Some(index) = target_axis {
-            pitch_explicit |= index >= 10;
+            pitch_explicit |= matches!(index, 10 | 11);
+            roll_explicit |= index >= 12;
             b.axes[index].extend(keys);
         }
     }
     // Legacy files get both defaults. A partial custom pair must not silently
     // claim a second key or make it impossible to pitch in one direction.
+    let gtav = layout_version >= LAYOUT_VERSION;
     if !pitch_explicit {
-        b.axes[10].push(0x10);
-        b.axes[11].push(0x11);
+        let [forward, back] = if gtav { [0x68, 0x65] } else { [0x10, 0x11] };
+        b.axes[10].push(forward);
+        b.axes[11].push(back);
+    }
+    if gtav {
+        if !roll_explicit {
+            b.axes[12].push(0x64);
+            b.axes[13].push(0x66);
+        }
+        if !horn_explicit {
+            b.horn = b'E';
+        }
+        if !yaw_explicit[0] {
+            b.aircraft_yaw_left = b'A';
+        }
+        if !yaw_explicit[1] {
+            b.aircraft_yaw_right = b'D';
+        }
     }
     b.bound_pad = b.buttons.iter().fold(0, |mask, &(_, bit)| mask | bit)
         | if b.axes[0].is_empty() { 0 } else { LT }
@@ -1194,7 +1305,7 @@ fn decode_bindings(file: &str) -> Result<(Bindings, bool, bool), String> {
     };
     // Older files do not declare Horn. Never take N from another action
     // (especially Y, which exits the vehicle). Honour an explicit choice.
-    if !horn_explicit && occupied(b'N') {
+    if !horn_explicit && !gtav && occupied(b'N') {
         b.horn = 0;
     }
     // Leave explicitly disabled triggers and custom bindings alone.
@@ -1208,8 +1319,10 @@ fn decode_bindings(file: &str) -> Result<(Bindings, bool, bool), String> {
     ];
     // Lean and horn consume keys on both seats. Boats keep the land
     // handbrake key (normally Space for X). Only substitute a filtered
-    // cap on a boat if the usual first key really is taken there.
-    for (bit, source) in [(A, 6), (B, 5), (X, 7)] {
+    // cap on a boat if the usual first key really is taken there. The
+    // D-pad counts too: E is both D-Pad Right and the horn in GTA V's layout,
+    // so a driver's partner prompts name the arrow key instead.
+    for (bit, source) in [(A, 6), (B, 5), (X, 7), (UP, 0), (RIGHT, 1), (DOWN, 2), (LEFT, 3)] {
         let first = b.buttons.iter().find(|&&(_, button)| button == bit).map(|&(vk, _)| vk);
         let has_literal = literal_keys(&b, bit).next().is_some();
         let taken_on_both = first.is_some_and(|vk| lean_key(vk) || vk == b.horn);
@@ -1623,6 +1736,10 @@ fn driving_keys_of(b: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
         (larp_game::prompts::LITERAL_A_SLOT, literal(A)),
         (C::X, literal(X)),
         (C::B, literal(B)),
+        (C::Up, literal(UP)),
+        (C::Right, literal(RIGHT)),
+        (C::Down, literal(DOWN)),
+        (C::Left, literal(LEFT)),
         (C::LeftTrigger, b.axes[4].clone()),
         (C::RightTrigger, b.axes[5].clone()),
         (C::RightShoulder, fire),
@@ -2031,6 +2148,12 @@ struct Mouse {
     pos_stick: [f32; 2],
     /// 0 = inactive, 1 = radial wheel, 2 = Alt right-stick, 3 = locked-camera minigame.
     pos_mode: u8,
+    /// Mouse steering's left stick while the left button is held in a vehicle.
+    steer: [f32; 2],
+    steering: bool,
+    /// The left button at the last sample: steering starts only on a press,
+    /// so a held fire button never turns into steering when aiming stops.
+    left_held: bool,
     last: Option<Instant>,
     last_motion: Option<Instant>,
     centered: bool,
@@ -2119,6 +2242,15 @@ impl Mouse {
 
     /// Positional 360-degree virtual thumbstick: integrates mouse counts inside the
     /// unit circle and holds exact angle & deflection steady when the mouse stops.
+    /// Steering stays where the mouse leaves it, as a wheel held turned.
+    fn update_steer(&mut self, delta: [i32; 2], sensitivity: f32) {
+        let scale = sensitivity * STEER_SCALE;
+        self.steer = [
+            (self.steer[0] + delta[0] as f32 * scale).clamp(-1.0, 1.0),
+            (self.steer[1] - delta[1] as f32 * scale).clamp(-1.0, 1.0),
+        ];
+    }
+
     fn update_positional_stick(&mut self, delta: [i32; 2], sensitivity: f32) {
         let scale = sensitivity * 0.06;
         let mut x = self.pos_stick[0] + (delta[0] as f32) * scale;
@@ -2153,6 +2285,9 @@ struct GameplayControls {
     shoulder_bound: bool,
     blocked_triggers: [bool; 2],
     sprint_tap_release: bool,
+    /// Mouse steering's stick, while it steers: x steers or rolls, y pitches
+    /// in aircraft. Held keys take precedence.
+    steer: Option<[f32; 2]>,
 }
 
 // Read from the original mask, so swaps and cycles cannot cascade.
@@ -2312,8 +2447,8 @@ fn eval_pad(
     };
     let lt_base = trigger(0);
     let rt_base = trigger(1);
-    let move_left = axis_any(&b.axes[2], &[]);
-    let move_right = axis_any(&b.axes[3], &[]);
+    let mut move_left = axis_any(&b.axes[2], &[]);
+    let mut move_right = axis_any(&b.axes[3], &[]);
     let axis = |vks: &[u8]| f32::from(u8::from(vks.iter().copied().any(&held)));
     let move_down = axis(&b.axes[4]);
     let move_up = axis(&b.axes[5]);
@@ -2343,6 +2478,14 @@ fn eval_pad(
         }
         if b.flight.gear != 0 && held(b.flight.gear) {
             buttons |= LEFT_STICK;
+        }
+        // Yaw's own keys never roll too (A and D yaw in GTA V's layout).
+        if b.flight.roll[0].is_empty() {
+            move_left = axis_any(&b.axes[2], &yaw_skip);
+            move_right = axis_any(&b.axes[3], &yaw_skip);
+        } else {
+            move_left = axis(&b.flight.roll[0]);
+            move_right = axis(&b.flight.roll[1]);
         }
     }
 
@@ -2407,7 +2550,16 @@ fn eval_pad(
     if in_world && b.focus.iter().copied().any(other_held) {
         buttons |= LEFT_STICK | RIGHT_STICK;
     }
-    let (left_x, left_y) = normalize_unit_circle(move_right - move_left, left_y);
+    let mut steer_x = move_right - move_left;
+    if let Some([x, y]) = gameplay_controls.steer {
+        if steer_x == 0.0 {
+            steer_x = x;
+        }
+        if flying && left_y == 0.0 {
+            left_y = y;
+        }
+    }
+    let (left_x, left_y) = normalize_unit_circle(steer_x, left_y);
     let (look_x, look_y) = normalize_unit_circle(look_right - look_left, look_up - look_down);
     PadState {
         buttons,
@@ -2550,10 +2702,40 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
         context == StickContext::Radio,
     );
     let positional_stick = pos_mode != 0;
-    crate::mouselook::set_stick_routed(native_eligible && positional_stick);
-    let native = native_eligible && !positional_stick;
+    // Mouse steering and flying: the left button held in a car, boat or
+    // aircraft moves the left stick with the mouse, and neither fires nor
+    // turns the camera while it is held.
+    // Aiming (the right button) gives the left button back to firing, as in GTA V.
+    let left = held(0x01);
+    let steering = b.mouse_steering && native_eligible && !positional_stick && !radial_wheel && !aiming
+        && matches!(
+            control_seat(actual_seat, crate::vehicle::keyboard_driving(), force_on_foot_mode() || rs_mouse_held, context),
+            Seat::Driver | Seat::BoatDriver | Seat::AircraftPilot
+        )
+        && left && (m.steering || !m.left_held);
+    m.left_held = left;
+    let held_any = held;
+    let held = |vk: u8| !(steering && vk == 0x01) && held_any(vk);
+    crate::mouselook::set_stick_routed(native_eligible && (positional_stick || steering));
+    let native = native_eligible && !positional_stick && !steering;
     let elapsed = m.last.map_or(Duration::from_millis(8), |last| now.duration_since(last));
-    if native {
+    if steering != m.steering {
+        m.steering = steering;
+        m.steer = [0.0; 2];
+        if steering {
+            // Movement from before the press is the camera's, not the wheel's.
+            let _ = crate::mouselook::take_stick_delta();
+        }
+    }
+    if steering {
+        m.velocity = [0.0; 2];
+        m.stick = [0.0; 2];
+        m.pos_stick = [0.0; 2];
+        m.pos_mode = 0;
+        let delta = crate::mouselook::take_stick_delta();
+        m.update_steer(delta, b.sensitivity);
+        m.last = Some(now);
+    } else if native {
         m.velocity = [0.0; 2];
         m.stick = [0.0; 2];
         m.pos_stick = [0.0; 2];
@@ -2649,6 +2831,7 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
     if gameplay && !mode.paired() {
         gameplay_controls.blocked_triggers = m.triggers.held_over;
     }
+    gameplay_controls.steer = steering.then_some(m.steer);
     let pad = eval_pad(
         b,
         held,
@@ -3254,6 +3437,96 @@ mod tests {
              Focus = CapsLock, Mouse4\n",
         )
         .expect("stock bindings parse")
+    }
+
+    fn vks_of(b: &Bindings, bit: u32) -> Vec<u8> {
+        b.buttons.iter().filter(|&&(_, button)| button == bit).map(|&(vk, _)| vk).collect()
+    }
+
+    #[test]
+    fn the_stock_file_is_gta_v_s_layout_and_old_files_keep_theirs() {
+        let b = parse(DEFAULT_BINDINGS_INI).unwrap();
+        assert_eq!(b.horn, b'E');
+        assert_eq!(vks_of(&b, RIGHT_STICK), [b'C']);
+        assert_eq!(vks_of(&b, UP), [0x26, 4]);
+        assert_eq!(vks_of(&b, DOWN), [0x28, b'Z']);
+        assert_eq!((b.flight.pitch.clone(), b.flight.roll.clone()), ([vec![0x68], vec![0x65]], [vec![0x64], vec![0x66]]));
+        assert!(b.auto_pad_layout && !b.mouse_steering);
+
+        let text = layout1_ini();
+        assert!(!text.contains("LayoutVersion") && text.contains("Horn = N") && text.contains("RS = C, Mouse3"));
+        let old = parse(&text).unwrap();
+        assert_eq!((old.horn, old.aircraft_yaw_left, old.aircraft_yaw_right), (b'N', b'Q', b'E'));
+        assert_eq!(vks_of(&old, RIGHT_STICK), [b'C', 4]);
+        assert_eq!(vks_of(&old, UP), [0x26]);
+        assert_eq!(old.flight.pitch, [vec![0x10], vec![0x11]]);
+        assert!(old.flight.roll.iter().all(Vec::is_empty));
+        assert!(old.auto_pad_layout);
+        // An old file that leaves the changed actions out reads them as before.
+        let bare = parse("MoveUp = W\nMoveDown = S\nMoveLeft = A\nMoveRight = D\nDpadRight = E, Right").unwrap();
+        assert_eq!((bare.horn, bare.aircraft_yaw_left, bare.aircraft_yaw_right), (b'N', b'Q', b'E'));
+        assert_eq!(bare.flight.pitch, [vec![0x10], vec![0x11]]);
+        assert!(bare.flight.roll.iter().all(Vec::is_empty));
+        let current = parse("LayoutVersion = 2\nMoveUp = W\nMoveDown = S\nDpadRight = E, Right").unwrap();
+        assert_eq!((current.horn, current.aircraft_yaw_left, current.aircraft_yaw_right), (b'E', b'A', b'D'));
+        assert_eq!(current.flight.roll, [vec![0x64], vec![0x66]]);
+    }
+
+    #[test]
+    fn roll_keys_need_both_directions_and_a_free_key() {
+        for config in [
+            "AircraftRollLeft = Num4\nAircraftRollRight = none",
+            "AircraftRollLeft = Num4\nAircraftRollRight = Num4",
+            "AircraftRollLeft = G\nAircraftRollRight = Num6",
+            "AircraftRollLeft = Space\nAircraftRollRight = Num6",
+            "AircraftRollLeft = Num8\nAircraftRollRight = Num6",
+        ] {
+            let b = parse(&format!("LayoutVersion = 2\nMoveLeft = A\nMoveRight = D\nX = Space\n{config}")).unwrap();
+            assert!(b.flight.roll.iter().all(Vec::is_empty), "{config}");
+            // Without roll keys the move keys roll, but not yaw's A and D.
+            assert_eq!(flight_pad(&b, b"D", Seat::AircraftPilot, UiMode::None).left_x, 0.0, "{config}");
+        }
+        let b = parse("LayoutVersion = 2\nMoveLeft = J\nMoveRight = L\nAircraftRollLeft = none").unwrap();
+        assert_eq!(flight_pad(&b, b"L", Seat::AircraftPilot, UiMode::None).left_x, 1.0);
+    }
+
+    #[test]
+    fn mouse_steering_moves_the_left_stick_and_keys_win() {
+        let b = parse(DEFAULT_BINDINGS_INI).unwrap();
+        let pad = |seat, vks: &[u8], steer| {
+            let keys: Vec<_> = vks.iter().copied().map(ks).collect();
+            let controls = GameplayControls { steer, ..GameplayControls::default() };
+            eval_pad(&b, |vk| key_held(&keys, vk), &keys, seat, false, false, UiMode::None,
+                PadState::default(), 0, [0.0; 2], controls)
+        };
+        let car = pad(Seat::Driver, &[], Some([0.5, 0.3]));
+        assert_eq!((car.left_x, car.left_y), (0.5, 0.0));
+        assert_eq!(pad(Seat::Driver, b"A", Some([0.5, 0.3])).left_x, -1.0);
+        assert_eq!(pad(Seat::BoatDriver, &[], Some([-0.25, 0.0])).left_x, -0.25);
+        let plane = pad(Seat::AircraftPilot, &[], Some([0.25, -0.5]));
+        assert_eq!((plane.left_x, plane.left_y), (0.25, -0.5));
+        // A held pitch key wins; the stick stays on the unit circle.
+        let nose_down = pad(Seat::AircraftPilot, &[0x68], Some([0.25, -0.5]));
+        assert!(nose_down.left_y > 0.95 && (nose_down.left_x / nose_down.left_y - 0.25).abs() < 1e-6);
+        assert_eq!(pad(Seat::Driver, &[], None).left_x, 0.0);
+
+        let mut m = Mouse::default();
+        m.update_steer([100, -50], 0.045);
+        assert!((m.steer[0] - 0.225).abs() < 1e-6 && (m.steer[1] - 0.1125).abs() < 1e-6);
+        m.update_steer([10_000, 10_000], 0.045);
+        assert_eq!(m.steer, [1.0, -1.0]);
+    }
+
+    #[test]
+    fn f10_keeps_the_other_direction_of_a_new_pitch_or_roll_line() {
+        let old = upsert_ini_key("MoveUp = W\n", "AircraftRollLeft", &[], "Num4");
+        assert!(old.contains("AircraftRollRight = none"));
+        let old = upsert_ini_key("MoveUp = W\n", "AircraftPitchBack", &[], "Num2");
+        assert!(old.contains("AircraftPitchForward = Shift"));
+        let current = upsert_ini_key("LayoutVersion = 2\nMoveUp = W\n", "AircraftRollRight", &[], "L");
+        assert!(current.contains("AircraftRollLeft = Num4"));
+        let current = upsert_ini_key("LayoutVersion = 2\nMoveUp = W\n", "AircraftPitchForward", &[], "I");
+        assert!(current.contains("AircraftPitchBack = Num5") && !current.contains("LookUp ="));
     }
 
     #[test]
@@ -4275,7 +4548,8 @@ mod tests {
                 keys.iter().find(|(c, _)| *c == control).unwrap().1[0]
             };
             let right = prompt(1, C::Right);
-            assert_eq!(right, b'E');
+            // The horn takes E in the driver's seat, so the arrow carries the chords.
+            assert_eq!(right, if seat == Seat::Driver { 0x27 } else { b'E' }, "{seat:?}");
             for (source, control, expected, button) in [
                 (6, C::A, a_key, A), (7, C::X, x_key, X), (5, C::B, b'R', B),
             ] {
@@ -4292,6 +4566,11 @@ mod tests {
                 assert_eq!(press(&keys[..1]), RIGHT);
             }
         }
+        let horn = eval_pad(
+            &b, |vk| vk == b'E', &[ks(b'E')], Seat::Driver, false, false,
+            UiMode::None, PadState::default(), 0, [0.0; 2], GameplayControls::default(),
+        );
+        assert_eq!(horn.buttons, LEFT_STICK);
     }
 
     #[test]
@@ -4329,9 +4608,10 @@ mod tests {
                 assert_eq!((wheel.buttons, wheel.left_y, wheel.right_trigger), (button, 0.0, 1.0));
                 assert_eq!(sample(seat, false, UiMode::Menu, &[vk]).buttons, button);
             }
-            let released = sample(seat, true, UiMode::None, &[b'N', 1]);
-            assert_eq!((released.buttons, released.right_trigger), (0, 0.0));
-            let driving = sample(seat, false, UiMode::None, &[b'N', 1, 0xA0, 0x20]);
+            // The wheel gives E back to D-Pad Right; driving, it is the horn.
+            let released = sample(seat, true, UiMode::None, &[b'E', 1]);
+            assert_eq!((released.buttons, released.right_trigger), (RIGHT, 0.0));
+            let driving = sample(seat, false, UiMode::None, &[b'E', 1, 0xA0, 0x20]);
             let space = if seat == Seat::Driver { A } else { X };
             assert_eq!(driving.buttons, LEFT_STICK | RIGHT_SHOULDER | space);
             assert_eq!(driving.left_y, 1.0);
@@ -4412,8 +4692,9 @@ mod tests {
         let caps = driving_caps(&b, Seat::Driver, layout);
         assert_eq!(caps.driving_label(7), Some(6));
         assert_eq!(caps.driving_label(6), Some(6));
+        // E is the horn and D-Pad Right's first key, so the arrow names it (source 1).
         assert_eq!(caps, larp_game::prompts::KeyCapLayout::driving_with_literals(
-            |from| Some(layout.source(from)), &[6],
+            |from| Some(layout.source(from)), &[6, 1],
         ));
         assert_eq!(drive(&b, Seat::Driver, UiMode::None, 0x20).buttons, X);
         assert_eq!(drive(&b, Seat::Driver, UiMode::None, VK_RETURN).buttons, A);
@@ -4431,7 +4712,10 @@ mod tests {
 
         let b = parse("Handbrake = J\nHorn = H\nSprint = P\nA = Shift, J, H, Ctrl, WheelDown, K, L").unwrap();
         assert!(driving_keys_of(&b).contains(&(LITERAL_A_SLOT, vec![b'K', b'L'])));
-        assert_eq!(driving_caps(&b, Seat::Driver, layout), caps);
+        // No D-pad key is the horn here, so only A takes its literal key.
+        assert_eq!(driving_caps(&b, Seat::Driver, layout), larp_game::prompts::KeyCapLayout::driving_with_literals(
+            |from| Some(layout.source(from)), &[6],
+        ));
         assert_eq!(drive(&b, Seat::Driver, UiMode::None, b'K').buttons, A);
         assert_eq!(drive(&b, Seat::Driver, UiMode::None, b'J').buttons, X);
         for action in [4, 10, 9, 11, 12] {
@@ -4868,8 +5152,39 @@ mod tests {
     }
 
     #[test]
-    fn aircraft_defaults_and_old_files_separate_throttle_pitch_and_gear() {
-        for b in [parse(DEFAULT_BINDINGS_INI).unwrap(), stock_bindings()] {
+    fn aircraft_defaults_follow_gta_v_keys() {
+        let b = parse(DEFAULT_BINDINGS_INI).unwrap();
+        let fly = |vks: &[u8]| flight_pad(&b, vks, Seat::AircraftPilot, UiMode::None);
+        let takeoff = fly(&[b'W', 0x65]);
+        assert_eq!((takeoff.right_trigger, takeoff.left_y, takeoff.buttons), (1.0, -1.0, 0));
+        let descent = fly(&[b'S', 0x68]);
+        assert_eq!((descent.left_trigger, descent.left_y, descent.buttons), (1.0, 1.0, 0));
+        assert_eq!(fly(b"W").left_y, 0.0);
+        // A and D yaw (X and B) without rolling; the numpad rolls.
+        for (vk, button) in [(b'A', X), (b'D', B)] {
+            let yaw = fly(&[vk]);
+            assert_eq!((yaw.buttons, yaw.left_x), (button, 0.0));
+        }
+        assert_eq!(fly(&[0x64]).left_x, -1.0);
+        assert_eq!(fly(&[0x66]).left_x, 1.0);
+        assert_eq!((fly(&[0x66]).buttons, fly(&[0x64]).buttons), (0, 0));
+        assert_eq!(fly(&[1]).right_trigger, 1.0);
+        assert_eq!(fly(&[2]).left_trigger, 1.0);
+        assert_eq!(fly(b"G").buttons, LEFT_STICK);
+        assert_eq!(fly(&[13]).buttons, A);
+        // Q stays RB, so Space keeps its own X and needs no fallback.
+        assert_eq!((fly(b"Q").buttons, fly(&[0x20]).buttons), (RIGHT_SHOULDER, X));
+        assert_eq!(b.flight.fire_fallback, 0);
+        let native = b.flight.native(b.native_actions);
+        assert_eq!((native.quick_throw, native.dive), (0, 0x11));
+        // The same keys drive cars as ever: D steers.
+        let car = flight_pad(&b, b"D", Seat::Driver, UiMode::None);
+        assert_eq!((car.left_x, car.buttons), (1.0, 0));
+    }
+
+    #[test]
+    fn aircraft_old_files_separate_throttle_pitch_and_gear() {
+        for b in [parse(&layout1_ini()).unwrap(), stock_bindings()] {
             let fly = |vks| flight_pad(&b, vks, Seat::AircraftPilot, UiMode::None);
             let takeoff = fly(&[b'W', 0xA2]);
             assert_eq!((takeoff.right_trigger, takeoff.left_y, takeoff.buttons), (1.0, -1.0, 0));
@@ -5009,7 +5324,8 @@ mod tests {
     #[test]
     fn pilot_yaw_and_fire_prompts_match_the_keys_during_throttle() {
         use larp_core::pad::PadControl as C;
-        let b = parse(DEFAULT_BINDINGS_INI).unwrap();
+        // The first layout's Q yaw takes RB, so Space fires and the caps swap.
+        let b = parse(&layout1_ini()).unwrap();
         let normal = bound_keys_of(&b);
         let key = |control| normal.iter().find(|(c, _)| *c == control).unwrap().1[0];
         assert_eq!(b.flight.caps.foot_label(7), Some(11));
@@ -5088,8 +5404,7 @@ mod tests {
         assert_eq!(parsed.sprint_mode, SprintMode::TapA);
         assert!(parsed.sprint.is_empty());
         assert_eq!(parsed.focus, vec![0x14, 5]);
-        assert_eq!(parsed.aircraft_yaw_left, b'Q');
-        assert_eq!(parsed.aircraft_yaw_right, b'E');
+        assert_eq!((parsed.aircraft_yaw_left, parsed.aircraft_yaw_right), (b'A', b'D'));
 
         let updated = upsert_ini_key("# keep comment\nYawLeft = Q\nInvertY = 0\n", "AircraftYawLeft", &["YawLeft"], "Z");
         assert!(updated.contains("# keep comment"));
