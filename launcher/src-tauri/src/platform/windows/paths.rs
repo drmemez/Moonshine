@@ -88,34 +88,18 @@ pub(crate) fn existing_subdir(dir: &Path, name: &str) -> Option<PathBuf> {
 }
 
 pub(crate) fn save_candidates() -> Vec<(PathBuf, String)> {
-    use std::fs;
-    let mut candidates: Vec<(PathBuf, String)> = Vec::new();
-    if let Some(roaming) = std::env::var_os("APPDATA").map(PathBuf::from) {
-        candidates.push((roaming.join("app.skuza.vodka").join("data"), "VODKA (AppData)".into()));
-    }
-    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
-        candidates.push((local.join("VODKA").join("data"), "VODKA".into()));
-        candidates.push((local.join("larp").join("data"), "LarpCity (AppData)".into()));
-        for entry in fs::read_dir(&local).into_iter().flatten().flatten() {
-            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
-            if !(name.contains("larp") || name.contains("americas") || name.contains("gta")) {
-                continue;
-            }
-            for sub in fs::read_dir(entry.path()).into_iter().flatten().flatten() {
-                candidates.push((
-                    sub.path().join("data"),
-                    entry.file_name().to_string_lossy().into_owned(),
-                ));
-                for deeper in fs::read_dir(sub.path()).into_iter().flatten().flatten() {
-                    candidates.push((
-                        deeper.path().join("data"),
-                        entry.file_name().to_string_lossy().into_owned(),
-                    ));
-                }
-            }
-        }
-    }
-    candidates
+    let var = |name: &str| env::var_os(name).map(PathBuf::from);
+    let home = var("USERPROFILE");
+    let mut places: Vec<PathBuf> = ["Desktop", "Downloads", "Documents", "Games"]
+        .iter()
+        .flat_map(|name| {
+            let onedrive = var("OneDrive").map(|dir| dir.join(name));
+            home.as_ref().map(|dir| dir.join(name)).into_iter().chain(onedrive)
+        })
+        .collect();
+    places.push(PathBuf::from(r"C:\Games"));
+    let roots = crate::pcsetup::ports::Roots { roaming: var("APPDATA"), local: var("LOCALAPPDATA"), places };
+    crate::pcsetup::ports::data_dirs(&roots, var)
 }
 
 pub(crate) fn base_dir(

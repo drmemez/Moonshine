@@ -18,6 +18,7 @@ use serde::Serialize;
 use crate::config::Config;
 
 pub(crate) mod shaders;
+pub(crate) mod ports;
 mod sources;
 pub(crate) use crate::platform::checks::*;
 pub(crate) use shaders::{
