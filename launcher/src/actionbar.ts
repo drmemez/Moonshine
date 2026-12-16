@@ -1,22 +1,21 @@
+import { layout } from './appearance'
 import { icons, pathsReady } from './controls'
-import { currentTuning } from './graphics-presets'
-import { getLanguage, t } from './i18n'
-import { optimizerActive } from './optimizer'
-import { firstRunPlayHint, firstRunReady } from './pages/first-run'
+import { t } from './i18n'
+import { firstRunPlayHint, firstRunReady, showFirstRun } from './pages/first-run'
 import { updateShaderDrawer } from './pages/play'
+import { optionsButton, playSummary } from './pages/play-hero'
 import { playWhenDone, shadersReady } from './preparation'
-import { el, formatDuration, isBusyProcess, replaceContent, settingValue, tx } from './render'
-import { crashFreeSummary } from './stability'
+import { el, formatDuration, isBusyProcess, settingValue, tx } from './render'
 import { state } from './state'
 import { esc } from './ui'
 
 function actionbar(): string {
-  return `<footer class="actionbar">
+  return `<footer class="actionbar" id="actionbar">
     <button type="button" class="foot-status" id="foot-status" data-action="rail-status" title="${tx('Show details')}" hidden>
       <span class="dot" id="rail-status-dot"></span>
       <span class="rail-status-text" id="rail-status-text"></span>
     </button>
-    <dl class="foot-stats" id="foot-stats" aria-label="${tx('At a glance')}" hidden></dl>
+    <span class="foot-summary" id="foot-summary" hidden></span>
     <div class="shader-progress" id="shader-progress" hidden>
       <div><span id="shader-pct" class="shader-pct">…</span><span id="shader-eta"></span></div>
       <div class="progress-track indeterminate" id="shader-track" role="progressbar" aria-label="${tx('Shader preparation progress')}">
@@ -26,16 +25,16 @@ function actionbar(): string {
     <label id="play-after-label" hidden>
       <input type="checkbox" id="play-after">${tx('Play when done')}
     </label>
-    <div class="launch-group">
+    <div class="launch-group" id="launch-group">
       <button type="button" class="btn primary btn-launch" id="topbar-launch" data-action="topbar-launch" disabled>
         ${icons.play}<span>${tx('Play')}</span>
       </button>
-      <button type="button" class="btn primary" id="launch-more" popovertarget="launch-menu" aria-label="${tx('More launch options')}" title="${tx('More launch options')}">${icons.chevron}</button>
+      ${optionsButton()}
       <div class="action-menu" popover id="launch-menu" role="group" aria-label="${tx('More launch options')}">
         <button type="button" data-process="play">${icons.play}<span id="launch-now">${tx('Play now (may stutter)')}</span></button>
         <button type="button" data-action="prepare-play" id="prepare-play">${icons.shaders}${tx('Prepare & play')}</button>
         <button type="button" data-process="shaders">${icons.shaders}${tx('Prepare shaders only')}</button>
-        <button type="button" data-jump-settings="game">${icons.settings}${tx('Launch options')}</button>
+        <button type="button" data-jump-settings="game">${icons.settings}${tx('Settings')}</button>
         <button type="button" data-tab="Mods">${icons.mods}${tx('Mods')}</button>
       </div>
     </div>
@@ -66,35 +65,6 @@ function statusText(): string {
   return ''
 }
 
-// While nothing runs, the bar's free side shows how the game is set up and
-// how the last sessions went.
-function footStatsInner(): string {
-  const locale = getLanguage()
-  const cap = settingValue('frame_rate')
-  const capText = !cap || cap === 'default' ? t('Game') : t('{0} FPS', cap)
-  const tuning = currentTuning()
-  const profile = tuning ? t(tuning.label) : optimizerActive() ? t('Optimizer') : t('Custom')
-  const whole = (value: number) => Math.round(value).toLocaleString(locale)
-  const stats: [string, string][] = [[t('Profile'), profile + ' · ' + capText]]
-  if (state.config.launch.sessionReport) {
-    const report = state.session
-    if (report) {
-      const ended = new Date(report.endedMs).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-      stats.push(
-        [t('Last session'), ended + ' · ' + formatDuration(report.seconds * 1000)],
-        [t('Average'), t('{0} FPS · 1% low {1}', whole(report.avgFps), whole(report.lowFps))],
-      )
-    } else {
-      stats.push([t('Last session'), t('No sessions yet')])
-    }
-  }
-  const crashFree = crashFreeSummary()
-  if (crashFree) stats.push([t('Crash-free'), crashFree])
-  return stats.map(([label, value]) => `<div class="foot-stat"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')
-}
-
-const footStatsDrawn = new WeakMap<HTMLElement, string>()
-
 function updateTopbarLiveChip(): void {
   const status = el('foot-status')
   if (!status) return
@@ -102,21 +72,34 @@ function updateTopbarLiveChip(): void {
   status.hidden = !text
   el('rail-status-text')!.textContent = text
   el('rail-status-dot')!.className = state.stopping || (!state.ready && !isBusyProcess()) ? 'dot warn' : 'dot live'
-  const stats = el('foot-stats')
-  if (!stats) return
-  stats.hidden = !!text || !!state.process?.active || state.hardwarePending
-  if (stats.hidden) return
-  const inner = footStatsInner()
-  if (inner !== footStatsDrawn.get(stats)) {
-    footStatsDrawn.set(stats, inner)
-    replaceContent(stats, inner)
-  }
+  const summary = el('foot-summary')
+  if (!summary) return
+  summary.hidden = !!text || !!state.process?.active || state.hardwarePending
+  if (!summary.hidden) summary.textContent = playSummary()
 }
 
 let focusAfterStart = false
 
 function requestPlayAfterFocus(): void {
   focusAfterStart = true
+}
+
+// Play sits with the game's title where a layout shows one, and in the bottom
+// bar everywhere else. Moving the one group keeps its menu, focus and ids.
+function placeLaunchGroup(preparing: boolean): void {
+  const group = el('launch-group')
+  const bar = el('actionbar')
+  const hero = el('hero-launch')
+  if (!group || !bar || !hero) return
+  const sidebar = layout() === 'sidebar'
+  const onHero = !sidebar && state.tab === 'Play' && !showFirstRun()
+  const host = onHero ? hero : bar
+  if (group.parentElement !== host) {
+    const focused = group.contains(document.activeElement) ? document.activeElement as HTMLElement : null
+    host.append(group)
+    focused?.focus({ preventScroll: true })
+  }
+  bar.hidden = !sidebar && !preparing && !statusText() && (onHero || !(state.process?.active || state.starting || state.tab === 'Play'))
 }
 
 function updateActionbar(): void {
@@ -137,7 +120,6 @@ function updateActionbar(): void {
   const more = el<HTMLButtonElement>('launch-more')!
   more.hidden = active
   more.disabled = blocked
-  more.classList.toggle('primary', !main.disabled)
   if (active) el('launch-menu')?.hidePopover()
   const now = el('launch-now')
   if (now) now.textContent = shadersReady() ? t('Play') : t('Play now (may stutter)')
@@ -154,6 +136,7 @@ function updateActionbar(): void {
   } else if (!state.starting && !playWhenDone()) {
     focusAfterStart = false
   }
+  placeLaunchGroup(preparing)
   updateTopbarLiveChip()
   if (preparing) updateShaderDrawer()
 }

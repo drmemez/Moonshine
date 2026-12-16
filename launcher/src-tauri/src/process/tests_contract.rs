@@ -69,7 +69,7 @@ fn play() -> Env {
         ("LARP_MENU_FPS", "0"),
         ("LARP_MNK_BINDINGS", "@/game $ 雪/bindings.ini"),
         ("LARP_ONE_DIE", "1"),
-        ("LARP_OVERLAY_THEME", "moonshine"),
+        ("LARP_OVERLAY_THEME", "moonlight"),
         ("LARP_PERF_OVERLAY", "0"),
         ("VICEHOOK_GAME_DIR", "@/game $ 雪"),
     ]);
@@ -255,7 +255,7 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         ("LARP_MENU_FPS", "45"),
         ("LARP_MNK_BINDINGS", "@/custom.ini"),
         ("LARP_NO_TEARING", "1"),
-        ("LARP_OVERLAY_THEME", "moonshine;accent=#abcdef"),
+        ("LARP_OVERLAY_THEME", "moonlight;accent=#abcdef"),
         ("LARP_OWNED", "9PN4LLBR8RCH,9PLVSSH8849X"),
         ("LARP_PERF_OVERLAY", "1"),
         ("LARP_RAIN_FIX", "1"),

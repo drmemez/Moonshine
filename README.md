@@ -24,8 +24,9 @@ Moonshine was built from a fork of [VODKA](https://github.com/skuza-oss/vodka) 0
 the larp compatibility layer, and has been heavily changed since. The engine underneath carries the
 work of every project listed in [CREDITS.md](CREDITS.md); the goals are Moonshine's own:
 
-- **Native frames only.** Frame rate comes from rendering real frames faster. Frame generation stays
-  a setting you turn on yourself.
+- **Speed first, your choice on top.** The work goes into rendering real frames faster, and that is the
+  default. DLSS, FSR and XeSS upscaling and frame generation are all there for you to combine as you
+  like.
 - **PC input.** Mouse and keyboard behave the way GTA V's PC version does, in the world and in every
   menu, and controllers are read directly with no extra software.
 - **Quiet hardware.** A high frame rate should not need a card at full power and fans at full speed.
@@ -44,7 +45,7 @@ What changed since the fork:
 | Controllers | Xbox; PlayStation through SDL or native reading | DualSense, DualSense Edge and DualShock 4 read directly over USB and Bluetooth, listed in the app as connected, with PlayStation prompts in game while you use one |
 | Mouse and keyboard | Upstream bindings | GTA V's PC layout on foot, in vehicles and in aircraft; Q and E switch menu tabs and clicking a tab works; drag or tilt the wheel to change sliders; mouse in the F10 menu; optional mouse steering and flying |
 | Session feedback | Logs | A report after every session: time, average FPS, 1% low, late frames and their causes, card power and temperature, and a one-click steadier cap |
-| Desktop app | VODKA's design | A new app: M logo, black and bottle green with a yellow Play button, Archivo type, a plain description on every setting, controller navigation, saved profiles, a settings file that carries your key binds |
+| Desktop app | VODKA's design | A new app with four layouts (Top bar, Sidebar, Focus, Side panel), eight colour themes and your own colours, a plain description on every setting, controller navigation, saved profiles, a settings file that carries your key binds |
 | Network | Update checks, mirror, donation and chat links | None. Moonshine only connects to download a runtime you ask for |
 | Saves | Import from VODKA and LarpCity | Import from 20 ports' save folders, portable copies included |
 | Mods | `.dll` and `.asi` files | A mod's `.zip` keeps its own folders; an install guide on the Mods page |
@@ -76,9 +77,9 @@ What changed since the fork:
 
 ## Features
 
-- **Real frames.** Every frame on screen is rendered. No profile, preset or suggestion turns frame
-  generation on; it stays a setting you switch on yourself if you want it. Caps run from 30 to
-  240 FPS, or off.
+- **Real frames by default, frame generation when you want it.** Profiles render every frame. Frame
+  generation sits beside them on the Play page: DLSS at 2×, 3× or 4× on GeForce RTX, FSR at 2× on most
+  cards, XeSS on Intel Arc and at 2× elsewhere. Caps run from 30 to 240 FPS.
 - **Set up for your PC.** Moonshine reads your graphics card, video memory, processor, display and
   battery, then recommends a profile. Resolution follows your display, and the resolution menu
   names the sizes (4K, 1440p, 1080p) and marks the one that matches your screen.
@@ -112,6 +113,8 @@ What changed since the fork:
   Darner and fifteen other ports, and backs up your own before it imports.
 - **Mods.** Add a mod's `.zip`, `.dll` or `.asi` from the Mods page. Archives keep their folders,
   installers are left out, and ViceHook and VISE mods load as they do on VODKA.
+- **Your layout.** Settings › Appearance arranges the app as a top bar, a sidebar, full-window art or a
+  side panel, with comfortable or compact rows, the game's key art on or off, and the page to open on.
 - **Thirteen languages** in the app.
 
 ## Benchmarks
@@ -522,8 +525,8 @@ import on another PC. Folders stay as they are on each PC.
 
 ## FAQ
 
-**Is this frame generation?** No. Every frame shown is rendered. Frame generation exists as a setting
-for those who want it, and nothing turns it on for you.
+**Are these frame rates from frame generation?** Not unless you turn it on. Profiles and the benchmarks
+here use rendered frames. Frame generation is one click on the Play page if you want it.
 
 **Does Moonshine need the internet?** No. It connects only when you ask it to download a runtime.
 There is no account, no telemetry and no update check.

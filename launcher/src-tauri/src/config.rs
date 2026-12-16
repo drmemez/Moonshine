@@ -214,9 +214,39 @@ pub struct Theme {
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            preset: "moonshine".into(),
+            preset: "moonlight".into(),
             colors: Default::default(),
         }
+    }
+}
+
+/// How the window is arranged.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Appearance {
+    pub layout: String,
+    pub density: String,
+    pub banner_art: bool,
+    /// The page shown at start: Play, or the one that was open last.
+    pub open_on: String,
+}
+
+impl Default for Appearance {
+    fn default() -> Self {
+        Self {
+            layout: "top".into(),
+            density: "comfortable".into(),
+            banner_art: true,
+            open_on: "play".into(),
+        }
+    }
+}
+
+impl Appearance {
+    fn is_valid(&self) -> bool {
+        matches!(self.layout.as_str(), "top" | "sidebar" | "focus" | "panel")
+            && matches!(self.density.as_str(), "comfortable" | "compact")
+            && matches!(self.open_on.as_str(), "play" | "last")
     }
 }
 
@@ -256,6 +286,7 @@ pub struct Config {
     pub paths: Paths,
     pub launch: LaunchOptions,
     pub theme: Theme,
+    pub appearance: Appearance,
     #[serde(default = "default_language")]
     pub language: String,
     #[serde(rename = "rememberWindowState")]
@@ -267,6 +298,9 @@ pub struct Config {
     /// The same for the Moonshine theme, which replaced the earlier defaults.
     #[serde(rename = "moonshineTheme")]
     pub moonshine_theme: bool,
+    /// And for Moonlight, the default since the layouts arrived.
+    #[serde(rename = "moonlightTheme")]
+    pub moonlight_theme: bool,
 }
 
 impl Default for Config {
@@ -277,10 +311,12 @@ impl Default for Config {
             paths: Paths::default(),
             launch: LaunchOptions::default(),
             theme: Theme::default(),
+            appearance: Appearance::default(),
             language: default_language(),
             remember_window_state: true,
             theme_migrated: false,
             moonshine_theme: false,
+            moonlight_theme: false,
         }
     }
 }
@@ -290,6 +326,7 @@ impl Config {
         Self {
             theme_migrated: true,
             moonshine_theme: true,
+            moonlight_theme: true,
             ..crate::platform::initial(base)
         }
     }
@@ -362,6 +399,17 @@ impl Config {
                     }
                     config.theme_migrated = true;
                     config.moonshine_theme = true;
+                }
+                if !config.moonlight_theme {
+                    if config.theme.preset == "moonshine" && config.theme.colors.is_empty() {
+                        config.theme.preset = "moonlight".into();
+                        dirty = true;
+                    }
+                    config.moonlight_theme = true;
+                }
+                if !config.appearance.is_valid() {
+                    config.appearance = Appearance::default();
+                    dirty = true;
                 }
                 if !SUPPORTED_LANGUAGES.contains(&config.language.as_str()) {
                     config.language = default_language();
@@ -496,10 +544,11 @@ impl Config {
         ensure!(
             matches!(
                 self.theme.preset.as_str(),
-                "moonshine" | "ember" | "obsidian" | "paper" | "zinc" | "chalk"
+                "moonlight" | "moonshine" | "ember" | "obsidian" | "paper" | "zinc" | "chalk"
             ),
             "Unknown theme"
         );
+        ensure!(self.appearance.is_valid(), "Unknown layout");
         for (key, value) in &self.theme.colors {
             let digits = value.strip_prefix('#').unwrap_or("");
             ensure!(
@@ -817,33 +866,57 @@ mod tests {
     }
 
     #[test]
-    fn the_old_default_themes_move_to_moonshine_once_and_a_chosen_one_stays() {
+    fn the_old_default_themes_move_to_moonlight_once_and_a_chosen_one_stays() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("launcher-config.json");
         for old in [
             r#"{"theme": {"preset": "ember", "colors": {}}}"#,
             r#"{"theme": {"preset": "memez", "colors": {}}, "themeMigrated": true}"#,
             r#"{"theme": {"preset": "doomsday", "colors": {}}, "themeMigrated": true, "doomsdayTheme": true}"#,
+            r#"{"theme": {"preset": "moonshine", "colors": {}}, "themeMigrated": true, "moonshineTheme": true}"#,
         ] {
             fs::write(&file, old).unwrap();
             let loaded = Config::load(dir.path()).unwrap();
-            assert_eq!(loaded.theme.preset, "moonshine", "{old}");
-            assert!(loaded.theme_migrated && loaded.moonshine_theme);
+            assert_eq!(loaded.theme.preset, "moonlight", "{old}");
+            assert!(loaded.theme_migrated && loaded.moonshine_theme && loaded.moonlight_theme);
         }
         let mut chosen = Config::load(dir.path()).unwrap();
-        chosen.theme.preset = "obsidian".into();
-        chosen.save(dir.path()).unwrap();
-        assert_eq!(Config::load(dir.path()).unwrap().theme.preset, "obsidian");
+        for preset in ["obsidian", "moonshine"] {
+            chosen.theme.preset = preset.into();
+            chosen.save(dir.path()).unwrap();
+            assert_eq!(Config::load(dir.path()).unwrap().theme.preset, preset);
+        }
         for kept in [
             r#"{"theme": {"preset": "paper", "colors": {}}}"#,
             r##"{"theme": {"preset": "ember", "colors": {"accent": "#123456"}}}"##,
             r#"{"theme": {"preset": "ember", "colors": {}}, "themeMigrated": true}"#,
+            r##"{"theme": {"preset": "moonshine", "colors": {"accent": "#123456"}}, "moonshineTheme": true}"##,
         ] {
             fs::write(&file, kept).unwrap();
             let loaded = Config::load(dir.path()).unwrap();
-            assert_ne!(loaded.theme.preset, "moonshine", "{kept}");
-            assert!(loaded.moonshine_theme);
+            assert_ne!(loaded.theme.preset, "moonlight", "{kept}");
+            assert!(loaded.moonlight_theme);
         }
+    }
+
+    #[test]
+    fn an_unknown_layout_falls_back_to_the_default_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("launcher-config.json");
+        fs::write(&file, r#"{"appearance": {"layout": "focus", "density": "compact"}}"#).unwrap();
+        let loaded = Config::load(dir.path()).unwrap();
+        assert_eq!((loaded.appearance.layout.as_str(), loaded.appearance.density.as_str()), ("focus", "compact"));
+        assert!(loaded.appearance.banner_art);
+        assert_eq!(loaded.appearance.open_on, "play");
+        for layout in ["", "grid"] {
+            fs::write(&file, format!(r#"{{"appearance": {{"layout": "{layout}"}}}}"#)).unwrap();
+            assert_eq!(Config::load(dir.path()).unwrap().appearance, Appearance::default(), "{layout}");
+        }
+        let odd = Config {
+            appearance: Appearance { open_on: "Logs".into(), ..Default::default() },
+            ..Default::default()
+        };
+        assert!(odd.validate().is_err());
     }
 
     #[test]

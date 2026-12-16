@@ -21,7 +21,7 @@
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
 }
-.mod-folder { background: var(--surface); border-radius: var(--r); }
+.mod-folder { border: 1px solid var(--line); background: var(--card); border-radius: var(--radius-md); }
 .mod-row { cursor: pointer; }
 .mod-row:has(input:disabled) { cursor: default; }
 .mod-row:has(input:enabled):hover, .mod-row:focus-within { background: var(--surface-hover); }
@@ -35,7 +35,8 @@
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: var(--r);
-  background: var(--surface);
+  border: 1px solid var(--line);
+  background: var(--card);
 }
 .mod-guide summary { cursor: pointer; font-weight: 700; }
 .mod-guide ol { margin: 10px 0; padding-inline-start: 22px; display: grid; gap: 6px; line-height: 1.5; }

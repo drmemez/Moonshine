@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { appearance } from './appearance'
 import { el } from './render'
 import { state } from './state'
 
@@ -30,8 +31,8 @@ async function refreshGameArt(): Promise<void> {
 function drawGameArt(): void {
   const hero = el('play-hero')
   if (!hero) return
-  hero.hidden = !url || state.tab !== 'Play'
-  el('canvas')?.classList.toggle('has-art', !hero.hidden)
+  hero.hidden = !url || !appearance().bannerArt || state.tab !== 'Play'
+  el('app-frame')?.classList.toggle('has-art', !hero.hidden)
   if (url && hero.dataset.art !== url) {
     hero.style.backgroundImage = `url("${url}")`
     hero.dataset.art = url

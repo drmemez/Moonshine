@@ -407,7 +407,8 @@ export function resolutionLabel(choice: string): string {
   return choice === displayResolution() ? t('{0} · your display', label) : label
 }
 
-function renderResolutionSelectHtml(id: string): string {
+/** `more`: a list beside quick picks, which shows its name in place of the size in use. */
+function renderResolutionSelectHtml(id: string, more = false): string {
   const resDef = state.definitions.get('resolution')
   const choices = resDef?.choices ?? ['1280x720', '1600x900', '1920x1080', '2560x1440', '3840x2160']
   const current = state.config.launch.resolution
@@ -416,9 +417,10 @@ function renderResolutionSelectHtml(id: string): string {
     ...choices.map(c => [c, resolutionLabel(c)] as [string, string]),
   ]
   return `
-    <div class="select-wrap">
+    <div class="select-wrap${more ? ' select-more' : ''}">
       <select id="${id}" class="select-native" aria-label="${tx('Resolution')}" data-option="resolution">
-        ${opts.map(([v, l]) => `<option value="${esc(v)}"${current === v ? ' selected' : ''}>${tx(l)}</option>`).join('')}
+        ${more ? `<option value="" selected hidden>${tx('More')}</option>` : ''}
+        ${opts.map(([v, l]) => `<option value="${esc(v)}"${!more && current === v ? ' selected' : ''}>${tx(l)}</option>`).join('')}
       </select>
       <span class="select-chevron">${icons.chevron}</span>
     </div>`

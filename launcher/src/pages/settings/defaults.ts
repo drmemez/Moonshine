@@ -1,3 +1,4 @@
+import { appearanceChanged, defaultAppearance } from '../../appearance'
 import { pinKeys, type Pin } from '../../runner-settings'
 import { flashSaved } from '../../feedback'
 import { t } from '../../i18n'
@@ -9,6 +10,7 @@ import { readPadNav, writePadNav } from '../../padnav'
 import { applyUiScale, readUiScale, writeUiScale } from '../../scale'
 import { refreshSession } from '../../session-report'
 import { state } from '../../state'
+import type { Appearance } from '../../types'
 import { views } from '../../views'
 import { persistBindings } from '../keybinds'
 import { bindingChanged, resetBinding } from './bindings'
@@ -25,6 +27,8 @@ export function changedSettings(sections: Section[]): Set<string> {
         if (state.config.linux.pins[id] !== state.boot.platform.defaultPins?.[id]) changed.add(key)
       } else if (key === 'theme') {
         if (detectActivePreset(state.config.theme) !== DEFAULT_PRESET || hasCustomTokenOverrides(state.config.theme)) changed.add(key)
+      } else if (Object.hasOwn(defaultAppearance, key)) {
+        if (appearanceChanged(key as keyof Appearance)) changed.add(key)
       } else if (key === 'language') {
         if (state.config.language !== 'auto') changed.add(key)
       } else if (key === 'uiScale') {
@@ -129,6 +133,11 @@ export async function resetSetting(key: string, hooks: ResetHooks): Promise<void
   } else if (key === 'padNav') {
     writePadNav('on')
     flashSaved(t('Saved'))
+  } else if (Object.hasOwn(defaultAppearance, key)) {
+    const id = key as keyof Appearance
+    state.config.appearance = { ...state.config.appearance, [id]: defaultAppearance[id] }
+    await saveConfig(t('Appearance'))
+    views.remount()
   } else if (key === 'theme') {
     state.config.theme = buildThemeForPreset(DEFAULT_PRESET)
     applyThemeToDocument(state.config.theme)

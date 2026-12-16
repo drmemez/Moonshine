@@ -34,9 +34,32 @@ export const THEME_TOKENS: ThemeTokenMeta[] = [
 
 export const CORE_TOKEN_KEYS = ['bg', 'surface', 'fg', 'accent'] as const
 
-export const DEFAULT_PRESET: PresetId = 'moonshine'
+export const DEFAULT_PRESET: PresetId = 'moonlight'
 
 export const PALETTE_PRESETS: PalettePreset[] = [
+  {
+    id: 'moonlight',
+    backendPreset: 'moonlight',
+    name: 'Moonlight',
+    tagline: 'Midnight blue & pale moonlight',
+    scheme: 'dark',
+    tokens: {
+      bg: '#090b11',
+      'bg-elevated': '#10131d',
+      surface: '#191d28',
+      'surface-hover': '#232838',
+      border: '#1a1e2c',
+      'border-strong': '#262c3f',
+      fg: '#e8eaf2',
+      'fg-muted': '#979db3',
+      'fg-subtle': '#6f768e',
+      accent: '#dce4ff',
+      'accent-fg': '#0a0c12',
+      ok: '#8fd1b0',
+      warn: '#f2c879',
+      danger: '#f2858a',
+    },
+  },
   {
     id: 'moonshine',
     backendPreset: 'moonshine',

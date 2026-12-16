@@ -1,6 +1,7 @@
 .saves-page .save-current {
   padding: 0 18px;
-  background: var(--raise);
+  border: 1px solid var(--line);
+  background: var(--card);
   border-radius: var(--radius-md);
 }
 .saves-page #saves-heading.save-current { padding-block: 16px; }

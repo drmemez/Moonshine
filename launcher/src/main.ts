@@ -55,6 +55,7 @@ import { changePath, pickPath, refreshReady } from './paths'
 import { refreshSettings, saveConfig, saveTitleSetting } from './persistence'
 import { el, formatTimestamp } from './render'
 import { beginPreparation, finishPreparation } from './preparation'
+import { setAppearance, startTab } from './appearance'
 import { applyMotion, writeMotion } from './motion'
 import { startPadNavigation, writePadNav } from './padnav'
 import { watchControllers } from './controllers'
@@ -74,6 +75,7 @@ import {
   mountShell,
   renderPane,
   runAction,
+  remountShell,
   selectTab,
   setPaletteOpen,
   syncWindowMaxState,
@@ -102,6 +104,7 @@ import './mods.css'
 import './theme.css'
 import './style.css'
 import './shell.css'
+import './layouts.css'
 import './padnav.css'
 
 function wireEvents(): void {
@@ -129,6 +132,12 @@ function wireEvents(): void {
         if (state.changedOnly) drawSettingsTabContent()
         else syncSettingsCounts()
         await applyUiScale()
+        return
+      } else if (button.dataset.look) {
+        if (!setAppearance(button.dataset.look, button.dataset.lookValue ?? '')) return
+        remountShell()
+        el(button.id)?.focus({ preventScroll: true })
+        await saveConfig(t('Appearance'))
         return
       } else if (button.dataset.motion) {
         writeMotion(button.dataset.motion)
@@ -544,6 +553,7 @@ async function main(): Promise<void> {
   startPadNavigation()
   watchControllers()
   renderPane()
+  if (!state.firstRunPending) selectTab(startTab())
   void syncWindowMaxState()
   void applyUiScale()
   window.addEventListener('resize', () => {

@@ -337,7 +337,7 @@ test('Frame Warp and reach show localized requirements and preserve degree choic
 test('the Play page keeps preparation results and cancellation available while the data folder needs setup', () => {
   const render = statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'renderPlay')
   const state = {
-    tx: esc, icons: {}, renderFactsBarInner: () => '', renderFirstRunSetup: () => 'SETUP',
+    tx: esc, icons: {}, optionsButton: () => '', layout: () => 'top', renderSessionSummary: () => '', renderFactsBarInner: () => '', renderFirstRunSetup: () => 'SETUP',
     showFirstRun: () => !state.ready || state.firstRunPending,
     renderQuickGraphicsInner: () => 'QUICK',
     renderSessionCard: () => 'SESSION',
@@ -533,7 +533,7 @@ function requiredMessages() {
   const finished = completion.match(/format!\("([^"]+)", kind\.label\(\)\)/)[1]
   const kindLabels = processSource.match(/fn label\(self\).*?match self \{([^}]+)}/s)[1]
   for (const [, label] of kindLabels.matchAll(/Self::\w+ => "([^"]+)"/g)) required.add(finished.replace('{}', label))
-  const brands = /^(?:Xbox|PlayStation|DLSS|XeSS|FSR|RCAS|CAS|NVIDIA Reflex|Moonshine|MemeZ|Moonshine|HDR10|Series [XS]|USB|LS\+RS|[LR][SBT]|[A-Z]|MB|GB|MiB|GiB|moonshine-runtime\.exe)$/
+  const brands = /^(?:Xbox|PlayStation|DLSS|XeSS|FSR|TAAU|RCAS|CAS|NVIDIA Reflex|Moonshine|MemeZ|Moonshine|HDR10|Series [XS]|USB|LS\+RS|[LR][SBT]|[A-Z]|MB|GB|MiB|GiB|moonshine-runtime\.exe)$/
   return [...required].filter(key => /[a-z]/i.test(key) && !brands.test(key))
 }
 
@@ -571,7 +571,7 @@ test('startup recovery renders localized notices and opens only the relevant des
     setupChecks: [{ fix: true }], isBulkSetupFix: () => true,
     config: { paths: { gameDir: 'F:/old', larpExe: 'F:/moonshine-runtime.exe' } },
     pathFields: [{ key: 'gameDir', label: 'Game Folder' }], updateInstalling: false, updateRevision: 0,
-    tab: 'Play', capturingBind: {}, runtimeBusy: false, runtimeRequest: 0, renderPane() {},
+    noteTab() {}, tab: 'Play', capturingBind: {}, runtimeBusy: false, runtimeRequest: 0, renderPane() {},
     el(id) {
       if (id === 'notice') return host
       if (id === 'canvas') return canvas

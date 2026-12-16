@@ -1,14 +1,15 @@
+import { layout } from '../appearance'
 import { backendText } from '../backend-text'
-import { icons, segmentedTitleControls } from '../controls'
+import { defaultUpscalerMode, icons, renderDimensions, segmentedTitleControls } from '../controls'
 import { setNotice } from '../feedback'
 import { updateFrameMetrics, updateHighRate } from '../frameMetrics'
-import { currentTuning, graphicsPresets, matchesPicturePreset, presetOverrides } from '../graphics-presets'
+import { graphicsPresets, matchesPicturePreset, presetOverrides } from '../graphics-presets'
 import { getLanguage, t } from '../i18n'
 import {
-  compactGpuName,
   displayChoice,
+  displayResolution,
   el,
-  formatBytes,
+  formatChoiceLabel,
   formatDuration,
   frameGenerationOptions,
   getFieldDimState,
@@ -31,6 +32,7 @@ import { type LogLine, type ProcessKind } from '../types'
 import { esc } from '../ui'
 import { type Page, views } from '../views'
 import { renderFitHint } from '../vram-fit'
+import { playSummary, renderSessionSummary } from './play-hero'
 import { firstRunSubtitle, renderFirstRunSetup, showFirstRun, updateFirstRunActions } from './first-run'
 import { refreshSetupTuning, renderTuningRow } from './tuning'
 
@@ -148,13 +150,7 @@ function playHeading(): [string, string] {
   if (state.process?.crash) {
     return [t('The game closed unexpectedly'), '']
   }
-  const gpu = compactGpuName(state.hardware?.gpu)
-  const vram = state.hardware?.vramBytes
-  const card = vram ? t('{0} · {1} video memory', gpu, formatBytes(vram)) : gpu
-  // The profile in force, so the page says how the game will run before Play.
-  const tuning = state.hardwarePending ? undefined : currentTuning()
-  const profile = tuning ? t('{0}: {1}', t(tuning.label), tuning.summary) : t('Custom')
-  return [shadersReady() ? t('Ready to play') : t('Play'), [card, profile].join(' · ')]
+  return [t('Ready to launch'), playSummary()]
 }
 
 function renderFactsBarInner(): string {
@@ -164,20 +160,25 @@ function renderFactsBarInner(): string {
   const gameProblem = state.setupChecks.some(check => check.id === 'gamefiles' && check.status === 'bad')
   const preparing = state.process?.active && state.process.kind === 'shaders'
   const ready = shadersReady()
+  const recommendations = problems === 1 ? t('1 recommendation for this PC') : t('{0} recommendations for this PC', problems)
   const fact = (id: string, dot: string, label: string, action: string): string => `
-    <button type="button" class="fact-item clickable" id="fact-${id}" ${action}>
+    <button type="button" class="fact-item clickable${dot === 'warn' ? ' warn' : ''}" id="fact-${id}" ${action}>
       <span class="dot ${dot}"></span><span>${esc(label)}</span>
     </button>`
-  return [
+  const installed = checked && !pending.length && !gameProblem
+    ? [fact('runtimes', 'ok', t('Game folder and runtimes OK'), 'data-tab="Runtimes"')] : [
     fact('game', gameProblem ? 'warn' : 'ok', t('Game folder'), `data-jump-settings="folders" data-focus-path="gameDir" title="${esc(state.config.paths.gameDir)}"`),
     fact('runtimes', !checked ? 'hollow' : pending.length ? 'warn' : 'ok',
       !checked ? t('Runtimes') : pending.length ? t('Runtimes · {0} pending', pending.length) : t('Runtimes verified'),
       'data-tab="Runtimes"'),
+  ]
+  return [
+    ...installed,
     fact('shaders', preparing ? 'live' : ready ? 'ok' : 'hollow',
       preparing ? t('Shaders · Preparing') : ready ? t('Shaders ready') : t('Shaders · Not checked'),
       preparing || ready ? 'data-tab="Logs"' : 'popovertarget="launch-menu"'),
-    fact('pc', problems ? 'warn' : state.setupChecks.length ? 'ok' : 'hollow',
-      state.setupChecks.length ? t('PC recommendations · {0}', problems) : t('Review PC recommendations'), 'data-tab="Setup"'),
+    ...problems || !state.setupChecks.length ? [fact('pc', problems ? 'warn' : 'hollow',
+      problems ? recommendations : t('Review PC recommendations'), 'data-tab="Setup"')] : [],
   ].join('')
 }
 
@@ -219,6 +220,29 @@ function generatorSelect(disabled: boolean): string {
   </div>`
 }
 
+// The long name of the game's own upscaler would push the mode list onto its own line here.
+const shortUpscalers = segmentedTitleControls.upscaler.map(option =>
+  option.value === 'off' ? { ...option, label: 'TAAU', title: option.label } : option)
+
+function renderedAt(upscaler: string): string {
+  const mode = displayChoice('upscaler_mode')
+  const { console: profile, resolution } = state.config.launch
+  const size = upscaler === 'off' ? '' : renderDimensions(profile, resolution, mode, upscaler, isNvidiaGpu())
+  return size ? t('{0} · renders at {1}', formatChoiceLabel(mode === 'default' ? defaultUpscalerMode(profile) : mode), size.replace('×', ' × ')) : ''
+}
+
+// The size in use and this display's own size are one click; the rest are in the list.
+function renderResolutionRow(): { hint: string; control: string } {
+  const current = state.config.launch.resolution
+  const display = displayResolution()
+  const sizes = [...new Set([current, display, '1920x1080', '2560x1440'])].filter(size => size !== undefined).slice(0, 2)
+  const choices = sizes.map(value => ({ value, label: value === 'default' ? 'Default' : value.replace('x', ' × ') }))
+  return {
+    hint: current === display ? t('Matches your display') : '',
+    control: renderSegmentedHtml('option', 'resolution', current, choices) + renderResolutionSelectHtml('quick-resolution', true),
+  }
+}
+
 function renderQuickGraphicsInner(): string {
   const up = settingValue('upscaler')
   const fg = settingValue('frame_generation')
@@ -227,6 +251,7 @@ function renderQuickGraphicsInner(): string {
   const preset = renderPresetRow()
   const tuning = renderTuningRow()
   const optimizer = renderOptimizerRow()
+  const resolution = renderResolutionRow()
   const pins = state.config.linux?.pins
   const pinned = t('Pinned in Settings → App')
   const overrides = presetOverrides().length
@@ -234,8 +259,8 @@ function renderQuickGraphicsInner(): string {
   const wantsXessFg = !generatorDisabled && gen === 'xess'
   // Launcher writes are loaded on startup. Only the in-game F10 menu
   // queues changes in the running process, even for When::Now settings.
-  const row = (label: string, hint: string, control: string, note = ''): string => `
-    <div class="quick-item">
+  const row = (id: string, label: string, hint: string, control: string, note = ''): string => `
+    <div class="quick-item" id="row-${id}">
       <div class="quick-copy">
         <span class="quick-label">${esc(label)}</span>
         ${hint ? `<small class="quick-hint">${esc(hint)}</small>` : ''}
@@ -244,23 +269,23 @@ function renderQuickGraphicsInner(): string {
       ${note}
     </div>`
   return `${renderFitHint()}<div class="quick-grid">
-    ${row(t('Tuned for this PC'), tuning.hint, tuning.control)}
-    ${row(t('Optimizer'), optimizer.hint, optimizer.control)}
-    ${row(t('Preset'), preset.hint, preset.control, overrides)}
-    ${row(t('Console profile'), t('Series S uses less video memory. Series X shows more detail.'),
+    ${row('tuning', t('Tuning'), tuning.hint, tuning.control)}
+    ${row('optimizer', t('Optimizer'), optimizer.hint, optimizer.control)}
+    ${row('preset', t('Preset'), preset.hint, preset.control, overrides)}
+    ${row('console', t('Console profile'), t('Series S uses less video memory. Series X shows more detail.'),
       renderSegmentedHtml('option', 'console', state.config.launch.console, [
         { value: 'series-s', label: 'Series S' }, { value: 'series-x', label: 'Series X' },
       ]))}
-    ${row(t('Resolution'), '', renderResolutionSelectHtml('quick-resolution'))}
-    ${row(t('Upscaler'), pins?.upscaler || pins?.upscaler_mode ? pinned : displayChoice('upscaler_mode') !== settingValue('upscaler_mode') && up !== 'off'
-      ? t('DLAA is unavailable with these settings. Using Quality.') : '',
-      renderSegmentedHtml('setting', 'upscaler', up, segmentedTitleControls.upscaler) +
+    ${row('resolution', t('Resolution'), resolution.hint, resolution.control)}
+    ${row('upscaler', t('Upscaler'), pins?.upscaler || pins?.upscaler_mode ? pinned : displayChoice('upscaler_mode') !== settingValue('upscaler_mode') && up !== 'off'
+      ? t('DLAA is unavailable with these settings. Using Quality.') : renderedAt(up),
+      renderSegmentedHtml('setting', 'upscaler', up, shortUpscalers) +
         renderUpscalerModeSelectHtml('quick-upscaler-mode', up === 'off'),
       up === 'xess' && !wantsXessFg ? runtimeNote('xess') : '')}
-    ${row(t('Frame generation'), pins?.frame_generation ? pinned : '',
+    ${row('framegen', t('Frame generation'), pins?.frame_generation ? pinned : '',
       renderSegmentedHtml('setting', 'frame_generation', fg, frameGenerationOptions()) + generatorSelect(generatorDisabled),
       wantsXessFg ? runtimeNote('xess') : runtimeNote('dlss'))}
-    ${row(t('FPS cap'), pins?.frame_rate ? pinned : '', renderSegmentedHtml('setting', 'frame_rate', settingValue('frame_rate'), segmentedTitleControls.frame_rate))}
+    ${row('fps', t('FPS cap'), pins?.frame_rate ? pinned : '', renderSegmentedHtml('setting', 'frame_rate', settingValue('frame_rate'), segmentedTitleControls.frame_rate))}
   </div>`
 }
 
@@ -275,6 +300,7 @@ function renderPlay(): string {
   const setup = showFirstRun()
   // Prepare can run before the data folder is ready for Play.
   return `
+    <div class="play-layout">
     <div class="play-stack">
       <section id="crash-card" tabindex="-1" aria-labelledby="crash-title" hidden></section>
       ${setup ? renderFirstRunSetup() : ''}
@@ -309,6 +335,11 @@ function renderPlay(): string {
         <div id="quick-graphics-body">${renderQuickGraphicsInner()}</div>
       </section>
       ${renderSessionCard()}` : ''}
+    </div>
+    ${!setup && layout() === 'top' ? `<aside class="play-side">
+      ${renderSessionSummary()}
+      <div class="facts-bar" id="play-facts" hidden></div>
+    </aside>` : ''}
     </div>`
 }
 

@@ -13,7 +13,8 @@ const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGr
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',
   'requestPlayAfterFocus', 'renderFactsBarInner', 'applyTuning', 'pcTunings', 'currentTuning', 'tuningFor', 'gpuTier', 'cpuTier', 'byName', 'gib',
-  'goalSettings', 'goalLaunch', 'presetUpscaler', 'upscalerName', 'matchesPicturePreset', 'displayResolution', 'recommendedGoal', 'applyAutoSetup', 'pickedTuning', 'renderTuningRow']
+  'goalSettings', 'goalLaunch', 'presetUpscaler', 'upscalerName', 'matchesPicturePreset', 'displayResolution', 'recommendedGoal', 'applyAutoSetup', 'pickedTuning', 'renderTuningRow',
+  'playSummary', 'profileText', 'targetText', 'upscalerText', 'frameGenerationText', 'displayChoice', 'defaultUpscalerMode']
 const variables = ['TITLE_CASE', 'profiles', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart',
   'goalLabels', 'goals', 'goalProfiles', 'goalCaps', 'gpuCaps', 'lowCaps', 'nvidiaTiers', 'amdTiers', 'intelTiers', 'tuningKey', 'tunedKeys']
 const parts = statements.filter(node =>
@@ -35,6 +36,7 @@ function fixture(nvidia = true, intel = false) {
     el: id => elements[id], icons: { play: 'play', stop: 'stop' }, esc: String, tx: String,
     t: (key, ...values) => key.replace(/\{(\d+)\}/g, (_, index) => values[index]),
     pathsReady: () => true, getLanguage: () => 'en', formatDuration: ms => String(ms), formatBytes: bytes => (bytes / 2 ** 30).toFixed(1) + ' GiB',
+    placeLaunchGroup() {},
     saveConfig: async () => { writes.push('config') },
     flushSettingWrites() { writes.push({ ...state.pendingSettingWrites }); state.pendingSettingWrites = {} },
   }
@@ -95,7 +97,7 @@ test('setup marks the recommended goal, and Custom keeps the settings when setup
   assert.match(row.control, /id="tuning-performance"[^>]*data-recommended/)
   assert.doesNotMatch(row.control, /id="tuning-balanced"[^>]*data-recommended/)
   assert.match(row.control, /id="tuning-custom"[^>]*aria-checked="false"/)
-  assert.match(s.renderTuningRow().hint, / · Custom$/)
+  assert.equal(s.renderTuningRow().hint, 'GPU · 16 GB · 32 threads')
   assert.doesNotMatch(s.renderTuningRow().control, /tuning-custom/)
   s.applyTuning('custom')
   assert.equal(s.pickedTuning(), 'custom')
@@ -197,7 +199,7 @@ test('a scanned goal applies its preset and cap in one batch and reads back unti
   assert.equal(batch.frame_generation, 'off')
   assert.equal(s.config.launch.console, 'series-x')
   assert.equal(s.currentTuning().goal, 'balanced')
-  assert.equal(s.playHeading()[1], 'GPU · 16.0 GiB video memory · Balanced: High · 90 FPS cap')
+  assert.equal(s.playHeading()[1], 'Balanced profile · 90 FPS target · DLSS Quality')
   assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'high')
   s.applyTuning('performance')
   assert.equal(s.writes.splice(0).at(-1).frame_rate, '120')
@@ -212,7 +214,7 @@ test('a scanned goal applies its preset and cap in one batch and reads back unti
   s.writes.splice(0)
   s.values.frame_rate = '60'
   assert.equal(s.currentTuning(), undefined)
-  assert.match(s.playHeading()[1], / · Custom$/)
+  assert.match(s.playHeading()[1], /^Custom profile · 60 FPS target/)
   s.applyTuning('nonsense')
   assert.deepEqual(s.writes, [])
   s.hardwarePending = true
@@ -293,7 +295,7 @@ test('individual changes clear the preset and the Settings shortcut remains limi
 test('Play when done is consumed once and only a successful current run establishes readiness', () => {
   const s = fixture()
   assert.equal(s.shadersReady(), false)
-  assert.equal(s.playHeading()[0], 'Play')
+  assert.equal(s.playHeading()[0], 'Ready to launch')
   assert.match(s.renderFactsBarInner(), /Shaders · Not checked/)
   s.beginPreparation()
   s.setPlayWhenDone(true)
@@ -301,7 +303,7 @@ test('Play when done is consumed once and only a successful current run establis
   s.shaderStats.ingest('prepared 5/5 shaders (3 cached, 2 newly translated, 3 pipelines, 0 skipped)')
   assert.equal(s.finishPreparation(), true)
   assert.equal(s.shadersReady(), true)
-  assert.equal(s.playHeading()[0], 'Ready to play')
+  assert.equal(s.playHeading()[0], 'Ready to launch')
   assert.match(s.renderFactsBarInner(), /Shaders ready/)
   assert.equal(s.playWhenDone(), false)
   assert.equal(s.finishPreparation(), false)
@@ -329,7 +331,7 @@ test('cancelling, failure, compatibility, incomplete output and changed paths ne
 test('footer has no idle status, can cancel with missing data, and estimates remaining time off Play', () => {
   const s = fixture()
   assert.equal(s.statusText(), '')
-  assert.equal(s.playHeading()[0], 'Play')
+  assert.equal(s.playHeading()[0], 'Ready to launch')
   s.firstRunPending = true
   assert.deepEqual([...s.playHeading()], ['Set up Moonshine', 'Moonshine finds most things on its own.'])
   assert.equal(s.statusText(), '')
@@ -356,7 +358,7 @@ test('footer has no idle status, can cancel with missing data, and estimates rem
   s.process = { kind: 'play', active: false, failed: true, crash: {} }
   assert.deepEqual([...s.playHeading()], ['The game closed unexpectedly', ''])
   s.process.crash = null
-  assert.equal(s.playHeading()[0], 'Play')
+  assert.equal(s.playHeading()[0], 'Ready to launch')
 })
 
 test('first run keeps a secondary menu and keyboard preparation focuses the checkbox only once', () => {
@@ -370,7 +372,6 @@ test('first run keeps a secondary menu and keyboard preparation focuses the chec
     s.updateActionbar()
     assert.equal(s.elements['topbar-launch'].disabled, true)
     assert.equal(s.elements['launch-more'].disabled, false)
-    assert.equal(s.elements['launch-more'].classList.primary, false)
     s.ready = true
     s.requestPlayAfterFocus()
     s.starting = true

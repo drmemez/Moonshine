@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     bindings::{self, Bindings},
-    config::{self, Config, LaunchOptions, Theme},
+    config::{self, Appearance, Config, LaunchOptions, Theme},
     settings::{self, Values},
 };
 
@@ -35,6 +35,9 @@ struct Bundle {
     moonshine_settings: u32,
     launch: LaunchOptions,
     theme: Theme,
+    /// Missing from files saved before there were layouts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    appearance: Option<Appearance>,
     language: String,
     #[serde(default)]
     game: Values,
@@ -62,6 +65,7 @@ pub fn export(path: &Path, config: &Config, keys: Option<Bindings>) -> Result<()
             ..config.launch.clone()
         },
         theme: config.theme.clone(),
+        appearance: Some(config.appearance.clone()),
         language: config.language.clone(),
         game,
         keys,
@@ -91,6 +95,9 @@ fn read(text: &str, current: &Config) -> Result<Imported> {
         ..bundle.launch
     };
     config.theme = bundle.theme;
+    if let Some(appearance) = bundle.appearance {
+        config.appearance = appearance;
+    }
     config.language = bundle.language;
     config.validate()?;
     let keys = bundle.keys.and_then(|keys| bindings::validate_and_normalize(keys).ok());
@@ -180,6 +187,7 @@ mod tests {
         from.launch.menu_fps = 45;
         from.launch.mfg_unlocker = PathBuf::from(r"D:\elsewhere.dll");
         from.theme.preset = "chalk".into();
+        from.appearance.layout = "sidebar".into();
         settings::save(dir.path(), &Values::from([("frame_rate".into(), "120".into())])).unwrap();
         let file = dir.path().join("Moonshine settings.json");
         export(&file, &from, None).unwrap();
@@ -190,6 +198,7 @@ mod tests {
         let imported = import(&file, &current()).unwrap();
         assert_eq!(imported.config.launch.menu_fps, 45);
         assert_eq!(imported.config.theme.preset, "chalk");
+        assert_eq!(imported.config.appearance.layout, "sidebar");
         assert_eq!(imported.config.paths.game_dir, PathBuf::from(r"C:\Games\here"));
         assert_eq!(imported.config.launch.mfg_unlocker, PathBuf::from(r"C:\Tools\here.dll"));
         assert_eq!(imported.game.get("frame_rate").map(String::as_str), Some("120"));

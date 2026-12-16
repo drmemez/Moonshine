@@ -49,7 +49,7 @@ function fixture() {
       if (id === 'pane') return pane
       return { focus: () => calls.push('focus ' + id), scrollIntoView: () => calls.push('scroll ' + id) }
     },
-    updateChrome() {},
+    updateChrome() {}, noteTab() {},
     refreshPcChecks: async () => calls.push('checks'),
     selectedRuntimes: () => ({ pending: [] }), syncFrameRateCheck() {}, setupChecks: [], t: (text, ...args) => text.replace(/\{(\d+)\}/g, (_, i) => args[i]),
     refreshSettings() {}, refreshGameArt() {},

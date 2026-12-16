@@ -112,6 +112,8 @@ async function applyImported(imported: Imported, changeLanguage: (value: string)
   const language = imported.config.language
   state.config.launch = imported.config.launch
   state.config.theme = imported.config.theme
+  const moved = JSON.stringify(imported.config.appearance) !== JSON.stringify(state.config.appearance)
+  state.config.appearance = imported.config.appearance
   applyThemeToDocument(state.config.theme)
   for (const [key, value] of Object.entries(imported.game)) {
     state.pendingSettingWrites[key] = value
@@ -122,6 +124,7 @@ async function applyImported(imported: Imported, changeLanguage: (value: string)
   await flushSettingWrites(done)
   if (imported.keys) await applyImportedKeys(imported.keys, done)
   if (language !== state.config.language) await changeLanguage(language)
+  else if (moved) views.remount()
   else views.refreshSettingsViewPreservingFocus()
 }
 

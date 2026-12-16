@@ -11,7 +11,8 @@
   padding: 16px 18px;
   gap: 14px;
   border-radius: var(--radius-md);
-  background: var(--raise);
+  border: 1px solid var(--line);
+  background: var(--card);
   overflow-wrap: anywhere;
 }
 .system-hardware dt {

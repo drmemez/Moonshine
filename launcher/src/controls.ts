@@ -428,6 +428,7 @@ export const settingsTabs: { id: SettingsTab; label: string }[] = [
   { id: 'keybinds', label: 'Mouse & Keyboard' },
   { id: 'controller', label: 'Controller' },
   { id: 'game', label: 'Game' },
+  { id: 'appearance', label: 'Appearance' },
   { id: 'app', label: 'App' },
   { id: 'folders', label: 'Folders' },
   { id: 'advanced', label: 'Advanced' },

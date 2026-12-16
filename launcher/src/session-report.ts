@@ -65,7 +65,7 @@ function renderSessionInner(report: SessionReport): string {
   ]
   return `
     <div class="section-head">
-      <h2 class="section-title" id="session-title">${tx('Last session')}</h2>
+      <h2 class="section-title" id="session-title">${tx('Session details')}</h2>
       <span class="session-ended">${esc(ended)}</span>
     </div>
     <dl class="shader-counters session-figures">
@@ -108,7 +108,7 @@ async function refreshSession(): Promise<void> {
     state.session = null
   }
   drawSessionCard()
-  views.updateTopbarLiveChip()
+  views.updateChrome()
 }
 
 export { drawSessionCard, refreshSession, renderSessionCard, renderSessionInner }

@@ -17,13 +17,13 @@ export type Language =
   | 'ko'
 export type Tab = 'Play' | 'Settings' | 'Saves' | 'Mods' | 'System' | 'Logs'
 export type ProcessKind = 'play' | 'shaders' | 'profile'
-export type SettingsTab = 'graphics' | 'performance' | 'upscaling' | 'quality' | 'effects' | 'keybinds' | 'controller' | 'game' | 'app' | 'folders' | 'advanced' | 'experimental'
+export type SettingsTab = 'graphics' | 'performance' | 'upscaling' | 'quality' | 'effects' | 'keybinds' | 'controller' | 'game' | 'appearance' | 'app' | 'folders' | 'advanced' | 'experimental'
 export type SprintMode = 'click' | 'hold' | 'tap' | 'holda'
 export type PromptStyle = 'auto' | 'keys' | 'xbox' | 'playstation'
 export type AutoCenterMode = 'auto' | 'off' | 'on'
 export type LogFilter = 'all' | 'game' | 'shaders' | 'launcher' | 'problems'
-export type PresetId = 'moonshine' | 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk' | 'ink'
-export type BackendPresetId = 'moonshine' | 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk'
+export type PresetId = 'moonlight' | 'moonshine' | 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk' | 'ink'
+export type BackendPresetId = 'moonlight' | 'moonshine' | 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk'
 
 export interface Paths {
   gameDir: string
@@ -89,6 +89,15 @@ export interface Theme {
   colors: Values
 }
 
+export type Layout = 'top' | 'sidebar' | 'focus' | 'panel'
+
+export interface Appearance {
+  layout: Layout
+  density: 'comfortable' | 'compact'
+  bannerArt: boolean
+  openOn: 'play' | 'last'
+}
+
 export interface LinuxOptions {
   runner: 'proton' | 'wine'
   proton: string
@@ -131,6 +140,7 @@ export interface Config {
   paths: Paths
   launch: LaunchOptions
   theme: Theme
+  appearance: Appearance
   language: Language
 }
 

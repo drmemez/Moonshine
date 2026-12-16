@@ -4,61 +4,39 @@
  * Loaded after style.css and layered over it. Every colour below comes from
  * the 14 theme tokens (theme.css / Palette Studio), so all presets, light ones
  * included, keep working. The rules this file follows:
- *   - a black frame (title bar, rail, footer) around a slightly greener page;
- *   - filled controls with no outlines, one corner radius (--r) for all of them;
- *   - big page title, label then control on hairline-separated rows;
- *   - the main action (Play / Stop) always at the end of the footer;
- *   - one family, Archivo: expanded for titles and the wordmark, normal
- *     width for reading, tabular figures wherever numbers change;
- *   - the M mark: a moonlight stroke, a bottle-green stroke and a lantern
- *     yellow crescent between the peaks;
- *   - the yellow accent is spent on Play and the current page marker.
- * Sizes are for a 1040x700 window; main.ts zooms the whole page with the window.
+ *   - one flat ground; hairlines separate, cards only hold the session and status;
+ *   - pills for anything you press, the selected one filled with the accent;
+ *   - label and hint on the left, control on the right of a hairline row;
+ *   - one family, Windows' own Segoe UI Variable, 600 at most, with tabular
+ *     figures wherever numbers change.
+ * Where things sit in each layout is in layouts.css.
+ * Sizes are for a 1120x720 window; scale.ts zooms the whole page with the window.
  * ============================================================================ */
 
-@font-face {
-  font-family: Archivo;
-  src: url(./fonts/archivo-latin.woff2) format("woff2");
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  font-style: normal;
-  font-display: block;
-}
-
-@font-face {
-  font-family: Archivo;
-  src: url(./fonts/archivo-italic-latin.woff2) format("woff2");
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  font-style: italic;
-  font-display: block;
-}
-
 :root {
-  --font-sans: Archivo, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-display: Archivo, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --r: 8px;
-  --r-in: 6px;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --r: 10px;
+  --r-in: 8px;
   --radius-xs: var(--r-in);
   --radius-sm: var(--r);
-  --radius-md: 10px;
+  --radius-md: 14px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --rail-width: 212px;
-  --wide: 125%;
-  --mark-green: #2fa765;
   --titlebar-height: 32px;
   --footer-height: 72px;
+  --row-height: 57px;
+  --row-pad: 8px;
 
-  /* derived surfaces: frame (darkest) / page / raised controls */
   --frame: var(--bg);
-  --page: color-mix(in srgb, var(--bg-elevated) 82%, var(--surface));
+  --page: var(--bg);
+  --card: var(--bg-elevated);
   --raise: var(--surface);
   --raise-hi: var(--surface-hover);
   --press: color-mix(in srgb, var(--raise) 50%, var(--page));
-  --well: var(--bg);
-  --line: color-mix(in srgb, var(--fg) 9%, transparent);
+  --well: var(--bg-elevated);
+  --line: var(--border);
+  --chip-line: var(--border-strong);
   --accent-hi: color-mix(in srgb, var(--accent) 84%, var(--shine));
-  --shadow-glow: 0 6px 22px color-mix(in srgb, var(--accent) 28%, transparent);
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
 
   /* the same in every theme */
@@ -67,37 +45,36 @@
   --shine: #ffffff;
   --scrim: rgb(0 0 0 / 56%);
   --scrim-soft: rgb(0 0 0 / 46%);
-  --shadow-pop: 0 6px 22px rgb(0 0 0 / 24%);
+  --shadow-pop: 0 10px 30px rgb(0 0 0 / 36%);
+}
+
+:root[data-density="compact"] {
+  --row-height: 46px;
+  --row-pad: 4px;
 }
 
 :root[lang="zh-CN"],
 :root[lang="zh-TW"] {
-  --font-sans: Archivo, "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft JhengHei UI", system-ui, sans-serif;
-  --font-display: Archivo, "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", "Microsoft JhengHei UI", system-ui, sans-serif;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft JhengHei UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", "Microsoft JhengHei UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, "Microsoft YaHei UI", monospace;
 }
 
 :root[lang="ja"] {
-  --font-sans: Archivo, "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
-  --font-display: Archivo, "Segoe UI Variable Display", "Segoe UI", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, "Yu Gothic UI", monospace;
 }
 
 :root[lang="ko"] {
-  --font-sans: Archivo, "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
-  --font-display: Archivo, "Segoe UI Variable Display", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
 }
 
 html[dir="rtl"] {
-  /* Archivo covers the Latin wordmark. Use local Arabic faces for the UI. */
   --font-sans: "Segoe UI", "Noto Sans Arabic", Tahoma, Arial, system-ui, sans-serif;
   --font-display: var(--font-sans);
   --font-mono: "Cascadia Mono", Consolas, "Segoe UI", "Noto Sans Arabic", Tahoma, monospace;
-}
-
-html[dir="rtl"] .wordmark {
-  --font-display: Archivo, "Segoe UI", sans-serif;
-  font-family: var(--font-display);
 }
 
 html[dir="rtl"] :is(
@@ -124,7 +101,7 @@ html[dir="rtl"] :is(
 
 html,
 body {
-  font: 500 14px/1.45 var(--font-sans);
+  font: 400 14px/1.45 var(--font-sans);
   font-variant-numeric: tabular-nums;
   background: var(--frame);
   cursor: default;
@@ -162,7 +139,7 @@ select:disabled {
 }
 
 /* ---------------------------------------------------------------------------
- * Frame: title bar / rail + page / footer
+ * Window: title bar, navigation, page, bottom bar
  * ------------------------------------------------------------------------ */
 
 #app {
@@ -170,28 +147,28 @@ select:disabled {
 }
 
 .app-frame {
+  position: relative;
   height: 100%;
   width: 100%;
   border: 0;
-  background: var(--frame);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.app-frame.is-maximized {
-  box-shadow: none;
+  background: var(--page);
 }
 
 .titlebar {
+  position: absolute;
+  inset-block: 0 auto;
+  inset-inline: auto 0;
+  z-index: 5;
   height: var(--titlebar-height);
   padding: 0;
   justify-content: flex-end;
-  background: var(--frame);
+  background: transparent;
   border: 0;
 }
 
 .win-btn {
   width: 46px;
-  color: var(--fg-subtle);
+  color: var(--fg-muted);
 }
 
 .win-btn:hover {
@@ -199,68 +176,39 @@ select:disabled {
   color: var(--fg);
 }
 
-.shell {
-  background: var(--frame);
-}
-
-/* rail */
-.rail {
-  container: rail / size;
-  background: var(--frame);
-  border: 0;
-  padding: 0 12px 14px;
-  min-height: 0;
-  overflow-y: auto;
-}
-
 .wordmark {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px 20px;
+  gap: 12px;
 }
 
 .wordmark-text {
   display: grid;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 
 .wordmark-mark {
   flex: none;
-  width: 32px;
-  height: 32px;
-  overflow: visible;
+  width: 22px;
+  height: 22px;
 }
 
-.wordmark-mark path { fill: none; stroke-width: 3.7; stroke-linecap: round; stroke-linejoin: round; }
-.wordmark-mark .first { stroke: var(--fg); }
-.wordmark-mark .second { stroke: var(--mark-green); }
-.wordmark-mark .moon { fill: var(--accent); stroke: none; }
+.wordmark-mark path { fill: var(--accent); }
 
 .wordmark-name {
   font-family: var(--font-display);
-  font-weight: 800;
-  font-stretch: var(--wide);
-  font-size: 20px;
+  font-weight: 600;
+  font-size: 16px;
   line-height: 1;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
   color: var(--fg);
 }
 
 .wordmark-by {
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 10.5px;
   line-height: 1;
-  letter-spacing: 0.02em;
   color: var(--fg-muted);
-}
-
-.rail-nav {
-  /* Keep the installed version reachable at high zoom. */
-  min-height: 0;
-  overflow-y: auto;
-  gap: 3px;
 }
 
 .nav-meta:not(:has(> :not([hidden]))) {
@@ -268,56 +216,39 @@ select:disabled {
 }
 
 .nav-item {
-  flex: 0 1 42px;
-  min-height: 30px;
-  height: 42px;
-  padding: 0 12px;
-  gap: 12px;
   border: 0;
+  gap: 12px;
   border-radius: var(--r);
-  font-size: 14.5px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 500;
   color: var(--fg-muted);
 }
 
 .nav-item:focus-visible { outline-offset: -2px; }
 
 .nav-item > svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
 }
 
-.nav-item:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--fg) 4%, transparent);
-  color: var(--fg);
-}
-
+.nav-item:hover:not(:disabled),
 .nav-item[aria-selected="true"] {
-  background: var(--raise);
   color: var(--fg);
-  font-weight: 650;
 }
 
-/* The view you are on keeps its fill under the pointer, a step up as other raised controls go. */
-.nav-item[aria-selected="true"]:hover:not(:disabled) {
-  background: var(--raise-hi);
-}
+.nav-item[aria-selected="true"] { font-weight: 600; }
+.nav-item[aria-selected="true"] > svg { color: var(--fg); }
+.nav-item[aria-selected="true"]::before { display: none; }
 
-.nav-item[aria-selected="true"]::before {
-  inset-inline-start: 0;
-  top: 12px;
-  bottom: 12px;
-  width: 3px;
-}
-
+/* A dot is enough here; the count is in the tab's title and on the page. */
 .nav-pill {
+  width: 6px;
+  height: 6px;
+  overflow: hidden;
   border: 0;
-  background: var(--accent);
-  color: var(--accent-fg);
-  font-family: var(--font-sans);
-  font-weight: 800;
-  font-size: 11px;
-  padding: 2px 7px;
+  background: var(--warn);
+  color: transparent;
+  font-size: 0;
 }
 
 .rail-footer {
@@ -326,120 +257,63 @@ select:disabled {
   padding: 0;
 }
 
-html[dir="rtl"] :is(.nav-label, .rail-update-label) {
-  white-space: normal;
-  line-height: 1.35;
-}
-
-html[dir="rtl"] .nav-item {
-  height: auto;
-  min-height: 30px;
-}
-
-/* The version card at the bottom of the rail: the version over what it is. */
 .rail-update-btn {
-  min-height: 46px;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 3px;
-  padding: 7px 12px;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-height: 30px;
+  padding: 6px 10px;
   border: 0;
-  border-radius: var(--r);
-  background: var(--raise);
+  border-radius: var(--r-in);
+  background: transparent;
   color: var(--fg-muted);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12px;
 }
 
 .rail-update-btn:hover:not(:disabled) {
-  background: var(--raise-hi);
-  border: 0;
+  background: var(--raise);
   color: var(--fg);
 }
 
 .rail-update-btn.has-update {
-  border: 0;
   background: var(--accent);
   color: var(--accent-fg);
-  font-weight: 750;
+  font-weight: 600;
 }
-
-.rail-update-btn.has-update .dot.live {
-  background: var(--accent-fg);
-}
-
-.compact-update { display: none; }
 
 .rail-update-ver {
   font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 16px;
-  color: var(--fg);
-  opacity: 1;
+  font-size: 12px;
+  font-weight: 400;
+  color: inherit;
 }
 
-.rail-update-btn .rail-update-label {
-  max-width: 100%;
-  font-size: 11.5px;
-  line-height: 14px;
+.rail-update-label {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* page */
+.rail-update-btn:not(.has-update) .rail-update-label::before { content: "· "; }
+.has-update .rail-update-ver, .compact-update { display: none; }
+
 .workspace {
-  background: var(--page);
-  border-start-start-radius: var(--radius-md);
+  position: relative;
+  background: transparent;
 }
 
-.canvas {
-  scrollbar-gutter: auto;
-  /* The rim of light over an eclipse, faint, above the page. It is painted
-     with the page and stays put while it scrolls; nothing animates. */
-  background-image: radial-gradient(90% 55% at 20% -22%, color-mix(in srgb, var(--accent) 17%, transparent), transparent 70%);
-}
-
-/* The game's own key art, from the player's game folder, behind the Play
-   title. It fades into the page so the controls below stay on plain ground. */
 .canvas {
   position: relative;
-}
-
-.play-hero {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 262px;
-  background: 58% 40% / cover no-repeat;
-  opacity: 0.72;
-  pointer-events: none;
-  -webkit-mask-image:
-    linear-gradient(to bottom, #000 30%, transparent),
-    linear-gradient(to right, transparent 8%, #000 70%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to bottom, #000 30%, transparent),
-    linear-gradient(to right, transparent 8%, #000 70%);
-  mask-composite: intersect;
-}
-
-.canvas.has-art .page-head {
-  min-height: 196px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-}
-
-.canvas.has-art .page-title {
-  text-shadow: 0 2px 18px rgb(0 0 0 / 70%);
+  scrollbar-gutter: auto;
 }
 
 .canvas-inner {
   position: relative;
-  max-width: 980px;
+  max-width: none;
   min-height: 100%;
   display: flex;
   flex-direction: column;
-  padding: 26px 40px 22px;
+  padding: 28px 28px 24px;
   margin: 0;
 }
 
@@ -459,22 +333,16 @@ html[dir="rtl"] .nav-item {
 
 .page-title {
   font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 800;
-  font-stretch: var(--wide);
-  letter-spacing: -0.02em;
-  line-height: 1.08;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
   color: var(--fg);
-}
-
-.page-title b {
-  color: var(--accent);
-  font-weight: 800;
 }
 
 .page-meta {
   margin-top: 6px;
-  max-width: 72ch;
+  max-width: 78ch;
   font-size: 13.5px;
   color: var(--fg-muted);
 }
@@ -483,15 +351,17 @@ html[dir="rtl"] .nav-item {
   display: none;
 }
 
-/* footer action bar */
+/* bottom bar */
 .actionbar {
+  position: relative;
+  z-index: 2;
   height: var(--footer-height);
   flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding-inline: 24px 18px;
-  background: var(--frame);
+  gap: 12px;
+  padding-inline: 28px;
+  background: var(--page);
   border-top: 1px solid var(--line);
 }
 
@@ -510,7 +380,7 @@ html[dir="rtl"] .nav-item {
   background: transparent;
   color: var(--fg-muted);
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 500;
   text-align: start;
 }
 
@@ -518,165 +388,117 @@ html[dir="rtl"] .nav-item {
   color: var(--fg);
 }
 
-.foot-status .dot {
-  width: 8px;
-  height: 8px;
-}
-
-.foot-status .rail-status-text {
+.foot-status .rail-status-text,
+.foot-summary {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* The stats wrap onto a hidden second line when the bar runs short, so the
-   ones that fit stay whole and the rest drop off the end. */
-.foot-stats {
+.foot-summary {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  height: 36px;
-  overflow: hidden;
-  margin: 0;
-}
-
-.foot-stat {
-  display: grid;
-  gap: 3px;
-  padding-inline: 18px;
-  border-inline-start: 1px solid var(--line);
-}
-
-.foot-stat:first-child {
-  padding-inline-start: 0;
-  border-inline-start: 0;
-}
-
-.foot-stat dt {
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 15px;
-  color: var(--fg-subtle);
-}
-
-.foot-stat dd {
-  margin: 0;
   font-size: 13.5px;
-  font-weight: 700;
-  line-height: 18px;
-  color: var(--fg);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
 }
 
-.launch-group .btn-launch {
-  position: relative;
-  height: 46px;
-  min-width: 150px;
-  padding: 0 26px;
+.launch-group {
+  display: flex;
+  align-items: center;
   gap: 10px;
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 800;
-  font-stretch: var(--wide);
-  letter-spacing: 0.01em;
 }
 
-/* Ready to play: a lantern glow. A bright rim close in and a wide yellow halo
-   that breathes; only opacity moves, so it costs the compositor next to
-   nothing, and it stops while the game runs. */
-.launch-group .btn-launch:not(:disabled, .is-running)::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: calc(var(--r) + 2px);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--fg) 45%, transparent),
-    0 0 14px 2px color-mix(in srgb, var(--accent) 80%, transparent),
-    0 0 42px 10px color-mix(in srgb, var(--accent) 32%, transparent);
-  opacity: 0.4;
-  pointer-events: none;
-  animation: play-glow 3.6s ease-in-out infinite;
+.actionbar .launch-group {
+  flex-direction: row-reverse;
+  margin-inline-start: auto;
 }
 
-@keyframes play-glow {
-  50% { opacity: 1; }
+.launch-group > .btn {
+  height: 44px;
+  padding: 0 20px;
+  font-size: 14px;
+}
+
+.launch-group > .btn-launch {
+  min-width: 112px;
+  padding: 0 30px;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .btn-launch svg {
-  width: 15px;
-  height: 15px;
+  width: 11px;
+  height: 11px;
   fill: currentColor;
 }
 
 .btn.primary.btn-launch.is-running {
   background: var(--raise);
+  border-color: var(--danger);
   color: var(--fg);
-  box-shadow: inset 0 0 0 1.5px var(--danger);
 }
 
 .btn.primary.btn-launch.is-running:hover:not(:disabled) {
   background: color-mix(in srgb, var(--danger) 22%, var(--raise));
-  filter: none;
-  box-shadow: inset 0 0 0 1.5px var(--danger);
 }
 
 .btn.primary.btn-launch:disabled {
   background: var(--raise);
-  color: var(--fg-subtle);
-  box-shadow: none;
+  color: var(--fg-muted);
   opacity: 1;
 }
 
 /* ---------------------------------------------------------------------------
- * Controls: filled, borderless, one radius
+ * Controls
  * ------------------------------------------------------------------------ */
 
 .btn {
+  font-family: var(--font-sans);
   height: 36px;
-  padding: 0 14px;
+  padding: 0 16px;
   gap: 8px;
-  border: 0;
-  border-radius: var(--r);
+  border: 1px solid var(--chip-line);
+  border-radius: var(--radius-pill);
   background: var(--raise);
   color: var(--fg);
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .btn:hover:not(:disabled) {
   background: var(--raise-hi);
-  border: 0;
+  border-color: var(--chip-line);
 }
 
 .btn.sm {
   height: 32px;
-  padding: 0 12px;
+  padding: 0 14px;
   font-size: 13px;
 }
 
 .btn.icon-only {
   width: 32px;
   height: 32px;
+  padding: 0;
 }
 
 .btn.primary {
-  border: 0;
+  border-color: transparent;
   background: var(--accent);
   color: var(--accent-fg);
-  font-weight: 700;
+  font-weight: 600;
   box-shadow: none;
 }
 
 .btn.primary:hover:not(:disabled) {
   background: var(--accent-hi);
   filter: none;
-  box-shadow: var(--shadow-glow);
+  box-shadow: none;
 }
 
 .btn.ghost {
+  border-color: transparent;
   background: transparent;
   color: var(--fg-muted);
 }
@@ -692,7 +514,7 @@ html[dir="rtl"] .nav-item {
   border-radius: var(--r-in);
   color: var(--fg-muted);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .link-btn:hover:not(:disabled) {
@@ -704,17 +526,16 @@ html[dir="rtl"] .nav-item {
 .select-native {
   height: 36px;
   padding: 0 12px;
-  border: 1px solid transparent;
+  border: 1px solid var(--chip-line);
   border-radius: var(--r);
   background: var(--well);
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .input:hover:not(:disabled),
 .select-native:hover:not(:disabled) {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--well) 70%, var(--raise));
+  background: var(--raise);
 }
 
 .input:focus,
@@ -724,7 +545,9 @@ html[dir="rtl"] .nav-item {
 }
 
 .select-native {
-  padding-inline-end: 34px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  padding-inline: 14px 34px;
 }
 
 .select-chevron {
@@ -753,37 +576,23 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   display: inline-flex;
   align-items: stretch;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 3px;
+  gap: 4px;
   min-width: 0;
   max-width: 100%;
-  border-radius: var(--r);
-  background: var(--well);
-}
-
-/* A long list (the FPS caps) wraps into even columns, not a stretched last row. */
-.segmented:has(> .seg-btn:nth-child(9)) {
-  display: inline-grid;
-  grid-template-columns: repeat(5, minmax(max-content, 1fr));
-}
-
-.segmented:has(> .seg-btn:nth-child(9)) > .seg-btn {
-  padding-inline: 6px;
-  white-space: nowrap;
 }
 
 .seg-btn {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 30px;
-  min-width: 32px;
+  min-width: 40px;
   max-width: 100%;
-  padding: 4px 11px;
-  border: 0;
-  border-radius: var(--r-in);
+  padding: 4px 12px;
+  border: 1px solid var(--chip-line);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--fg-muted);
+  color: color-mix(in srgb, var(--fg) 45%, var(--fg-muted));
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.35;
   overflow-wrap: anywhere;
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
@@ -795,6 +604,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 }
 
 .seg-btn[aria-checked="true"] {
+  border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-fg);
 }
@@ -904,7 +714,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 
 .slider-readout {
   font-family: var(--font-sans);
-  font-weight: 650;
+  font-weight: 600;
   font-size: 13px;
 }
 
@@ -936,8 +746,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .card-title {
   font-family: var(--font-display);
   font-size: 15px;
-  font-weight: 750;
-  font-stretch: 112%;
+  font-weight: 600;
 }
 
 .notice,
@@ -946,7 +755,6 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   border: 0;
   border-radius: var(--r);
   background: var(--accent-soft);
-  box-shadow: inset calc(var(--inline-sign) * 3px) 0 0 var(--accent);
 }
 
 .notice {
@@ -958,7 +766,6 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 
 .notice.error {
   background: color-mix(in srgb, var(--danger) 12%, transparent);
-  box-shadow: inset calc(var(--inline-sign) * 3px) 0 0 var(--danger);
 }
 
 .callout {
@@ -983,7 +790,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 
 .update-banner-copy strong {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1006,8 +813,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .section-title {
   font-family: var(--font-display);
   font-size: 14px;
-  font-weight: 700;
-  font-stretch: 112%;
+  font-weight: 600;
   color: var(--fg);
 }
 
@@ -1028,8 +834,8 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 20px;
-  min-height: 54px;
-  padding: 6px 0;
+  min-height: var(--row-height);
+  padding: var(--row-pad) 0;
   background: transparent;
   border-bottom: 1px solid var(--line);
 }
@@ -1044,8 +850,8 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 }
 
 .quick-label {
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 13.5px;
+  font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
   color: var(--fg);
@@ -1080,13 +886,12 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   padding-inline: 16px 14px;
   border: 0;
   border-radius: var(--r);
-  background: var(--raise);
+  background: var(--card);
 }
 
 .mfg-inline-bar.is-missing {
   border: 0;
   background: var(--accent-soft);
-  box-shadow: inset calc(var(--inline-sign) * 3px) 0 0 var(--accent);
 }
 
 .mfg-inline-info {
@@ -1094,20 +899,20 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 }
 
 .mfg-inline-info strong {
-  font-weight: 750;
+  font-weight: 600;
 }
 
 /* shader prep */
 .shader-drawer {
   border: 0;
   border-radius: var(--radius-md);
-  background: var(--raise);
+  background: var(--card);
   padding: 16px 18px 18px;
 }
 
 .shader-drawer-title {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .shader-drawer-msg {
@@ -1119,7 +924,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .shader-pct {
   font-family: var(--font-display);
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .shader-counters {
@@ -1145,8 +950,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .shader-counter dd {
   font-family: var(--font-display);
   font-size: 18px;
-  font-weight: 800;
-  font-stretch: 112%;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1195,7 +999,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   background: var(--raise);
   font-family: var(--font-sans);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .setup-step.done .step-num {
@@ -1204,7 +1008,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 
 .step-copy strong {
   font-size: 14.5px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .step-copy small {
@@ -1223,7 +1027,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   gap: 8px;
   padding: 3px 0;
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .fact-item.clickable:hover {
@@ -1264,7 +1068,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 }
 
 .underline-tab[aria-selected="true"] {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .underline-tab:focus-visible {
@@ -1303,14 +1107,14 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .setting-row {
   grid-template-columns: minmax(min(35%, 230px), 1fr) auto;
   gap: 20px;
-  min-height: 60px;
-  padding: 10px 0;
+  min-height: calc(var(--row-height) + 4px);
+  padding: calc(var(--row-pad) + 2px) 0;
   border-bottom: 1px solid var(--line);
 }
 
 .setting-label {
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 13.5px;
+  font-weight: 600;
 }
 
 .setting-desc {
@@ -1349,7 +1153,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .adv-group-title {
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--fg-muted);
   border-color: var(--line);
@@ -1426,7 +1230,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .kb-toolbar {
   border: 0;
   border-radius: var(--r);
-  background: var(--raise);
+  background: var(--card);
 }
 
 .kb-pill {
@@ -1439,7 +1243,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .kb-pill-key {
   font-family: var(--font-sans);
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .kb-pill-remove {
@@ -1476,7 +1280,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   padding: 16px 18px;
   border: 0;
   border-radius: var(--radius-md);
-  background: var(--raise);
+  background: var(--card);
 }
 
 .readiness-pill,
@@ -1485,7 +1289,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   border: 0;
   background: var(--well);
   font-family: var(--font-sans);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .verify-badge {
@@ -1506,7 +1310,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 
 .runtime-title {
   font-size: 15px;
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .runtime-detail {
@@ -1587,7 +1391,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .crash-head h2 {
   font-size: 16px;
   line-height: 1.35;
-  font-weight: 750;
+  font-weight: 600;
 }
 
 #crash-card ol {
@@ -1609,11 +1413,11 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 #shortcut-toast {
   position: fixed;
   z-index: 10;
-  inset-inline: calc(var(--rail-width) + 16px) 16px;
+  inset-inline: 16px;
   bottom: calc(var(--footer-height) + 72px);
   margin: auto;
   width: fit-content;
-  max-width: calc(100% - var(--rail-width) - 32px);
+  max-width: calc(100% - 32px);
   padding: 10px 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--r);
@@ -1633,7 +1437,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .filter-pill-count {
   margin-inline-start: 6px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   opacity: 0.85;
 }
 
@@ -1684,7 +1488,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 
 .drawer-section-label {
   font-family: var(--font-sans);
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .preset-card,
@@ -1692,7 +1496,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .tokens-disclosure {
   border: 0;
   border-radius: var(--r);
-  background: var(--raise);
+  background: var(--card);
 }
 
 .preset-card:hover {
@@ -1706,82 +1510,10 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 }
 
 /* ---------------------------------------------------------------------------
- * Narrow / short windows (the page zoom keeps most windows at the design size)
+ * Narrow windows (the page zoom keeps most windows near the design size)
  * ------------------------------------------------------------------------ */
 
-@media (max-width: 980px) {
-  :root {
-    --rail-width: 186px;
-  }
-
-  .wordmark {
-    gap: 8px;
-    padding-inline: 6px;
-  }
-
-  .wordmark-name { font-size: 17px; }
-  .wordmark-mark { width: 26px; height: 26px; }
-
-  .canvas-inner {
-    padding: 24px 26px 22px;
-  }
-
-  .quick-copy {
-    flex: 1 1 220px;
-  }
-}
-
 @media (max-width: 820px) {
-  :root {
-    --rail-width: 68px;
-  }
-
-  /* Only the M fits the icon rail. */
-  .wordmark {
-    padding: 4px 0 20px;
-    justify-content: center;
-  }
-
-  .wordmark-text,
-  .nav-meta {
-    display: none;
-  }
-
-  /* Keep an accessible name when only the icon fits. */
-  .nav-label,
-  .rail-update-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .nav-item {
-    justify-content: center;
-    padding: 0;
-  }
-
-  .rail-update-btn {
-    align-items: center;
-    padding: 0 4px;
-  }
-
-  .rail-update-ver {
-    font-size: 10px;
-  }
-
-  .has-update .rail-update-ver { display: none; }
-  .compact-update {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    font-size: 10px;
-    overflow-wrap: anywhere;
-  }
-  .compact-update svg { width: 14px; height: 14px; }
-
   .setting-row,
   .runtime-row {
     grid-template-columns: minmax(0, 1fr);
@@ -1817,10 +1549,6 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
     justify-content: flex-start;
   }
 
-  .canvas-inner {
-    padding-inline: 20px;
-  }
-
   .runtime-actions,
   .theme-presets-inline,
   .kb-pills {
@@ -1831,53 +1559,6 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
     align-items: flex-start;
   }
 
-}
-
-@media (max-height: 600px) {
-  :root {
-    --footer-height: 62px;
-  }
-
-  .wordmark {
-    padding-bottom: 16px;
-  }
-
-  .rail {
-    padding-bottom: 8px;
-  }
-
-  .nav-item,
-  html[dir="rtl"] .nav-item {
-    height: auto;
-    min-height: 30px;
-    flex-basis: 36px;
-  }
-
-  .canvas-inner {
-    padding-top: 20px;
-  }
-
-  .page-title {
-    font-size: 25px;
-  }
-}
-
-/* Keep this after the narrow and short window rules so the rail's actual
-   height wins at high zoom. The navigation can still scroll if needed. */
-@container rail (max-height: 470px) {
-  .wordmark { padding-block: 2px 6px; gap: 4px; }
-  .rail-nav { gap: 1px; margin-bottom: 4px; }
-  .rail-footer { gap: 4px; }
-}
-
-/* A wide but short rail shrinks the wordmark to keep every page reachable. */
-@container rail (min-width: 140px) and (max-height: 430px) {
-  .wordmark { padding: 0 0 4px; }
-  .wordmark-name { font-size: 18px; }
-  .wordmark-by { display: none; }
-  .wordmark-mark { width: 24px; height: 24px; }
-  .rail-nav { margin-bottom: 2px; }
-  .rail-footer { gap: 2px; }
 }
 
 .runtimes-summary {
@@ -1939,14 +1620,16 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   box-shadow: var(--shadow-pop);
 }
 
-#launch-menu {
-  inset-inline-end: 18px;
-  bottom: calc(var(--footer-height) - 6px);
-}
+#launch-more { anchor-name: --launch-more; }
+#rail-update-btn { anchor-name: --version; }
+#launch-menu { position-anchor: --launch-more; }
+#update-menu { position-anchor: --version; }
 
+#launch-menu,
 #update-menu {
-  inset-inline-start: 12px;
-  bottom: calc(var(--footer-height) + 70px);
+  position-area: bottom span-right;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  margin: 6px 0;
 }
 
 .action-menu button {
@@ -1998,27 +1681,6 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   box-shadow: 0 0 0 100vmax var(--scrim-soft);
 }
 
-.launch-group {
-  display: flex;
-  margin-inline-start: auto;
-}
-
-.launch-group:has(#launch-more:not([hidden])) .btn-launch {
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
-}
-
-#launch-more {
-  border-start-start-radius: 0;
-  border-end-start-radius: 0;
-  border-inline-start: 1px solid color-mix(in srgb, var(--accent-fg) 25%, transparent);
-  height: 46px;
-  width: 42px;
-  padding: 0;
-}
-
-#launch-more svg { transform: rotate(180deg); }
-#launch-more:not(.primary) { border-inline-start-color: var(--line); }
 .shader-progress { flex: 1; min-width: 0; max-width: 420px; }
 .shader-progress > div:first-child {
   display: flex;
@@ -2045,7 +1707,6 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 }
 
 #play-after { width: 16px; height: 16px; accent-color: var(--accent); }
-#play-after-label:not([hidden]) + .launch-group { margin-inline-start: 0; }
 .shader-progress:not([hidden]) + #play-after-label { margin-inline-start: auto; }
 
 #update-banner {
@@ -2058,16 +1719,17 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 #update-banner small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .quick-card .section-head { min-height: 36px; align-items: center; }
 .quick-card .sync-pill { flex: 1; justify-content: end; }
-.session-ended { margin-left: auto; font-size: 12px; color: var(--fg-muted); }
+.session-ended { margin-inline-start: auto; font-size: 12px; color: var(--fg-muted); }
 .session-strip { display: block; width: 100%; height: 28px; margin-top: 10px; border-bottom: 1px solid var(--border); color: var(--accent); fill: currentColor; }
 .session-note, .session-advice { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--fg-muted); }
 .session-advice { color: var(--fg); }
 .session-cap-btn { margin-top: 8px; }
 .session-causes { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; font-size: 13px; color: var(--fg-muted); }
-.session-causes b { color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; }
+.session-causes b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
 .quick-pair .generator-select { width: 132px; }
 /* Leave room for the localized Auto mode and its render dimensions. */
-.quick-pair .select-wrap:has(#quick-upscaler-mode) { width: max-content; min-width: min(230px, 100%); }
+.quick-pair .select-wrap:has(#quick-upscaler-mode) { width: max-content; max-width: 250px; }
+.quick-pair .select-more { width: 86px; }
 .setting-control-cell.wide:has(#setting-upscaler_mode) { width: max-content; min-width: min(300px, 100%); }
 .quick-pair .seg-btn { padding-inline: 8px; }
 .quick-item:has(#quick-upscaler-mode) { column-gap: 10px; }
@@ -2092,7 +1754,8 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 #shader-result {
   box-shadow: none;
   margin: 0;
-  background: var(--raise);
+  border: 1px solid var(--line);
+  background: var(--card);
 }
 
 /* Pressed: the fill sinks below rest and the label dims, as Windows' own

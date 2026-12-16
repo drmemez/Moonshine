@@ -24,7 +24,7 @@ async function open(startupStatus, duringLoad = []) {
       for (const payload of duringLoad) listeners.get('process-status')({ payload })
     },
     tab: 'Play', telemetry: {}, window: { addEventListener() {}, setTimeout() {} },
-    mountShell() {}, wireEvents() {}, applyThemeToDocument() {}, applyUiScale() {}, applyMotion() {}, startPadNavigation() {}, watchControllers() {},
+    mountShell() {}, wireEvents() {}, selectTab() {}, startTab: () => 'Play', showFirstRun: () => false, applyAppearance() {}, applyThemeToDocument() {}, applyUiScale() {}, applyMotion() {}, startPadNavigation() {}, watchControllers() {},
     renderPane() { mounted = true }, syncWindowMaxState() {}, drawUpdateUi() {},
     refreshReady() {}, refreshSettings() {}, refreshBindings() {}, refreshSession() {}, reviewLastSession() {}, noteSessionEnd() {}, refreshSetup() {},
     async detectHardware() {}, resetLiveMetrics() {},

@@ -1,6 +1,6 @@
 # PROGRESS
 
-Moonshine 1.0.0-beta.2, John's private build. Read this first at the start of every session, then `docs/dev/MISSION.md` (the brief).
+Moonshine 1.0.0-beta.4, John's private build. Read this first at the start of every session, then `docs/dev/MISSION.md` (the brief).
 
 - Repository: github.com/drmemez/Moonshine (private), branch `main`. Commits and pushes as John only. Remote `upstream` is VODKA (skuza-oss/vodka), push disabled; `git log vodka-v0.7.6-baseline..` lists everything changed since the fork.
 - Version and history: `CHANGELOG.md` (Keep a Changelog); VODKA's own history is in `docs/vodka-changelog.md`.
@@ -170,3 +170,4 @@ Ranked by expected effect on John's goals per unit of risk. Every performance it
 - D23 (2026-12-16) Superseded by D24.
 - D24 (2026-12-16) The project is Moonshine (John's choice, after MemeZ Loader and Doomsday): an M logo, black and bottle green with a yellow Play button, Archivo type, version 1.0.0-beta.1 on its own scheme. No "Launcher" in its name. VODKA is named only in the credits and as the fork's origin. The runtime's `LARP_*` variables keep their names, so existing guides and settings still work.
 - D25 (2026-12-16) The background cap applies only while the game is minimized or another program has the focus on the game's own display. A game left in view on a second display is still being watched, so it keeps its rate (the 11am test showed it dropping to 30 there).
+- D26 (2026-12-16) John's design: the Moonlight palette, the block M and the Top bar layout are the default, and the earlier green and yellow look stays as the Moonshine theme. Sidebar, Focus and Side panel are choices in Settings. Type is Windows' own Segoe UI Variable (John's choice over downloading a font). Frame generation stays off by default and one click away on Play: players decide.

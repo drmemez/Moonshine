@@ -5,36 +5,48 @@ once a second; at any time it notes every change to the game's settings.ini
 and the launcher's config, with the time and the old and new values. It
 reads only: nothing on the PC is changed and nothing is sent anywhere.
 
+It can start before Moonshine is installed: -Package names the folder the
+setup file installs to, and the settings and log are found once they exist.
+
 Stops after -Hours, on Ctrl+C, or when a file named "stop" appears in the
 output folder.
 #>
 param(
-    [string]$Package = (Join-Path $PSScriptRoot '..\..\MemeZ-native120'),
+    [string]$Package = (Join-Path $env:LOCALAPPDATA 'Moonshine'),
     [string]$Out,
     [double]$Hours = 6
 )
 $ErrorActionPreference = 'Stop'
 
-$Package = (Resolve-Path -LiteralPath $Package).Path
+$Package = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Package)
 if (-not $Out) {
-    $Out = Join-Path (Split-Path $Package -Parent) ('recordings\' + (Get-Date -Format 'yyyy-MM-dd_HHmm'))
+    $Out = Join-Path $PSScriptRoot ('..\..\recordings\' + (Get-Date -Format 'yyyy-MM-dd_HHmm'))
 }
+$Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
 New-Item -ItemType Directory -Force -Path (Join-Path $Out 'snapshots') | Out-Null
-
-# The package runs portable: its config and logs sit beside the launcher.
-$configPath = Join-Path $Package 'launcher-config.json'
-$appData = Join-Path $env:APPDATA 'com.memez.moonshine'
-$config = $null
-try { $config = [IO.File]::ReadAllText($configPath) | ConvertFrom-Json } catch { }
-$cacheDir = Join-Path $appData 'cache'
-$dataDir = Join-Path $appData 'data'
-if ($config -and $config.paths.cacheDir) { $cacheDir = $config.paths.cacheDir }
-if ($config -and $config.paths.dataDir) { $dataDir = $config.paths.dataDir }
-$settingsPath = Join-Path $dataDir '7952987A\settings.ini'
-$logPath = Join-Path $Package 'logs\moonshine.log'
-$framesPath = Join-Path $cacheDir 'session-frames.csv'
-$gpuJsonPath = Join-Path $cacheDir 'session-gpu.json'
 $benchDir = Join-Path $Package 'benchmarks'
+
+# A portable copy keeps its config and logs beside the app, an installed one in
+# the roaming folder. First start writes the config, and can move the data folder.
+function Update-Paths {
+    $base = Join-Path $env:APPDATA 'com.memez.moonshine'
+    foreach ($marker in 'launcher-config.json', 'moonshine-portable.txt') {
+        if (Test-Path -LiteralPath (Join-Path $Package $marker)) { $base = $Package }
+    }
+    $script:configPath = Join-Path $base 'launcher-config.json'
+    $script:logPath = Join-Path $base 'logs\moonshine.log'
+    $cacheDir = Join-Path $base 'cache'
+    $dataDir = Join-Path $base 'data'
+    try {
+        $config = [IO.File]::ReadAllText($configPath) | ConvertFrom-Json
+        if ($config.paths.cacheDir) { $cacheDir = $config.paths.cacheDir }
+        if ($config.paths.dataDir) { $dataDir = $config.paths.dataDir }
+    } catch { }
+    $script:settingsPath = Join-Path $dataDir '7952987A\settings.ini'
+    $script:framesPath = Join-Path $cacheDir 'session-frames.csv'
+    $script:gpuJsonPath = Join-Path $cacheDir 'session-gpu.json'
+}
+Update-Paths
 
 # NVIDIA cards are read through the driver's own library once a second, in
 # this process: nvidia-smi buffers its file and loses the tail when stopped.
@@ -149,6 +161,8 @@ $watched = @(
 )
 
 function Update-Watched([bool]$first) {
+    $watched[0].Path = $settingsPath
+    $watched[1].Path = $configPath
     foreach ($file in $watched) {
         if (-not (Test-Path -LiteralPath $file.Path)) { continue }
         $stamp = (Get-Item -LiteralPath $file.Path).LastWriteTimeUtc
@@ -272,6 +286,7 @@ try {
         $running = Get-Process -Name moonshine-runtime -ErrorAction SilentlyContinue
         if ($running -and -not $current) { Start-Recording }
         elseif (-not $running -and $current) { Stop-Recording }
+        if (-not $current) { Update-Paths }
         Update-Watched $false
         if ($current -and $nvml) { Add-Line $current.Gpu ([RecorderNvml]::Line((Get-Stamp))) }
         Start-Sleep -Milliseconds 1000

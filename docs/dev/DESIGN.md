@@ -26,13 +26,15 @@ Tauri with WebView2 meets the measured part of the budget, so the brief's condit
 
 ## The design today
 
-Inherited from VODKA. The rebrand changes the identity on top of it.
+Moonshine's own since 1.0.0-beta.4.
 
-**Colour.** 14 tokens per theme in `launcher/src/theme.css`: bg, bg-elevated, surface, surface-hover, border, border-strong, fg, fg-muted, fg-subtle, accent, accent-fg, ok, warn and danger. Six themes: Ember (the default), Obsidian, Paper, Zinc, Chalk and Ink. Palette Studio edits them in the app. `launcher/src/palette.ts` holds the same presets, and a test fails if the two files differ. `shell.css` derives eight more from them: frame, page, raise, raise-hi, well, line, accent-hi and accent-soft.
+**Layouts.** One set of markup in four arrangements: Top bar (default), Sidebar, Focus and Side panel. `launcher/src/layouts.css` places the parts from `data-layout` on the root element, `appearance.ts` holds the choice, and `actionbar.ts` moves the one Play group between the title and the bottom bar so its menu, focus and ids survive. "by MemeZ" sits under the name in all of them.
 
-**Type.** Archivo (SIL Open Font License, bundled in `launcher/src/fonts`, Latin regular and italic) for UI text and headings, falling back to each script's Windows UI font: Microsoft YaHei UI and JhengHei UI, Yu Gothic UI, Malgun Gothic, and Segoe UI with Noto Sans Arabic. Numbers and logs use Cascadia Mono, then Consolas.
+**Colour.** 14 tokens per theme in `launcher/src/theme.css`: bg, bg-elevated, surface, surface-hover, border, border-strong, fg, fg-muted, fg-subtle, accent, accent-fg, ok, warn and danger. Eight themes: Moonlight (the default), Moonshine, Ember, Obsidian, Paper, Zinc, Chalk and Ink. Palette Studio edits them in the app. `launcher/src/palette.ts` holds the same presets, and a test fails if the two files differ. `shell.css` derives eight more from them: frame, page, raise, raise-hi, well, line, accent-hi and accent-soft.
 
-**Shape, elevation and motion.** Radius tokens of 6, 8 and 10 px plus a pill. Two raised levels: `--shadow-pop` for pop-overs and `--shadow-glow` for the primary button's hover; everything else is flat, separated by borders and fills. A pressed fill (`--press`). Three duration tokens and one easing curve. Windows' "Animation effects" setting, or the launcher's own Animations setting, turns transitions and animations off.
+**Type.** Segoe UI Variable, the family Windows 11 ships (Segoe UI on Windows 10), Text for the UI and Display for titles, 600 at most. Other scripts use their Windows UI font: Microsoft YaHei UI and JhengHei UI, Yu Gothic UI, Malgun Gothic, and Segoe UI with Noto Sans Arabic. Numbers are tabular; logs use Cascadia Mono, then Consolas.
+
+**Shape, elevation and motion.** Pills for anything pressed, 8 and 10 px for fields, 14 px for cards. One raised level, `--shadow-pop` for pop-overs; everything else is flat, separated by borders and fills. A pressed fill (`--press`). Three duration tokens and one easing curve. Windows' "Animation effects" setting, or the launcher's own Animations setting, turns transitions and animations off.
 
 **Contrast.** Checked for all six themes on 2026-12-16 against bg, panel (bg-elevated), page, surface and surface-hover:
 
@@ -44,7 +46,7 @@ Inherited from VODKA. The rebrand changes the identity on top of it.
 
 1. A spacing scale. Spacing is written inline in 26 sizes; putting it on a scale moves the layout, so it comes with the rebrand (POLISH.md, open item 2).
 2. One file for all branding: name, logo, app icon, window title, config folder and update channel. "VODKA" is spread across `tauri.conf.json`, the UI strings and the runtime.
-3. A display face apart from the UI face. Archivo serves as both.
+3. A display face apart from the UI face. Segoe UI Variable has an optical size for each, so one family serves as both.
 4. Measure animation and scrolling smoothness, and the in-game overlay's cost.
 
 Done since the first version of this file: pressed states on every control and a check of loading states, controller navigation, the launcher's own Animations switch, tokens for the colours that were written outside `theme.css` (the two support links keep their brand colours until the rebrand), the duration and elevation tokens, and the removal of 345 `style.css` declarations that `shell.css` always overrode. POLISH.md has the details.

@@ -291,6 +291,22 @@ fn parse_hex_rgb(value: &str) -> Option<[u8; 3]> {
 }
 
 impl OverlayPalette {
+    const MOONLIGHT: Self = Self {
+        bg: [0x09, 0x0b, 0x11],
+        bg_elevated: [0x10, 0x13, 0x1d],
+        surface: [0x19, 0x1d, 0x28],
+        surface_hover: [0x23, 0x28, 0x38],
+        border: [0x1a, 0x1e, 0x2c],
+        border_strong: [0x26, 0x2c, 0x3f],
+        fg: [0xe8, 0xea, 0xf2],
+        fg_muted: [0x97, 0x9d, 0xb3],
+        fg_subtle: [0x6f, 0x76, 0x8e],
+        accent: [0xdc, 0xe4, 0xff],
+        ok: [0x8f, 0xd1, 0xb0],
+        warn: [0xf2, 0xc8, 0x79],
+        danger: [0xf2, 0x85, 0x8a],
+    };
+
     const MOONSHINE: Self = Self {
         bg: [0x04, 0x06, 0x05],
         bg_elevated: [0x08, 0x10, 0x0b],
@@ -405,6 +421,7 @@ impl OverlayPalette {
 
     fn from_preset(name: &str) -> Option<Self> {
         match name.trim().to_ascii_lowercase().as_str() {
+            "moonlight" => Some(Self::MOONLIGHT),
             "moonshine" | "doomsday" | "memez" => Some(Self::MOONSHINE),
             "ember" => Some(Self::EMBER),
             "obsidian" => Some(Self::OBSIDIAN),
@@ -417,7 +434,7 @@ impl OverlayPalette {
     }
 
     fn parse(spec: &str) -> Self {
-        let mut p = Self::MOONSHINE;
+        let mut p = Self::MOONLIGHT;
         for part in spec.split(';').map(str::trim).filter(|s| !s.is_empty()) {
             if let Some((key, val)) = part.split_once('=') {
                 if key.eq_ignore_ascii_case("preset") {
@@ -466,7 +483,7 @@ fn palette() -> &'static OverlayPalette {
             .ok()
             .filter(|s| !s.trim().is_empty())
             .map(|s| OverlayPalette::parse(&s))
-            .unwrap_or(OverlayPalette::MOONSHINE)
+            .unwrap_or(OverlayPalette::MOONLIGHT)
     })
 }
 
@@ -1616,12 +1633,13 @@ mod theme_tests {
 
     #[test]
     fn overlay_palette_parses_presets_and_token_overrides() {
+        assert_eq!(OverlayPalette::parse("moonlight"), OverlayPalette::MOONLIGHT);
         assert_eq!(OverlayPalette::parse("moonshine"), OverlayPalette::MOONSHINE);
         assert_eq!(OverlayPalette::parse("doomsday"), OverlayPalette::MOONSHINE);
         assert_eq!(OverlayPalette::parse("ember"), OverlayPalette::EMBER);
         assert_eq!(OverlayPalette::parse("paper"), OverlayPalette::PAPER);
         assert_eq!(OverlayPalette::parse("ink"), OverlayPalette::INK);
-        assert_eq!(OverlayPalette::parse("unknown"), OverlayPalette::MOONSHINE);
+        assert_eq!(OverlayPalette::parse("unknown"), OverlayPalette::MOONLIGHT);
 
         let custom = OverlayPalette::parse("obsidian;accent=#ff5500;bg=#101010;ok=#00ff88");
         assert_eq!(custom.bg, [0x10, 0x10, 0x10]);

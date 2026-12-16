@@ -17,6 +17,7 @@ registerHooks({
   },
 })
 const { settingsSections, startOnly } = await import('../src/pages/settings/sections.ts')
+const { defaultAppearance } = await import('../src/appearance.ts')
 const { highlighted, matchesTerms, searchAliases, searchTerms } = await import('../src/pages/settings/search.ts')
 const rust = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 const bindings = rust('../src-tauri/src/bindings.rs')
@@ -31,14 +32,14 @@ const definitions = [
 
 test('each editable launcher, title, path and binding setting has exactly one section', () => {
   const sections = settingsSections(definitions)
-  assert.equal(sections.length, 12)
+  assert.equal(sections.length, 13)
   assert.equal(raw.length, 81)
   assert.deepEqual(sections.find(s => s.id === 'experimental').keys, raw.map(m => m[1]))
   const actions = [...bindings.match(/const ACTION_KEYS:[^=]+= &(\[[^;]+\]);/)[1].matchAll(/"(\w+)"/g)].map(m => m[1])
   const expected = [
     ...[...launchFields, ...pathFields, ...definitions].map(f => f.key).filter(key => !launchFields.some(f => f.inGame === key)),
     ...actions, ...Object.keys(bindingDefaults),
-    'theme', 'palette', 'language', 'uiScale', 'motion', 'padNav', 'version', 'importSaves', 'driverProfile',
+    'layout', 'density', 'bannerArt', 'openOn', 'theme', 'palette', 'language', 'uiScale', 'motion', 'padNav', 'version', 'importSaves', 'driverProfile',
     'rememberWindowState', 'desktopShortcut', 'settingsFile', 'savedProfiles',
   ]
   const keys = sections.flatMap(s => s.keys)
@@ -199,6 +200,7 @@ function resetFixture() {
     boot: { defaultLaunch: { console: 'series-s', resolution: 'default' } },
     values: { frame_rate: '30', draw_scale: '85%', bvh_quality: 'high' }, pendingSettingWrites: { frame_rate: '60' },
     bindingChanged, bindingsState: { ...bindingDefaults, invertY: true, keys: defaultKeys },
+    defaultAppearance, appearanceChanged: key => (state.config.appearance ?? defaultAppearance)[key] !== defaultAppearance[key],
     hasCustomTokenOverrides: () => false, detectActivePreset: () => 'moonshine', DEFAULT_PRESET: 'moonshine', readUiScale: () => 'auto', readMotion: () => 'system', readPadNav: () => 'on',
     confirmSection: async () => false, saveConfig: () => calls.push('config'),
     flushSettingWrites: () => calls.push({ ...state.pendingSettingWrites }), drawSettingsTabContent() {},
@@ -223,6 +225,8 @@ test('Changed combines live edits, optional paths, bindings and raw settings wit
   assert.deepEqual(changed(), ['bvh_quality', 'console', 'draw_scale', 'language', 'motion', 'rememberWindowState', 'theme', 'uiScale'])
   state.readPadNav = () => 'off'
   assert.deepEqual(changed(), ['bvh_quality', 'console', 'draw_scale', 'language', 'motion', 'padNav', 'rememberWindowState', 'theme', 'uiScale'])
+  state.config.appearance = { ...defaultAppearance, layout: 'focus', bannerArt: false }
+  assert.ok(changed().includes('layout') && changed().includes('bannerArt') && !changed().includes('density'))
 })
 
 test('section reset requires confirmation, cannot run through filters and only resets that section', async () => {

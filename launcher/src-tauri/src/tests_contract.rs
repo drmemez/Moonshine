@@ -74,7 +74,9 @@ fn empty_config_has_the_windows_wire_defaults() {
         "rememberWindowState": true,
         "themeMigrated": false,
         "moonshineTheme": false,
-        "theme": {"preset": "moonshine", "colors": {}},
+        "moonlightTheme": false,
+        "theme": {"preset": "moonlight", "colors": {}},
+        "appearance": {"layout": "top", "density": "comfortable", "bannerArt": true, "openOn": "play"},
         "paths": {
             "gameDir": "", "larpExe": "", "dataDir": "", "cacheDir": "",
             "bindings": "", "shaderReplace": "", "modsDir": ""

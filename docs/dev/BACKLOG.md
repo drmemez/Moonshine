@@ -21,7 +21,8 @@ Measured in session 2 (`..\recordings\2026-12-16_1136`): 65-77 FPS in busy stree
 - [x] Our own version numbers: 1.0.0-beta.1, in the app and on `moonshine-runtime.exe`.
 - [~] Setup file for new players: `scripts/moonshine-setup.nsi`, built by `build-release.ps1` where NSIS is installed.
 - [x] The game's own key art from the player's game folder on Play, read at run time, never bundled.
-- [x] Archivo for type; the Play page holds the last session (time, FPS, 1% low, stability), the active profile and whether pipelines are ready.
+- [x] Moonlight look with four layouts, switched in Settings › Appearance (Top bar is the default). Not yet seen in the installed app
+- [x] The Play page holds the last session (time, FPS, 1% low, stability), the active profile and whether pipelines are ready.
 - [x] Optimizer under Tuned for this PC: aims for 60, 90, 120 or 144 FPS from this PC's hardware, then tunes from each session of three minutes or more.
 - [ ] Profiles and per-hardware tuning checked against real sessions on each card class.
 

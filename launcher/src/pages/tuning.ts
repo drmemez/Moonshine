@@ -36,7 +36,7 @@ export function renderTuningRow(custom = false): { hint: string; control: string
     : optimizerActive() ? t('Optimizer')
     : t('Custom')
   return {
-    hint: state.hardwarePending ? t('Detecting…') : facts.join(' · ') + ' · ' + status,
+    hint: state.hardwarePending ? t('Detecting…') : [...facts, ...custom ? [status] : []].join(' · '),
     control: `<div class="segmented" role="radiogroup" aria-label="${tx('Tuned for this PC')}">${buttons}${own}</div>`,
   }
 }

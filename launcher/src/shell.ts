@@ -17,6 +17,8 @@ import { modsPage, refreshMods, runModAction } from './pages/mods'
 import type { ModList } from './mods'
 import { safeStartConfig } from './safe-start'
 import { playHeading, playPage, updateFactsBar, updateQuickGraphics, updateShaderDrawer } from './pages/play'
+import { showFirstRun } from './pages/first-run'
+import { renderSessionSummary, showRow, updatePlayHero } from './pages/play-hero'
 import { refreshSaveSources, runSaveAction, savesPage } from './pages/saves'
 import {
   applyBestPreset,
@@ -71,6 +73,7 @@ import { esc } from './ui'
 import { connectViews, type Page } from './views'
 import { invoke } from '@tauri-apps/api/core'
 import { refreshGameArt } from './art'
+import { applyAppearance, brandMark, layout, noteTab } from './appearance'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
 const pages: Record<Tab, { label: string; icon: string; page: Page }> = {
@@ -85,7 +88,8 @@ const pages: Record<Tab, { label: string; icon: string; page: Page }> = {
 const app = document.querySelector<HTMLDivElement>('#app')!
 
 function getPageTitleHtml(): string {
-  return esc(state.tab === 'Play' ? playHeading()[0] : t(state.tab))
+  if (state.tab !== 'Play') return esc(t(state.tab))
+  return showFirstRun() ? esc(playHeading()[0]) : 'Grand Theft Auto VI'
 }
 
 function getTopbarSubtitle(): string {
@@ -161,6 +165,14 @@ function updateChrome(): void {
   if (state.tab !== 'Play') el('play-facts')?.setAttribute('hidden', '')
   const titleEl = el('topbar-title')
   const metaEl = el('topbar-meta')
+  const onHero = state.tab === 'Play' && !showFirstRun()
+  el('app-frame')?.classList.toggle('on-play', onHero)
+  const eyebrow = el('page-eyebrow')
+  if (eyebrow) {
+    eyebrow.hidden = !onHero
+    eyebrow.textContent = onHero ? playHeading()[0] : ''
+  }
+  updatePlayHero(onHero)
   if (titleEl) titleEl.innerHTML = getPageTitleHtml()
   if (metaEl) metaEl.textContent = getTopbarSubtitle()
   const recheck = el<HTMLButtonElement>('setup-recheck')
@@ -427,6 +439,7 @@ function selectTab(destination: string, focus = false): void {
   const next = normalizeTab(destination)
   if (state.tab !== next) {
     state.tab = next
+    noteTab(next)
     if (state.tab === 'Mods') state.mods = undefined
     if (state.notice && !state.notice.error) setNotice()
     renderPane()
@@ -456,6 +469,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'mods-browse':
     case 'mods-add':
       await runModAction(name, triggerBtn)
+      break
+    case 'show-row':
+      showRow(triggerBtn?.dataset.row ?? '')
       break
     case 'dismiss-shader-result':
       state.shaderResult = undefined
@@ -722,6 +738,8 @@ async function syncWindowMaxState(): Promise<void> {
 
 function mountShell(): void {
   state.tab = normalizeTab(state.tab)
+  applyAppearance()
+  const place = layout()
   app.innerHTML = `
     <div class="app-frame" id="app-frame">
       <div class="titlebar" data-tauri-drag-region>
@@ -733,19 +751,15 @@ function mountShell(): void {
       </div>
 
       <div class="shell">
-        <aside class="rail" aria-label="${tx('Main navigation')}">
+        <aside class="rail" aria-label="${tx('Main navigation')}" data-tauri-drag-region>
           <div class="wordmark" data-tauri-drag-region role="img" aria-label="Moonshine, ${tx('by {0}', 'MemeZ')}">
-            <svg class="wordmark-mark" viewBox="0 0 32 32" aria-hidden="true" data-tauri-drag-region>
-              <path class="first" d="M5.5 25 9.6 8.6 16 18.6"></path>
-              <path class="second" d="M16 18.6 22.4 8.6 26.5 25"></path>
-              <mask id="mark-bite"><rect width="32" height="32" fill="#fff"></rect><circle cx="14.6" cy="7.2" r="2.45"></circle></mask><circle class="moon" cx="16" cy="8.7" r="2.9" mask="url(#mark-bite)"></circle>
-            </svg>
+            ${brandMark}
             <span class="wordmark-text" data-tauri-drag-region>
               <span class="wordmark-name" data-tauri-drag-region>Moonshine</span>
               <span class="wordmark-by" data-tauri-drag-region>${tx('by {0}', 'MemeZ')}</span>
             </span>
           </div>
-          <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="${tx('Primary views')}">
+          <nav class="rail-nav" role="tablist" data-tauri-drag-region aria-orientation="${place === 'sidebar' || place === 'panel' ? 'vertical' : 'horizontal'}" aria-label="${tx('Primary views')}">
             ${Object.entries(pages).map(
               ([id, item]) => `
               <button type="button" class="nav-item" id="tab-${id}" role="tab"
@@ -759,21 +773,26 @@ function mountShell(): void {
               </button>`,
             ).join('')}
           </nav>
+          ${place === 'sidebar' ? renderSessionSummary() : ''}
           <div class="rail-footer">
             ${updateMenu()}
           </div>
         </aside>
 
         <div class="workspace">
+          <div class="play-hero" id="play-hero" aria-hidden="true" hidden></div>
           <main class="canvas" id="canvas">
-            <div class="play-hero" id="play-hero" aria-hidden="true" hidden></div>
             <div class="canvas-inner">
               <header class="page-head">
+                <p class="page-eyebrow" id="page-eyebrow" hidden></p>
                 <h1 class="page-title" id="topbar-title">${tx('Play')}</h1>
                 <p class="page-meta" id="topbar-meta"></p>
                 ${renderLogActions()}
                 <button type="button" class="btn sm" id="setup-recheck" data-action="setup-recheck" hidden>${icons.refresh}<span>${tx('Recheck all')}</span></button>
-                <div class="facts-bar" id="play-facts" hidden></div>
+                <div class="hero-chips" id="hero-chips" role="group" aria-label="${tx('At a glance')}" hidden></div>
+                ${place === 'top' ? '' : '<div class="facts-bar" id="play-facts" hidden></div>'}
+                <div class="hero-launch" id="hero-launch"></div>
+                ${place === 'focus' || place === 'panel' ? renderSessionSummary() : ''}
               </header>
               <div class="notice" id="notice" role="status" hidden></div>
               <div id="pane" role="tabpanel"></div>
@@ -803,6 +822,10 @@ function mountShell(): void {
     setPlayWhenDone((event.target as HTMLInputElement).checked)
     updateChrome()
   }
+  const canvas = el('canvas')!
+  canvas.addEventListener('scroll', () => {
+    el('play-hero')!.style.translate = `0 ${-canvas.scrollTop}px`
+  }, { passive: true })
   el('update-menu')!.addEventListener('beforetoggle', drawUpdateUi)
   for (const menu of app.querySelectorAll<HTMLElement>('.action-menu')) {
     menu.onclick = event => {
@@ -819,14 +842,9 @@ function mountShell(): void {
   }
 }
 
-async function changeLanguage(value: string): Promise<void> {
-  const revision = state.updateRevision
+/** Builds the window again in place: the layout and the language are both in its markup. */
+function remountShell(): void {
   const scroll = el('canvas')?.scrollTop ?? 0
-  const preference = await setLanguage(value, state.boot.systemLanguage)
-  if (!preference || revision !== state.updateRevision) return
-  state.config.language = preference
-  state.saveFlashText = ''
-  if (state.notice && !state.notice.error) state.notice = undefined
   state.paletteOpen = false
   mountShell()
   renderPane()
@@ -834,12 +852,23 @@ async function changeLanguage(value: string): Promise<void> {
   void syncWindowMaxState()
   const canvas = el('canvas')
   if (canvas) canvas.scrollTop = scroll
+}
+
+async function changeLanguage(value: string): Promise<void> {
+  const revision = state.updateRevision
+  const preference = await setLanguage(value, state.boot.systemLanguage)
+  if (!preference || revision !== state.updateRevision) return
+  state.config.language = preference
+  state.saveFlashText = ''
+  if (state.notice && !state.notice.error) state.notice = undefined
+  remountShell()
   el('launcher-language')?.focus({ preventScroll: true })
   void saveConfig().catch(() => { /* saveConfig already reports errors. */ })
 }
 
 connectViews({
   renderPane,
+  remount: remountShell,
   updateChrome,
   updateTopbarLiveChip,
   updateQuickGraphics,
@@ -859,6 +888,7 @@ export {
   getTopbarSubtitle,
   launchProcess,
   mountShell,
+  remountShell,
   renderPane,
   runAction,
   selectTab,

@@ -8,6 +8,7 @@ import {
   PALETTE_PRESETS, detectActivePreset, getPreset, hasCustomTokenOverrides, resolveEffectiveTokens,
 } from '../../palette'
 import { isNvidiaGpu, renderFieldByKey, renderPathSettingRow, tx } from '../../render'
+import { renderLayoutRows } from '../../appearance'
 import { renderControllers } from '../../controllers'
 import { renderMotionControl } from '../../motion'
 import { renderPadNavControl } from '../../padnav'
@@ -36,55 +37,10 @@ function renderAppearanceSection(): string {
     </button>`
   }).join('')
 
-  const currentLang = state.config.language
-  const langSelectHtml = `
-    <div class="select-wrap">
-      <select id="launcher-language" class="select-native" data-launcher-language="1">
-        ${LAUNCHER_LANGUAGES.map(([code, label]) => `<option value="${esc(code)}"${currentLang === code ? ' selected' : ''}>${esc(code === 'auto' ? t(label) : label)}</option>`).join('')}
-      </select>
-      <span class="select-chevron">${icons.chevron}</span>
-    </div>`
-
   return `
     <div class="adv-section">
-      <h3 class="adv-section-title">${esc(t('Appearance & Language'))}</h3>
       <div class="flat-rows">
-        <div class="setting-row" data-row-key="language">
-          <div class="setting-info">
-            <div class="setting-label-row">
-              <label class="setting-label" for="launcher-language">${esc(t('App Language'))}</label>
-            </div>
-            <p class="setting-desc">${esc(t('The language of Moonshine. The game has its own Game Language setting.'))}</p>
-          </div>
-          <div class="setting-control-cell wide">${langSelectHtml}</div>
-        </div>
-        <div class="setting-row" data-row-key="uiScale">
-          <div class="setting-info">
-            <div class="setting-label-row">
-              <span class="setting-label">${esc(t('Interface size'))}</span>
-            </div>
-            <p class="setting-desc">${esc(t('Makes everything in Moonshine larger or smaller.'))}</p>
-          </div>
-          <div class="setting-control-cell">${renderUiScaleControl()}</div>
-        </div>
-        <div class="setting-row" data-row-key="motion">
-          <div class="setting-info">
-            <div class="setting-label-row">
-              <span class="setting-label">${esc(t('Animations'))}</span>
-            </div>
-            <p class="setting-desc">${esc(t('System follows the Animation effects switch in Windows settings.'))}</p>
-          </div>
-          <div class="setting-control-cell">${renderMotionControl()}</div>
-        </div>
-        <div class="setting-row" data-row-key="padNav">
-          <div class="setting-info">
-            <div class="setting-label-row">
-              <span class="setting-label">${esc(t('Controller navigation'))}</span>
-            </div>
-            <p class="setting-desc">${esc(t('The d-pad or left stick moves, A selects, B goes back, LB and RB switch views, LT and RT switch Settings sections.'))}</p>
-          </div>
-          <div class="setting-control-cell">${renderPadNavControl()}</div>
-        </div>
+        ${renderLayoutRows()}
         <div class="setting-row" data-row-key="theme">
           <div class="setting-info">
             <div class="setting-label-row">
@@ -113,6 +69,24 @@ function renderAppearanceSection(): string {
             </button>
           </div>
         </div>
+        <div class="setting-row" data-row-key="uiScale">
+          <div class="setting-info">
+            <div class="setting-label-row">
+              <span class="setting-label">${esc(t('Interface size'))}</span>
+            </div>
+            <p class="setting-desc">${esc(t('Makes everything in Moonshine larger or smaller.'))}</p>
+          </div>
+          <div class="setting-control-cell">${renderUiScaleControl()}</div>
+        </div>
+        <div class="setting-row" data-row-key="motion">
+          <div class="setting-info">
+            <div class="setting-label-row">
+              <span class="setting-label">${esc(t('Animations'))}</span>
+            </div>
+            <p class="setting-desc">${esc(t('System follows the Animation effects switch in Windows settings.'))}</p>
+          </div>
+          <div class="setting-control-cell">${renderMotionControl()}</div>
+        </div>
       </div>
     </div>`
 }
@@ -135,9 +109,35 @@ function gameRows(): string {
 }
 
 function appRows(): string {
+  const currentLang = state.config.language
+  const langSelectHtml = `
+    <div class="select-wrap">
+      <select id="launcher-language" class="select-native" data-launcher-language="1">
+        ${LAUNCHER_LANGUAGES.map(([code, label]) => `<option value="${esc(code)}"${currentLang === code ? ' selected' : ''}>${esc(code === 'auto' ? t(label) : label)}</option>`).join('')}
+      </select>
+      <span class="select-chevron">${icons.chevron}</span>
+    </div>`
+
   return `
-    ${renderAppearanceSection()}
     <div class="flat-rows">
+      <div class="setting-row" data-row-key="language">
+        <div class="setting-info">
+          <div class="setting-label-row">
+            <label class="setting-label" for="launcher-language">${esc(t('App Language'))}</label>
+          </div>
+          <p class="setting-desc">${esc(t('The language of Moonshine. The game has its own Game Language setting.'))}</p>
+        </div>
+        <div class="setting-control-cell wide">${langSelectHtml}</div>
+      </div>
+      <div class="setting-row" data-row-key="padNav">
+        <div class="setting-info">
+          <div class="setting-label-row">
+            <span class="setting-label">${esc(t('Controller navigation'))}</span>
+          </div>
+          <p class="setting-desc">${esc(t('The d-pad or left stick moves, A selects, B goes back, LB and RB switch views, LT and RT switch Settings sections.'))}</p>
+        </div>
+        <div class="setting-control-cell">${renderPadNavControl()}</div>
+      </div>
       <div class="setting-row" data-row-key="version">
         <div class="setting-info">
           <span class="setting-label">${tx('Moonshine version')}</span>
@@ -195,6 +195,8 @@ export function renderSection(section: Section, filtering: boolean): string {
       return renderKeybindsTab()
     case 'game':
       return gameRows()
+    case 'appearance':
+      return renderAppearanceSection()
     case 'app':
       return appRows()
     case 'folders':

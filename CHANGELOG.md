@@ -8,6 +8,40 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [1.0.0-beta.4] - 2026-12-16
+
+### Added
+
+- Four layouts in Settings › Appearance, switched without a restart: Top bar
+  (the default: tabs on top, the last session and status on the right),
+  Sidebar, Focus (the game's key art across the window, with the main
+  settings as quick chips) and Side panel.
+- Settings › Appearance also sets the row density, the key art on or off, and
+  whether Moonshine opens on Play or on the last page used. These travel with
+  saved profiles and the exported settings file.
+- The Play page has one-click resolutions and shows the size the upscaler
+  renders at.
+
+### Changed
+
+- New default look, Moonlight: midnight blue with a pale accent, Windows' own
+  Segoe UI Variable type and a new block M icon. The green and yellow look
+  stays available as the Moonshine theme. Installs on the old default move to
+  Moonlight once; a theme or colours you chose stay.
+- F9 and F10 in game use the Moonlight colours too.
+- Language and controller navigation moved to Settings › App.
+- The window opens at 1120 x 720.
+- `scripts\record-session.ps1` can start before Moonshine is installed and
+  finds the settings and log of an installed or a portable copy.
+
+### Fixed
+
+- In Arabic, the window buttons no longer cover the logo.
+
+### Removed
+
+- The bundled Archivo font.
+
 ## [1.0.0-beta.3] - 2026-12-16
 
 ### Added
@@ -153,7 +187,8 @@ First Moonshine release, forked from VODKA 0.7.6.
 
 - Upstream's donation, chat and mirror links, and its update checks.
 
-[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.3...HEAD
+[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.4...HEAD
+[1.0.0-beta.4]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.3...v1.0.0-beta.4
 [1.0.0-beta.3]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.2...v1.0.0-beta.3
 [1.0.0-beta.2]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.1...v1.0.0-beta.2
 [1.0.0-beta.1]: https://github.com/drmemez/Moonshine/releases/tag/v1.0.0-beta.1
