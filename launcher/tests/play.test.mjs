@@ -7,7 +7,7 @@ import { ShaderStats } from '../src/shaderStats.ts'
 import { launcherScript, statements } from './launcher-source.mjs'
 
 // Exercise the actual page logic, mocking only the host, storage and queues.
-const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGraphicsPreset', 'applyBestPreset', 'applyPreset', 'presetOverrides', 'upscalingPreset', 'graphicsPresets',
+const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGraphicsPreset', 'applyBestPreset', 'applyLabPreset', 'labPreset', 'applyPreset', 'presetOverrides', 'upscalingPreset', 'graphicsPresets',
   'showFirstRun', 'requiredSetupFailure', 'firstRunReady', 'firstRunPlayHint', 'firstRunSubtitle',
   'matchesPreset', 'graphicsSnapshot', 'settingValue', 'formatChoiceLabel', 'beginPreparation', 'finishPreparation',
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
@@ -474,4 +474,29 @@ test('N05 presets describe, write and match the effective values with pinned fra
     assert.equal(s.settingValue('frame_generation'), 'off')
     assert.doesNotMatch(feedback.at(-1), /2[×x]|MFG/)
   }
+})
+
+
+test('the PortWatch Lab preset sets 1440p upscaled to a 4K output, no frame generation and the Series X picture', () => {
+  for (const nvidia of [true, false]) {
+    const s = fixture(nvidia)
+    s.localStorage = { getItem: () => null, setItem() {} }
+    Object.assign(s.values, { frame_generation: '2x', upscaler_mode: 'performance' })
+    s.applyLabPreset()
+    assert.equal(s.config.launch.resolution, '3840x2160')
+    assert.equal(s.config.launch.console, 'series-x')
+    const written = s.writes.filter(write => typeof write === 'object').at(-1)
+    assert.equal(written.upscaler, nvidia ? 'dlss' : 'fsr')
+    assert.equal(written.upscaler_mode, 'quality')
+    assert.equal(written.frame_generation, 'off')
+    assert.equal(written.frame_rate, '120')
+    assert.equal(s.graphicsPresets().find(s.matchesPreset)?.id, 'high')
+  }
+  // A pinned setting stays where its pin holds it.
+  const pinned = fixture()
+  pinned.config.linux = { pins: { frame_generation: 'off', frame_rate: '60' } }
+  pinned.definitions = new Map([['frame_generation', { label: 'Frame generation' }]])
+  const { settings } = pinned.labPreset(true)
+  assert.equal('frame_generation' in settings, false)
+  assert.equal('frame_rate' in settings, false)
 })

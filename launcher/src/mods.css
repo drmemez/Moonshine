@@ -31,6 +31,15 @@
 .mod-row:first-child { font-size: 15px; font-weight: 700; }
 .mod-warning { padding: 10px 12px; border-inline-start: 3px solid var(--warn); }
 .mod-warning summary { cursor: pointer; }
+.mod-guide {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+.mod-guide summary { cursor: pointer; font-weight: 700; }
+.mod-guide ol { margin: 10px 0; padding-inline-start: 22px; display: grid; gap: 6px; line-height: 1.5; }
+.mod-guide p { margin: 0 0 10px; }
 .mod-buttons { flex-wrap: wrap; }
 @media (max-width: 580px) {
   .mod-head, .mod-folder { align-items: flex-start; gap: 8px; }

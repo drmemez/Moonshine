@@ -1,5 +1,5 @@
 import { icons } from '../../controls'
-import { presetOverrides, upscalingPresetLabel } from '../../graphics-presets'
+import { labPresetLabel, presetOverrides, upscalingPresetLabel } from '../../graphics-presets'
 import { t } from '../../i18n'
 import { getFieldDimState, isBusyProcess, isIntelGpu, isNvidiaGpu, settingValue, tx } from '../../render'
 import { state } from '../../state'
@@ -15,6 +15,14 @@ function renderUpscalingPreset(): string {
     <button type="button" class="btn sm" data-action="apply-best-preset">
       ${nvidia ? tx('Apply RTX preset') : isIntelGpu() ? tx('Apply XeSS preset') : tx('Apply FSR preset')}
     </button>
+  </div>`
+}
+
+function renderLabPreset(): string {
+  if (state.hardwarePending) return ''
+  return `<div class="upscaling-preset">
+    <span class="setting-desc"><strong>${tx('PortWatch Lab test')}</strong> · ${esc(labPresetLabel(isNvidiaGpu()))}</span>
+    <button type="button" class="btn sm" data-action="apply-lab-preset">${tx('Apply Lab settings')}</button>
   </div>`
 }
 
@@ -49,5 +57,5 @@ function renderDlssRuntimeCallouts(): string {
 }
 
 // One preset implementation serves Play and Settings.
-export { applyBestPreset } from '../../graphics-presets'
-export { renderDlssRuntimeCallouts, renderUpscalingPreset }
+export { applyBestPreset, applyLabPreset } from '../../graphics-presets'
+export { renderDlssRuntimeCallouts, renderLabPreset, renderUpscalingPreset }

@@ -20,7 +20,7 @@ import { filterRow, highlighted, searchTerms } from './settings/search'
 import { changedSettings } from './settings/defaults'
 import './settings/settings.css'
 
-export { applyBestPreset } from './settings/presets'
+export { applyBestPreset, applyLabPreset } from './settings/presets'
 export { resetActiveSettingsTab, resetSetting } from './settings/defaults'
 
 // A binding save can enqueue a config save when it creates bindings.ini.

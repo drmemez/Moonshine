@@ -236,6 +236,19 @@ function Get-ProcessStats([string]$run) {
     }
 }
 
+# Windows counts each process's video memory on every GPU vendor; one column per adapter.
+function Get-VramStats([string]$run) {
+    $path = Join-Path $run 'vram.csv'
+    if (-not (Test-Path -LiteralPath $path)) { return $null }
+    $rows = @(Get-Content -LiteralPath $path | Select-Object -Skip 1 | ForEach-Object { , @($_ -split '","' | ForEach-Object { $_.Trim('"') }) })
+    $sums = foreach ($row in $rows) {
+        $values = [double[]]($row | Select-Object -Skip 1 | ForEach-Object { Read-Number $_ } | Where-Object { -not [double]::IsNaN($_) })
+        if ($values.Count) { ($values | Measure-Object -Sum).Sum / 1MB }
+    }
+    if (-not $sums) { return $null }
+    [ordered]@{ game_vram_mib_max = Get-Max ([double[]]$sums); game_vram_mib_avg = Get-Mean ([double[]]$sums) }
+}
+
 # What the guard for caps above 60 did, from the game's log lines.
 function Get-GuardNote([string]$run) {
     $path = Join-Path $run 'game.log'
@@ -254,6 +267,7 @@ function Write-Summary([string]$run) {
     $gpu = Get-GpuStats $run
     $cpu = Get-CpuStats $run
     $proc = Get-ProcessStats $run
+    $vram = Get-VramStats $run
     $guard = Get-GuardNote $run
 
     # Which part of the PC set the pace: the cap, the GPU (busy 95% or more of the time), or else the CPU side.
@@ -269,6 +283,7 @@ function Write-Summary([string]$run) {
         gpu = $gpu
         cpu = $cpu
         process = $proc
+        video_memory = $vram
         limited_by = $bound
         guard_above_60 = $guard
         fps_per_gpu_watt = $perWatt
@@ -329,6 +344,18 @@ function Write-Summary([string]$run) {
         $lines += @(
             "| Game memory (private, max) | $(Format-Number $proc.game_private_mib_max 0) MiB |",
             "| Game handles first / last | $(Format-Number $proc.game_handles_first 0) / $(Format-Number $proc.game_handles_last 0) |"
+        )
+    }
+    if ($vram) {
+        $lines += "| Game video memory (dedicated, max) | $(Format-Number $vram.game_vram_mib_max 0) MiB |"
+    }
+    if ($proc -or $vram) {
+        $lines += @(
+            '',
+            '## For a PortWatch Lab report',
+            '',
+            "Average FPS $(Format-Number $f.avg_fps), video memory $(if ($vram) { "$(Format-Number ($vram.game_vram_mib_max / 1024) 1) GiB" } else { 'not recorded' }), RAM $(if ($proc) { "$(Format-Number ($proc.game_working_set_mib_max / 1024) 1) GiB" } else { 'not recorded' }) (the game's peak use).",
+            "The Lab counts runs at 1440p upscaled to 4K with DLSS or FSR on Quality, ray tracing on and no frame generation: Settings > Upscaling > Apply Lab settings. Attach this folder's frames.csv as the frame-time log."
         )
     }
     if ($gpu -and $gpu.thermal_slowdown_seconds -gt 0) {
@@ -398,6 +425,8 @@ $samplers = @()
 # Processor(*) includes the _Total instance.
 $counters = @('\Processor(*)\% Processor Time', '\Memory\Available MBytes')
 $samplers += Start-Process -FilePath typeperf -ArgumentList (@($counters | ForEach-Object { "`"$_`"" }) + @('-si', '1', '-f', 'CSV', '-o', "`"$(Join-Path $run 'cpu.csv')`"", '-y')) -WindowStyle Hidden -PassThru
+$vramCounter = "\GPU Process Memory(pid_$($game.Id)_*)\Dedicated Usage"
+$samplers += Start-Process -FilePath typeperf -ArgumentList @("`"$vramCounter`"", '-si', '1', '-f', 'CSV', '-o', "`"$(Join-Path $run 'vram.csv')`"", '-y') -WindowStyle Hidden -PassThru
 # nvidia-smi's own logging buffers and loses its file when stopped, so it is queried once a sample.
 $smi = Get-Command nvidia-smi -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 $gpuLog = Join-Path $run 'gpu.csv'

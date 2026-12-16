@@ -4,6 +4,7 @@ mod art;
 mod bindings;
 mod budget;
 mod config;
+mod controllers;
 mod cpu;
 mod diagnostics;
 mod first_run;
@@ -503,6 +504,7 @@ async fn install_update(
 const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("sdk-license", "https://learn.microsoft.com/legal/windows-sdk/license"),
     ("releases", "https://github.com/drmemez/Moonshine/releases"),
+    ("mods-list", "https://portwatch-vi.xyz/mods/"),
     ("report-issue", diagnostics::ISSUE_URL),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
@@ -604,6 +606,11 @@ fn delete_profile(state: State<'_, Launcher>, name: String) -> Reply<Vec<String>
 #[tauri::command]
 fn find_saves(data_dir: PathBuf, extra: Option<PathBuf>) -> Vec<pcsetup::SaveSource> {
     pcsetup::find_saves(&data_dir, extra.as_deref())
+}
+
+#[tauri::command]
+async fn list_controllers() -> Vec<controllers::Controller> {
+    tauri::async_runtime::spawn_blocking(controllers::connected).await.unwrap_or_default()
 }
 
 #[tauri::command]
@@ -802,6 +809,7 @@ fn main() {
             pc_checks,
             pc_fix,
             find_saves,
+            list_controllers,
             export_settings,
             import_settings,
             list_profiles,

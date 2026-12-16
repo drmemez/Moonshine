@@ -1,5 +1,6 @@
 import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
+import { refreshControllers } from './controllers'
 import { applyGraphicsPreset, applyTuning } from './graphics-presets'
 import { startOptimizer, stopOptimizer } from './optimizer'
 import { handleFitAction } from './vram-fit'
@@ -19,6 +20,7 @@ import { playHeading, playPage, updateFactsBar, updateQuickGraphics, updateShade
 import { refreshSaveSources, runSaveAction, savesPage } from './pages/saves'
 import {
   applyBestPreset,
+  applyLabPreset,
   drawSettingsTabContent,
   flushPendingWrites,
   refreshSettingsViewPreservingFocus,
@@ -581,6 +583,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     }
     case 'apply-best-preset':
       applyBestPreset()
+      break
+    case 'controllers-refresh':
+      await refreshControllers()
+      break
+    case 'apply-lab-preset':
+      stopOptimizer()
+      applyLabPreset()
       break
     case 'session-cap': {
       const fps = triggerBtn?.dataset.fps

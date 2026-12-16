@@ -57,6 +57,7 @@ import { el, formatTimestamp } from './render'
 import { beginPreparation, finishPreparation } from './preparation'
 import { applyMotion, writeMotion } from './motion'
 import { startPadNavigation, writePadNav } from './padnav'
+import { watchControllers } from './controllers'
 import { applyUiScale, writeUiScale } from './scale'
 import { reviewLastSession } from './optimizer'
 import { refreshSession } from './session-report'
@@ -541,6 +542,7 @@ async function main(): Promise<void> {
   applyThemeToDocument(state.config.theme)
   wireEvents()
   startPadNavigation()
+  watchControllers()
   renderPane()
   void syncWindowMaxState()
   void applyUiScale()

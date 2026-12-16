@@ -95,6 +95,27 @@
   gap: 8px;
 }
 .upscaling-preset .setting-desc { flex: 1 1 180px; }
+.pad-status {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+.pad-status-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pad-status .setting-desc { margin: 0; }
+.pad-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.pad-entry {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  border-inline-start: 3px solid var(--border-strong);
+  background: var(--bg);
+}
+.pad-entry span { color: var(--fg-muted); font-size: 12px; }
 .experimental-warning {
   padding: 12px 14px;
   border-radius: var(--r);

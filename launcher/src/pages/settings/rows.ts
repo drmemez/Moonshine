@@ -8,6 +8,7 @@ import {
   PALETTE_PRESETS, detectActivePreset, getPreset, hasCustomTokenOverrides, resolveEffectiveTokens,
 } from '../../palette'
 import { isNvidiaGpu, renderFieldByKey, renderPathSettingRow, tx } from '../../render'
+import { renderControllers } from '../../controllers'
 import { renderMotionControl } from '../../motion'
 import { renderPadNavControl } from '../../padnav'
 import { renderUiScaleControl } from '../../scale'
@@ -15,7 +16,7 @@ import { state } from '../../state'
 import { esc } from '../../ui'
 import { renderKeybindsTab } from '../keybinds'
 import { renderLauncherRows } from '../settings-launcher-rows'
-import { renderDlssRuntimeCallouts, renderUpscalingPreset } from './presets'
+import { renderDlssRuntimeCallouts, renderLabPreset, renderUpscalingPreset } from './presets'
 import type { Section } from './sections'
 
 function renderAppearanceSection(): string {
@@ -187,7 +188,9 @@ export function renderSection(section: Section, filtering: boolean): string {
     case 'performance':
       return performanceGroups.map(({ label, keys }) => group(label, fields(keys))).join('')
     case 'upscaling':
-      return (filtering ? '' : renderUpscalingPreset() + renderDlssRuntimeCallouts()) + fields(section.keys)
+      return (filtering ? '' : renderUpscalingPreset() + renderLabPreset() + renderDlssRuntimeCallouts()) + fields(section.keys)
+    case 'controller':
+      return (filtering ? '' : renderControllers()) + fields(section.keys)
     case 'keybinds':
       return renderKeybindsTab()
     case 'game':

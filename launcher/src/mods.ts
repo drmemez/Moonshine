@@ -68,7 +68,19 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
       ${group('script', vise.scriptsDir, vise.scripts)}
       ${vise.scripts.length ? `<p class="setting-desc">${esc(t('Scripts require vise-luau.asi.'))} ${vise.watch ? '' : esc(t('Live reload is off.'))}</p>` : ''}
     </section>` : ''
+  const guide = `<details class="mod-guide"${list.mods.length || vise ? '' : ' open'}>
+      <summary>${esc(t('How to install a mod'))}</summary>
+      <ol>
+        <li>${esc(t('Download the mod. PortWatch\u2019s mod list shows which ports each mod is tested on; mods made for VODKA load in Moonshine from the same mods folder.'))}</li>
+        <li>${esc(t('Click Add mod and pick its .zip, .dll or .asi. Moonshine copies it into the mods folder with its own folders, and leaves installers and readme files out.'))}</li>
+        <li>${esc(t('Start the game. Logs shows each mod that loaded, and why one did not.'))}</li>
+      </ol>
+      <p class="setting-desc">${esc(t('A mod with its own installer, such as VISE or a multiplayer client: run that installer and point it at Moonshine\u2019s folder, the one that holds the mods folder.'))}
+        ${esc(t('Switch a mod off here to keep its file without loading it.'))}</p>
+      <button type="button" class="btn sm" data-action="open-link" data-link="mods-list">${esc(t('Open the PortWatch mod list'))}</button>
+    </details>`
   return `<div class="mods-page">
+    ${guide}
     <div class="mod-head"><p class="setting-desc">${esc(t('Only add mods you trust. Add mod takes a .dll, .asi or .zip; you can also copy files into the mods folder.'))}</p><div class="mod-buttons">${add}${refresh}</div></div>
     ${busy ? `<p class="callout" role="status">${esc(t('Stop the current operation before changing mods.'))}</p>` : ''}
     ${list.warnings.length ? `<details class="mod-warning"><summary>${esc(t('Check your mod folders.'))}</summary>

@@ -454,7 +454,7 @@ function renderKeybindsTab(): string {
         <div class="setting-row" data-row-key="prompts">
           <div class="setting-info">
             <div class="setting-label-row"><span class="setting-label">${tx('On-Screen Button Prompts')}</span></div>
-            <p class="setting-desc">${tx('Which keys or buttons the game shows in its hints. Auto shows PC keys, and controller buttons while you use a controller.')}</p>
+            <p class="setting-desc">${tx('Which keys or buttons the game shows in its hints. Auto follows what you use: your keys on keyboard and mouse, PlayStation symbols on a DualSense or DualShock 4, Xbox buttons on an Xbox controller.')}</p>
           </div>
           <div class="setting-control-cell">
             ${renderChoices('kb-prompts', 'prompts', 'On-Screen Button Prompts', b.prompts, promptStyleOptions)}

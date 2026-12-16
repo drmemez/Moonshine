@@ -235,6 +235,32 @@ function applyTuning(goal: string): void {
   try { localStorage.setItem(tuningKey, goal) } catch { /* session only */ }
 }
 
+// PortWatch Lab scores every build at one setup: 1440p upscaled to a 4K
+// output with DLSS or FSR on Quality, the Series X look with ray tracing (on
+// in every launch here) and no frame generation. High's picture with that
+// output and upscaler; the cap is high enough not to hide a fast PC.
+function labPreset(nvidia: boolean): GraphicsPreset {
+  const high = graphicsPresets().find(item => item.id === 'high')!
+  const settings: Values = {
+    ...high.settings, upscaler: nvidia ? 'dlss' : 'fsr', upscaler_mode: 'quality', frame_generation: 'off', frame_rate: '120',
+  }
+  for (const [key] of presetOverrides()) delete settings[key]
+  if (state.config.linux?.pins?.frame_rate) delete settings.frame_rate
+  return { launch: { ...high.launch, resolution: '3840x2160' }, settings }
+}
+
+function labPresetLabel(nvidia: boolean): string {
+  return t('The settings PortWatch Lab scores builds at: 1440p upscaled to 4K with {0} Quality, the Series X data with ray tracing, no frame generation and a 120 FPS cap. Record the run with bench.ps1 to report it.', nvidia ? 'DLSS' : 'FSR')
+}
+
+function applyLabPreset(): void {
+  if (state.hardwarePending) return
+  applyPreset(labPreset(isNvidiaGpu()), t('PortWatch Lab test'))
+  snapshot = graphicsSnapshot()
+  try { localStorage.setItem(snapshotKey, snapshot) } catch { /* session only */ }
+  views.refreshSettingsViewPreservingFocus()
+}
+
 // The Settings shortcut changes only upscaling, frame generation and Reflex
 // (the frame queue on AMD and Intel).
 function applyBestPreset(): void {
@@ -245,6 +271,7 @@ function applyBestPreset(): void {
 }
 
 export {
-  applyAutoSetup, applyBestPreset, applyGraphicsPreset, applyPreset, applyTuning, currentTuning, graphicsPresets, graphicsSnapshot,
-  matchesPicturePreset, matchesPreset, pcTunings, pickedTuning, presetOverrides, recommendedGoal, upscalerName, upscalingPresetLabel,
+  applyAutoSetup, applyBestPreset, applyGraphicsPreset, applyLabPreset, applyPreset, applyTuning, currentTuning, graphicsPresets,
+  graphicsSnapshot, labPreset, labPresetLabel, matchesPicturePreset, matchesPreset, pcTunings, pickedTuning, presetOverrides,
+  recommendedGoal, upscalerName, upscalingPresetLabel,
 }

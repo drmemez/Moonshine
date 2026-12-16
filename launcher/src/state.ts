@@ -7,6 +7,7 @@ import {
   type BindingsPayload,
   type Bootstrap,
   type Config,
+  type Controller,
   type Definition,
   type Hardware,
   type LiveTelemetry,
@@ -35,6 +36,7 @@ class LauncherState {
   config!: Config
   tab: Tab = 'Play'
   hardware: Hardware | undefined
+  controllers: Controller[] | undefined
   hardwarePending = true
   session: SessionReport | null = null
   settingsLoaded = false

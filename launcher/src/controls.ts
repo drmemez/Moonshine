@@ -455,7 +455,7 @@ export const sprintModeOptions: SegmentedOption[] = [
 ]
 
 export const promptStyleOptions: SegmentedOption[] = [
-  { value: 'auto', label: 'Auto (PC)' },
+  { value: 'auto', label: 'Auto' },
   { value: 'keys', label: 'PC Keys' },
   { value: 'xbox', label: 'Xbox' },
   { value: 'playstation', label: 'PlayStation' },

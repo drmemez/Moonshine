@@ -24,13 +24,13 @@ Moonshine was built from a fork of [VODKA](https://github.com/skuza-oss/vodka) 0
 the larp compatibility layer, and has been heavily changed since. The engine underneath carries the
 work of every project listed in [CREDITS.md](CREDITS.md); the goals are Moonshine's own:
 
-1. **Native frames only.** Frame rate comes from rendering real frames faster, never from frame
-   generation switched on behind your back.
-2. **PC feel.** Mouse and keyboard should behave the way GTA V's PC version taught everyone to expect,
-   in the world and in every menu.
-3. **Quiet hardware.** A high frame rate should not need a card at full power and fans at full speed.
-4. **Any PC gets a good start.** The app reads the hardware and sets the game up for it, then learns
-   from each session.
+- **Native frames only.** Frame rate comes from rendering real frames faster. Frame generation stays
+  a setting you turn on yourself.
+- **PC input.** Mouse and keyboard behave the way GTA V's PC version does, in the world and in every
+  menu, and controllers are read directly with no extra software.
+- **Quiet hardware.** A high frame rate should not need a card at full power and fans at full speed.
+- **A good start on any PC.** The app reads the hardware and sets the game up for it, then adjusts
+  from what each session measured.
 
 What changed since the fork:
 
@@ -41,10 +41,13 @@ What changed since the fork:
 | Frame caps | Title-paced | 30 to 240 FPS paced by the runtime, a guard that holds the cap at 60 if the game's clock would run fast, and separate caps for menus and for a game in the background, all changeable live in F10 |
 | Input lag | Inputs read every 8 ms | Read every 4 ms at above-normal priority, and at once when a key, button or trigger changes; Reflex On (not Boost) on GeForce, AMD Anti-Lag 2 on Radeon, a frame queue limit elsewhere |
 | Processor | Windows' scheduling | On two-die Ryzen X3D processors the game stays on the die with the extra cache: 0.78 ms of translation per thousand draws instead of 1.04 in the measured run |
+| Controllers | Xbox; PlayStation through SDL or native reading | DualSense, DualSense Edge and DualShock 4 read directly over USB and Bluetooth, listed in the app as connected, with PlayStation prompts in game while you use one |
 | Mouse and keyboard | Upstream bindings | GTA V's PC layout on foot, in vehicles and in aircraft; Q and E switch menu tabs and clicking a tab works; drag or tilt the wheel to change sliders; mouse in the F10 menu; optional mouse steering and flying |
 | Session feedback | Logs | A report after every session: time, average FPS, 1% low, late frames and their causes, card power and temperature, and a one-click steadier cap |
 | Desktop app | VODKA's design | A new app: M logo, black and bottle green with a yellow Play button, Archivo type, a plain description on every setting, controller navigation, saved profiles, a settings file that carries your key binds |
 | Network | Update checks, mirror, donation and chat links | None. Moonshine only connects to download a runtime you ask for |
+| Saves | Import from VODKA and LarpCity | Import from 20 ports' save folders, portable copies included |
+| Mods | `.dll` and `.asi` files | A mod's `.zip` keeps its own folders; an install guide on the Mods page |
 | Releases | ZIP | Setup file, portable ZIP, SHA-256 checksums and the matching source for every version |
 
 ## Contents
@@ -59,7 +62,9 @@ What changed since the fork:
 - [Controls](#controls)
 - [Graphics and picture](#graphics-and-picture)
 - [Performance and quiet running](#performance-and-quiet-running)
-- [Saves, mods and settings files](#saves-mods-and-settings-files)
+- [Saves](#saves)
+- [Mods](#mods)
+- [Settings file](#settings-file)
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
 - [Roadmap](#roadmap)
@@ -89,8 +94,9 @@ What changed since the fork:
 - **Mouse and keyboard like a PC game.** 1:1 raw mouse aim on its own thread, GTA V's key layout, a
   cursor that drives the game's own menus and map, PC key prompts, a key editor in the app and a live
   one in game.
-- **Controllers.** Xbox and PlayStation controllers, including DualSense adaptive triggers, haptics
-  and light bar.
+- **Controllers.** Xbox, DualSense, DualSense Edge and DualShock 4 (both versions), the PlayStation
+  pads read directly over USB or Bluetooth with no Steam Input or DS4Windows. Settings › Controller
+  lists what is connected. DualSense adaptive triggers, haptics and light bar.
 - **Change settings while you play.** F9 shows frame rate, 1% low, frame time, how busy the card and
   processor are, memory, card temperature and power. F10 changes caps, graphics, HDR and controls
   live.
@@ -102,7 +108,10 @@ What changed since the fork:
 - **Upscaling and picture.** DLSS, FSR and XeSS, HDR10, ultrawide and any resolution with a scaled
   HUD, first-person field of view, anisotropic filtering, and switches for motion blur, depth of field,
   vignette and other screen effects.
-- **Mods.** Add `.asi` and `.dll` mods or a `.zip` of them from the Mods page.
+- **Saves from other ports.** The Saves page finds saves from VODKA, LarpCity, Victory, ReVive,
+  Darner and fifteen other ports, and backs up your own before it imports.
+- **Mods.** Add a mod's `.zip`, `.dll` or `.asi` from the Mods page. Archives keep their folders,
+  installers are left out, and ViceHook and VISE mods load as they do on VODKA.
 - **Thirteen languages** in the app.
 
 ## Benchmarks
@@ -123,9 +132,9 @@ per-frame log (`bench.ps1`).
 | Whole session, menus and loading left out | 436 s | **106.0** | 79.4 |
 
 The card while it ran: **106 W median and 186 W at most** of its 360 W limit, **54 °C at most**, fans
-at about 30%. That is the quiet part working: a high frame rate without a card at full power.
+at about 30%.
 
-What these numbers say:
+Notes on this run:
 
 - In the busy city the graphics card sets the pace. It reads about 93% busy, yet draws under half its
   power at full clocks: it spends its time waiting on its own work more than computing. Making the
@@ -171,6 +180,24 @@ Press Play in the app, play your route, then close the game normally. Only frame
 clock runs count, so menus and loading screens do not skew the result. Open an issue with your
 `summary.md`, your card and processor, and a measurement replaces an estimate above.
 
+### Testing for PortWatch Lab
+
+[PortWatch](https://portwatch-vi.xyz/) ranks ports from players' own test reports, all at one setup:
+1440p upscaled to a 4K output with DLSS or FSR on Quality, ray tracing on and no frame generation.
+To report a Moonshine run there:
+
+1. In Moonshine, open **Settings › Upscaling** and click **Apply Lab settings**. It sets that setup
+   with High's Series X picture and a 120 FPS cap. Ray tracing is always on in Moonshine.
+2. Start the run with `.\scripts\bench.ps1 -Label portwatch`, play a few minutes in the open world,
+   then close the game normally.
+3. The end of `summary.md` lists the three figures the Lab asks for: average FPS, the game's video
+   memory and its RAM. Video memory is recorded on any card, NVIDIA, AMD or Intel.
+4. Add a screenshot and the run's `frames.csv` as the frame-time log: the Lab counts reports with
+   them for more.
+
+The Lab weights recent reports most and needs 25 testers for a mode to count, so a build's place
+there comes from people testing it, not from anything this project can claim.
+
 ## Requirements
 
 | | Minimum | Recommended |
@@ -213,8 +240,8 @@ changed.
 **Uninstalling.** Use Installed apps. Saves and settings stay in `%APPDATA%\com.memez.moonshine`
 until you delete that folder.
 
-**Coming from VODKA or LarpCity?** The first start offers to import your saves. The other install is
-left as it is.
+**Coming from another port?** The first start offers to import your saves from it; see
+[Saves](#saves) for the ports it finds. The other install is left as it is.
 
 ## First start
 
@@ -356,10 +383,24 @@ In the game's menus:
 | Back | Esc, Backspace or right click |
 | Map | P; drag to pan, wheel to zoom |
 
-**Controllers.** Xbox controllers work as they are. PlayStation controllers work natively, or through
-SDL3 (installed under Runtimes) if yours is not seen; DualSense triggers, haptics and light bar are
-supported, and haptics need a USB connection. With more than one controller connected, Moonshine
-checks for doubled input from remapping software.
+**Controllers.** Xbox controllers work as they are. The DualSense, DualSense Edge and both DualShock 4
+models, and Sony's DualShock 4 wireless adapter, are read directly from the pad over USB or
+Bluetooth: no Steam Input or DS4Windows. **Settings › Controller** lists the controllers Windows sees
+and how each is connected.
+
+| | DualSense, DualSense Edge | DualShock 4 | Xbox |
+|---|---|---|---|
+| Buttons, sticks, triggers | Yes | Yes | Yes |
+| Rumble | Yes | Yes | Yes |
+| Adaptive triggers, light bar | Yes | Light bar | |
+| Haptics | USB only | | |
+| Prompts in game | PlayStation symbols | PlayStation symbols | Xbox buttons |
+
+Prompts follow whatever you touched last, so picking up the pad switches the hints to its buttons and
+touching the keyboard switches them back to keys. Fix them to one style under **Settings › Mouse &
+Keyboard › On-Screen Button Prompts**. If a PlayStation pad is not seen, install SDL3 under Runtimes and
+choose SDL as PlayStation input. With more than one controller connected, Moonshine checks for
+doubled input from remapping software.
 
 Advanced: the keys live in `bindings.ini` beside the game (or in Moonshine's data folder when the
 game folder is read-only). The game reloads it when it changes, so you can edit it while you play.
@@ -400,15 +441,67 @@ game folder is read-only). The game reloads it when it changes, so you can edit 
 - **What Moonshine never does:** change clocks, voltages, power limits or fan curves, or turn off
   thermal protection.
 
-## Saves, mods and settings files
+## Saves
 
-- **Saves.** The Saves page imports saves from VODKA and LarpCity installs, backs up your progress and
-  restores a backup. A backup is taken before every import, restore or update, and those are never
-  aged out.
-- **Mods.** The Mods page adds a `.asi`, `.dll` or a `.zip` of them and lists what loads. Only add
-  mods you trust: a mod runs with the game's rights.
-- **Settings file.** Settings › App exports the app's and the game's settings, with your key binds,
-  to one file you can import on another PC. Folders stay as they are on each PC.
+Moonshine keeps saves in `%APPDATA%\com.memez.moonshine\data\7952987A\saves`, in the same layout
+as larp and the ports built on it. The **Saves** page backs up your progress, restores a backup, and
+imports saves from another install. A backup is taken before every import, restore and update, and
+those are never aged out.
+
+Other ports write the same save format, so an import is a copy. The Saves page looks in:
+
+| Port | Where it looks |
+|---|---|
+| VODKA, vodka-rdna | `%APPDATA%\app.skuza.vodka`, `%APPDATA%\app.vglalala.vodka-rdna`, and the data folder set in their own settings |
+| LarpCity, larp CNF, MiniXS, larp-amd, GIMZZY, bandaid | `%LOCALAPPDATA%\larp\data` |
+| Victory, victory-bogdy, ReVIctory | `%LOCALAPPDATA%\victory`, `VIctoryBogdy` and `revictory`, `VICTORY_DATA_DIR`, `VICTORY_HOME` |
+| ReVive | `%LOCALAPPDATA%\VictoryX` and the folder set in its `launcher.toml` |
+| Darner, JustCity | `%LOCALAPPDATA%\darner` and `JustCity`, `DARNER_DATA_DIR`, `DARNER_HOME` |
+| Mandy (Leonida), kestrel-next, Leila, DarlingLucia, Whiskey | Their `%LOCALAPPDATA%` folders and the folders set in their own settings |
+| Portable copies (Tequila and others) | Folders named after a port in Desktop, Downloads, Documents, Games and `C:\Games` |
+
+Anything else: click **Choose folder** and pick the other install's `data` folder, its `7952987A`
+folder or its `saves` folder.
+
+Not imported: XCL keeps saves in its own container format, and saves from a PS5 or an Xbox console
+need converting before any PC port can read them.
+
+## Mods
+
+1. Download the mod. [PortWatch's mod list](https://portwatch-vi.xyz/mods/) shows which ports each
+   one is tested on. Moonshine loads mods from the same `mods` folder as VODKA.
+2. In Moonshine, open **Mods**, click **Add mod** and pick the mod's `.zip`, `.dll` or `.asi`. An
+   archive keeps its own folders (a mod's data folder, a plugin host's `plugins` folder), and its
+   installers and readme files are left out. Nothing already in the folder is replaced.
+3. Start the game. **Logs** lists each mod that loaded and why one did not.
+
+A switch beside each mod turns it off without deleting it. Mods with their own installer, such as
+VISE and the multiplayer clients, install beside `moonshine-runtime.exe`: point the installer at
+Moonshine's folder, the one that holds `mods`. Only add mods you trust: a mod runs with the game's
+rights.
+
+How popular mods fit, from their source and install steps (not yet tried in game on Moonshine; open
+an issue with what you find):
+
+| Mod | Install | Notes |
+|---|---|---|
+| Kerosene | Add mod (its `.zip`) | Loads through ViceHook. It does not know Moonshine by name and takes VIctory's hotkeys (F7, F8, F9), which Moonshine also uses for the camera, auto-center and overlay. |
+| Menyoo DX12 | Add mod | Finds the game by its code; no host checks. |
+| VISE | Its installer: `Install-VISE.cmd /install "<Moonshine folder>"` | The Mods page then lists VISE, its plugins and scripts, with a switch for each. |
+| Modmee character editor | VISE plugin | Installs into VISE's `plugins` folder. |
+| Custom Radio Station | VISE plugin | Turn off VISE's `vise-mnk.asi`: Moonshine already handles mouse and keyboard. |
+| Grand Theft Menu | Add mod | Its installer wants one program in the folder: point it at `moonshine-runtime.exe`. |
+| GTA VI Achievements | Add mod | Uses Moonshine's data folder; no host checks. |
+| Meritline | Add mod | Uses the same file name as GTA VI Achievements, so keep one of the two. Its trophy art turns on only under VODKA's program name. |
+| GTA VI Spotify Radio, Mandy-love, protagonist swap | Add mod | Their own installers look for VODKA; Add mod does the same copy. |
+| AmericasM | Add mod | Recognises Moonshine as a larp-based runtime. |
+| ReVIvedMP | Add mod (the client DLL) | Its launcher expects `larp.exe`; the client DLL alone loads. |
+| VI:MP | Add mod | Looks for VODKA's settings folder for its data and cache, so it falls back to larp's default folders here. |
+
+## Settings file
+
+**Settings › App** exports the app's and the game's settings, with your key binds, to one file you can
+import on another PC. Folders stay as they are on each PC.
 
 ## Troubleshooting
 
@@ -420,7 +513,7 @@ game folder is read-only). The game reloads it when it changes, so you can edit 
 | Stutter in the first minutes | Pipelines are finishing. Let shader preparation complete before playing; it settles after the first session. |
 | The frame rate drops to 30 when I look at another screen | Update: since 1.0.0-beta.1 the background cap applies only when the game is minimized or covered on its own display. Or set the background cap to Off in F10. |
 | The mouse pointer stays visible with a controller | Press F6 to capture the mouse. |
-| A PlayStation controller does nothing | Install SDL3 under Runtimes and choose SDL as PlayStation input in Settings › Controller. |
+| A PlayStation controller does nothing | Check **Settings › Controller**: it lists the controllers Windows sees. If yours is listed and still does nothing, close Steam Input and DS4Windows, or install SDL3 under Runtimes and choose SDL as PlayStation input. |
 | Numpad flight keys open the phone | Turn Num Lock on. |
 | Clicking a menu tab does nothing | Use Q and E. To help fix it, start the game with `LARP_MENU_DUMP` set to a folder: each click on a menu writes its layout there. `LARP_MENU_TAB_CLICK=0` turns tab clicks off. |
 | The picture starts dim in HDR | Change an HDR value in F10 and change it back. |
