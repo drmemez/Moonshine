@@ -149,6 +149,9 @@ pub(crate) fn facts() -> Facts {
         {
             facts.nvidia_driver = Some(nvidia_version(umd as u64));
         }
+        if desc.VendorId == 0x1002 {
+            facts.amd_driver = amd_driver(&facts.gpu);
+        }
     }
     let mut memory = MEMORYSTATUSEX {
         dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
@@ -172,6 +175,99 @@ pub(crate) fn nvidia_version(umd: u64) -> (u32, u32) {
 
 /// The oldest NVIDIA driver the Setup tab is happy with.
 const MIN_NVIDIA_DRIVER: (u32, u32) = (572, 16);
+
+/// Adrenalin 24.7.1, the first with Anti-Lag 2 for Direct3D 12.
+const AMD_ANTILAG2_DRIVER: (u16, u16, u16) = (24, 7, 1);
+/// Where the driver gives no Adrenalin version, its date: a build is dated
+/// some weeks before its release (24.7.1 came out in July 2024), so only
+/// one dated before June is surely older.
+const AMD_ANTILAG2_DATE: (u16, u8, u8) = (2024, 6, 1);
+
+#[cfg(windows)]
+const DISPLAY_CLASS: &str = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+
+/// The AMD driver of the display adapter whose description is `gpu`: its
+/// version and date.
+#[cfg(windows)]
+fn amd_driver(gpu: &str) -> Option<crate::pcsetup::AmdDriver> {
+    (0..32).find_map(|index| {
+        let key = format!(r"{DISPLAY_CLASS}\{index:04}");
+        let desc = reg_string(&key, "DriverDesc")?;
+        if !desc.eq_ignore_ascii_case(gpu.trim()) {
+            return None;
+        }
+        let version = reg_string(&key, "RadeonSoftwareVersion").or_else(|| reg_string(&key, "DriverVersion"))?;
+        let date = reg_string(&key, "DriverDate").and_then(|date| driver_date(&date));
+        Some(crate::pcsetup::AmdDriver { version, date })
+    })
+}
+
+#[cfg(windows)]
+fn reg_string(key: &str, name: &str) -> Option<String> {
+    use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
+    use windows::core::HSTRING;
+
+    let mut buffer = [0u16; 256];
+    let mut size = std::mem::size_of_val(&buffer) as u32;
+    // SAFETY: a string value read into a buffer of `size` bytes.
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            &HSTRING::from(key),
+            &HSTRING::from(name),
+            RRF_RT_REG_SZ,
+            None,
+            Some(buffer.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    if status.is_err() {
+        return None;
+    }
+    let text = String::from_utf16_lossy(&buffer[..(size as usize / 2).min(buffer.len())]);
+    let text = text.trim_end_matches('\0').trim();
+    (!text.is_empty()).then(|| text.to_owned())
+}
+
+/// A driver's date as Windows keeps it, `month-day-year`.
+pub(crate) fn driver_date(text: &str) -> Option<(u16, u8, u8)> {
+    let mut parts = text.trim().split('-').map(str::parse::<u16>);
+    let (month, day, year) = (parts.next()?.ok()?, parts.next()?.ok()?, parts.next()?.ok()?);
+    (parts.next().is_none() && (1..=12).contains(&month) && (1..=31).contains(&day) && year >= 2000)
+        .then_some((year, month as u8, day as u8))
+}
+
+/// Adrenalin's version as AMD numbers it, year.month.revision (24.7.1).
+fn adrenalin(version: &str) -> Option<(u16, u16, u16)> {
+    let mut parts = version.split('.').map(str::parse::<u16>);
+    let year = parts.next()?.ok()?;
+    let month = parts.next()?.ok()?;
+    let revision = parts.next().unwrap_or(Ok(0)).ok()?;
+    (parts.next().is_none() && year < 100 && (1..=12).contains(&month)).then_some((year, month, revision))
+}
+
+pub(crate) fn amd_driver_check(version: &str, date: Option<(u16, u8, u8)>) -> Check {
+    let title = "AMD driver";
+    let mut detail = format!("Version {version}.");
+    if let Some((year, month, day)) = date {
+        detail.push_str(&format!(" Dated {year}-{month:02}-{day:02}."));
+    }
+    let older = match adrenalin(version) {
+        Some(adrenalin) => adrenalin < AMD_ANTILAG2_DRIVER,
+        None => date.is_some_and(|date| date < AMD_ANTILAG2_DATE),
+    };
+    if older {
+        Check::new(
+            "driver",
+            title,
+            Status::Warn,
+            format!("{detail} Older than Adrenalin 24.7.1 (July 2024): update it for Anti-Lag 2."),
+        )
+        .fix("Get the latest driver", false, false)
+    } else {
+        Check::new("driver", title, Status::Ok, detail)
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Checks
@@ -216,6 +312,9 @@ pub(crate) fn with_caps(mut check: Check, caps: Option<super::gpuprobe::Caps>) -
 }
 
 pub(crate) fn check_driver(facts: &Facts) -> Option<Check> {
+    if let Some(amd) = &facts.amd_driver {
+        return Some(amd_driver_check(&amd.version, amd.date));
+    }
     let (major, minor) = facts.nvidia_driver?;
     let title = "NVIDIA driver";
     let detail = format!("Version {major}.{minor:02}.");
@@ -960,5 +1059,43 @@ mod tests {
         let outer = elevated_powershell_command("Write-Host 'a' \u{2019}b");
         assert!(outer.contains("''a''"), "{outer}");
         assert!(outer.contains("\u{2019}\u{2019}b"), "{outer}");
+    }
+
+    #[test]
+    fn amd_driver_dates_read_and_older_than_anti_lag_2_warn() {
+        assert_eq!(driver_date("4-17-2026"), Some((2026, 4, 17)));
+        assert_eq!(driver_date("12-1-2023"), Some((2023, 12, 1)));
+        for bad in ["", "2026-04-17", "13-1-2024", "4-17", "4-17-2026-1", "a-b-c"] {
+            assert_eq!(driver_date(bad), None, "{bad}");
+        }
+        let fresh = amd_driver_check("24.12.1", Some((2024, 12, 10)));
+        assert_eq!((fresh.status, fresh.detail.as_str()), (Status::Ok, "Version 24.12.1. Dated 2024-12-10."));
+        let old = amd_driver_check("24.3.1", Some((2024, 3, 20)));
+        assert_eq!(old.status, Status::Warn);
+        assert_eq!(
+            old.detail,
+            "Version 24.3.1. Dated 2024-03-20. Older than Adrenalin 24.7.1 (July 2024): update it for Anti-Lag 2."
+        );
+        assert_eq!(old.fix.as_deref(), Some("Get the latest driver"));
+        // Adrenalin's own number wins over a build date from before its release.
+        let release = amd_driver_check("24.7.1", Some((2024, 6, 24)));
+        assert_eq!(release.status, Status::Ok);
+        assert_eq!(amd_driver_check("24.6.1", Some((2024, 6, 3))).status, Status::Warn);
+        // Without one, only a date well before it warns.
+        assert_eq!(amd_driver_check("32.0.11021.1011", Some((2024, 6, 20))).status, Status::Ok);
+        assert_eq!(amd_driver_check("31.0.24033.1003", Some((2024, 4, 2))).status, Status::Warn);
+        assert_eq!(adrenalin("2026.04.17"), None);
+        assert_eq!(adrenalin("24.12.1"), Some((24, 12, 1)));
+        let undated = amd_driver_check("32.0.21042.62", None);
+        assert_eq!((undated.status, undated.detail.as_str()), (Status::Ok, "Version 32.0.21042.62."));
+    }
+
+    // Reads this PC's own registry: only meaningful where an AMD driver is installed.
+    #[test]
+    #[ignore]
+    fn amd_driver_reads_this_pcs_key() {
+        let found = amd_driver("AMD Radeon(TM) Graphics");
+        eprintln!("{found:?}");
+        assert!(found.is_some_and(|amd| !amd.version.is_empty() && amd.date.is_some()));
     }
 }

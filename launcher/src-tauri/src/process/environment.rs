@@ -87,6 +87,8 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_BACKGROUND_FPS",
     "LARP_FRAME_QUEUE",
     "LARP_INPUT_WAKE",
+    "LARP_ANTILAG2",
+    "LARP_ONE_DIE",
     "LARP_KEEP_GRAPHICS_PIPELINES",
     "LARP_HIDE_PIPELINE_BANNER",
     "LARP_GAME_LANGUAGE",
@@ -361,6 +363,13 @@ pub(super) fn build(
     child
         .env("LARP_RT", "hardware")
         .env("LARP_ULTRAWIDE", if launch.ultrawide { "1" } else { "0" });
+    // Set only when forced: on Auto a `LARP_AMD_GLASS_PREPASS` set by hand,
+    // as upstream's README suggests, still reaches the game.
+    match launch.amd_glass.as_str() {
+        "on" => drop(child.env("LARP_AMD_GLASS_PREPASS", "1")),
+        "off" => drop(child.env("LARP_AMD_GLASS_PREPASS", "0")),
+        _ => {}
+    }
     // Optional mods never block shader preparation or Play. A missing
     // custom folder is reported in Mods and can be cleared there.
     if kind == Kind::Play || !crate::platform::WRAPPED {
@@ -439,6 +448,12 @@ pub(super) fn build(
     }
     if !launch.input_wake {
         child.env("LARP_INPUT_WAKE", "0");
+    }
+    if launch.anti_lag2 {
+        child.env("LARP_ANTILAG2", "1");
+    }
+    if launch.one_die {
+        child.env("LARP_ONE_DIE", "1");
     }
     if launch.keep_pipelines != "off" {
         child.env("LARP_KEEP_GRAPHICS_PIPELINES", &launch.keep_pipelines);

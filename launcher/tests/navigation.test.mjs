@@ -51,7 +51,7 @@ function fixture() {
     },
     updateChrome() {},
     refreshPcChecks: async () => calls.push('checks'),
-    selectedRuntimes: () => ({ pending: [] }), setupChecks: [], t: (text, ...args) => text.replace(/\{(\d+)\}/g, (_, i) => args[i]),
+    selectedRuntimes: () => ({ pending: [] }), syncFrameRateCheck() {}, setupChecks: [], t: (text, ...args) => text.replace(/\{(\d+)\}/g, (_, i) => args[i]),
     refreshSettings() {},
     refreshRuntimes: () => calls.push('runtimes'),
     refreshSaveSources: () => calls.push('saves'),

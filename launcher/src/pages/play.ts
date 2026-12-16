@@ -275,7 +275,7 @@ function renderPlay(): string {
     <div class="play-stack">
       <section id="crash-card" tabindex="-1" aria-labelledby="crash-title" hidden></section>
       ${setup ? renderFirstRunSetup() : ''}
-      <div class="update-banner" id="update-banner" role="region" aria-label="${tx('VODKA update')}" hidden></div>
+      <div class="update-banner" id="update-banner" role="region" aria-label="${tx('Doomsday update')}" hidden></div>
       <div class="callout" id="shader-result" hidden>
         <p class="callout-text" id="shader-result-text" role="status"></p>
         <button type="button" class="btn sm ghost" data-action="dismiss-shader-result">${tx('Dismiss')}</button>

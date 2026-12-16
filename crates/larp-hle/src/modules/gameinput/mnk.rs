@@ -12,7 +12,7 @@
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicU64, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -57,6 +57,14 @@ static CONFIG_REV: AtomicU64 = AtomicU64::new(1);
 pub(crate) fn set_capturing_rebind(on: bool) {
     REBIND_CAPTURING.store(on, Release);
     REBIND_MOUSE_VK.store(0, Relaxed);
+}
+
+/// Wheel turns made while the settings menu has the input, in the
+/// message's units (120 a notch), for the menu to take.
+static MENU_WHEEL: AtomicI32 = AtomicI32::new(0);
+
+pub(crate) fn take_menu_wheel() -> i32 {
+    MENU_WHEEL.swap(0, Relaxed)
 }
 
 pub(crate) fn take_rebind_mouse_vk() -> Option<u8> {
@@ -2906,6 +2914,10 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
     }
     // Capture Mouse1..Mouse5 clicks while `F10 -> Controls` is listening for a rebind.
     if REBIND_CAPTURING.load(Acquire) && rebind_button(message, wparam, &SWALLOWED, &REBIND_MOUSE_VK) {
+        return Some(0);
+    }
+    if message == wm::WM_MOUSEWHEEL && MENU_OPEN.load(Relaxed) {
+        MENU_WHEEL.fetch_add(i32::from((wparam >> 16) as u16 as i16), Relaxed);
         return Some(0);
     }
     crate::mouselook::window_message(hwnd, message, lparam);

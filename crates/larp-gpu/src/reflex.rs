@@ -439,7 +439,9 @@ fn mark(api: Backend, frame: u64, kind: Kind) {
 /// sleep, then the simulation of a new frame begins.
 pub fn tick_begin() {
     let Some(api) = api() else {
-        crate::framequeue::before_tick();
+        if !crate::antilag::tick_begin() {
+            crate::framequeue::before_tick();
+        }
         return;
     };
     // Numbered first: Streamline's sleep is for the frame about to begin.

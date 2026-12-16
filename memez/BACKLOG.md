@@ -2,6 +2,29 @@
 
 Everything asked for so far, in one list. `[x]` done (commit), `[~]` in the build but waiting on a test run, `[ ]` open. New asks go to the bottom of their section.
 
+## From the 12:00 test (2026-12-16), in order
+
+Measured in session 2 (`..\recordings\2026-12-16_1136`): 65-77 FPS in busy streets (3,000-6,700 draws a frame), 90-99 in lighter ones; the card 94-97% busy at only ~175 W of 360 W, 52 C, fans 30%; Reflex sleeping 5-8 ms a frame; translation 3.5 ms prep plus 2-4 ms waiting on list translation.
+
+- [ ] Card time by kind of work and the idle between lists: `gpu-timing.cmd` (LARP_CARD_TIMES), a busy street, 2-3 minutes. Decides what the translation fix is.
+- [ ] Cut the biggest card cost it shows (barriers, serial lists, idle between submissions).
+- [ ] Cut the stutters: list-translation waits of 74-429 ms and a 125 ms pipeline wait at world load (11:54:37, 11:57:17).
+- [x] Keep the game on the X3D cache die (`LARP_ONE_DIE`, launcher switch on by default; 4367c7b, 44bfef7). Pinned by hand: 0.78 ms of translation per thousand draws, from 1.04.
+- [ ] Test Upscaler mode Performance against Quality in the same street: shows whether resolution or translation holds the card.
+- [ ] Log: host view heap past slot 606,782 reads null on NVIDIA (title heap 1,245,184, host 1,000,000 less 393,216 list slots). Measure the highest slot the title writes in busy scenes (diagnostics build) before changing the split.
+- [ ] Log: indirect draws dropped once per signature while their pipeline is made (world load): confirm they draw once it is ready.
+- [ ] Log: root signature over 64 DWORDs (one pipeline made without promoted bindings), unordered and plain buffer views left null, rpcrt4.dll refused by the host policy: find what each costs the picture.
+- [ ] Menus: the pause and settings menus run at 30 (the title waits ~28 ms a frame for its own pacing); lift them to the in-world cap.
+- [ ] Menus: a click on a tab switches to it; click and drag on a slider sets it; the wheel on a slider changes it.
+- [ ] Menus: Q and E switch tabs and the prompts say so, as in GTA V on PC (now LB and RB, bound to Tab and Q for the weapon wheel and cover).
+- [ ] Rename: no VODKA anywhere a player sees it: executables, folders, the config and data folder (moved once, kept readable), the package folder (not "native120"). Wire strings the launcher matches stay until both sides change together.
+- [ ] Our own version numbers, shown in the launcher and on vodka.exe's successor.
+- [ ] Setup file for new players (the NSIS script upstream has, rebuilt for Doomsday).
+- [ ] Launcher: the game's own key art and logo from the player's game folder (`xbs_splash.png`, `xbs_logo_480.png`), read at run time, never bundled.
+- [ ] Launcher: a new type pairing; the Play page's empty space holds the last session (time, FPS, 1% low, stability), the active profile and whether pipelines are ready.
+- [ ] Launcher: Optimizer under Tuned for this PC: picks the settings for a goal (FPS, quiet, picture) from this PC's hardware and its last sessions.
+- [ ] Profiles and per-hardware tuning checked against real sessions on each card class.
+
 ## Frame rate and smoothness
 
 - [x] 60, 90 and 120 caps, with the engine-clock guard that drops to 60 if the game's clock runs fast (earlier commits, see CHANGELOG)
@@ -9,6 +32,10 @@ Everything asked for so far, in one list. `[x]` done (commit), `[~]` in the buil
 - [~] Stable 120 in the city. Translation measured at 3.4-5.6 ms of an 8.3 ms frame; runs 2 and 3 decide it
 - [ ] Uncapped. The game builds its timer step from the cap, so "off" needs its own guard. After runs 2-3
 - [x] Menus as smooth as the game: they follow the game cap; Quiet and Battery keep 60 (927d12a)
+- [x] At least 60 on every capable PC: every goal but Quiet, Cinematic and Battery picks 60 or more on every card; Cinematic 30 only on an entry card, Battery anywhere (658cda8)
+- [x] A PC left on the game's own 30 FPS cap is told what it can hold, with one click to set it (System, 0bc0d8f); the cap's choice reads Game instead of Auto
+- [x] After a session, offer a cap the PC holds when the set one was out of reach (ac1d337): a steady 60 beats a missed 120 for pacing, heat and noise
+- [ ] 60 FPS measured on an entry or console-class card (needs someone with one; COMPAT.md has the classes)
 - [ ] 1% lows: pipeline hitches (keep pipelines), frame clock catch-up, CPU-side spikes. Run 2 numbers first
 - [ ] Cut the per-frame translation cost: needs the optional CPU profile run
 - [ ] Never generated frames: no preset, advisor or default turns on frame generation or DLSS 5 (D1, D17, D18 hold this)
@@ -24,10 +51,24 @@ Everything asked for so far, in one list. `[x]` done (commit), `[~]` in the buil
 - [x] Quiet caps for menus (60) and the game in the background (30)
 - [x] Tuned presets use Reflex On, not Boost (Boost holds full clocks)
 - [x] Nothing touches clocks, voltages, power limits or fans (mission rule)
-- [x] The GPU's power draw and temperature in the session report, read-only, NVIDIA through NVML (ad18aa2). AMD and Intel still open
+- [x] The GPU's power draw and temperature in the session report, read-only, NVIDIA through NVML (ad18aa2); temperature on any card since 945b930
 - [x] In-game statistics overlay: F9 already had FPS, frame time, 1% and 0.1% lows, GPU and CPU load and memory; it now adds the card's temperature and power (NVIDIA), and Graphics > Overlay detail starts it Compact or Full (5e5461b, b4a0356)
 - [ ] CPU temperature: Windows gives none without a kernel driver, which this build will not install; the closest is the CPU load F9 already shows
-- [ ] AMD and Intel temperature and power (no NVML there)
+- [~] AMD and Intel temperature on F9, through what the driver reports to Windows (4fa8aa9). Read right on this PC's NVIDIA card; not yet seen on an AMD or Intel one. Power in watts has no source there (the driver gives a share of the limit)
+- [x] The session report's temperature on AMD and Intel, from the card the game uses (945b930). Power stays NVIDIA-only: Windows gives other cards' power only as a share of their limit, not in watts
+
+## AMD, NVIDIA and Intel cards
+
+- [x] Card classes for the hardware scan cover RTX 20 to 50, RX 6000 to 9000 and Arc A and B, with video memory as the fallback (pc-tier.ts)
+- [x] Upscaler per vendor in every preset: DLSS on NVIDIA, FSR on AMD, XeSS on Intel Arc; native frames everywhere
+- [~] Input lag on AMD and Intel: presets set Frame queue limit 2 (1 on Competitive) where NVIDIA gets Reflex (6de2768). Ships only once TESTPLAN's optional frame queue run is clean (it runs the same code on John's card with Reflex off)
+- [~] AMD Anti-Lag 2 through the Radeon driver (62094e4, f374486), off by default. Needs someone with an RX 5000 or newer: turn it on, check the driver's latency monitor (Alt+Shift+L) shows it active, and that the log says "Anti-Lag 2: on". Then the presets can turn it on for Radeon cards
+- [x] AMD driver row on System, with version and date, warning before Adrenalin 24.7.1 (f13ff85)
+- [x] AMD car glass shader choice in Advanced (Auto, On, Off) instead of an environment variable (e9cd0d1)
+- [x] The enhanced barriers error says to update the driver (b864186)
+- [ ] Intel XeLL (Intel's low-latency mode, already loaded for XeSS frame generation) as the Intel counterpart of Reflex, once someone with an Arc card can test it
+- [ ] Power in watts on AMD and Intel: Windows gives only a share of the limit; AMD's own sensor library would need a download, which needs John's OK
+- [ ] This PC's built-in Radeon reports Error in Device Manager, so AMD paths can't be run here. Turning it on is a firmware or driver change on John's PC and his call
 
 ## Change it in game (F10)
 
@@ -35,7 +76,8 @@ Everything asked for so far, in one list. `[x]` done (commit), `[~]` in the buil
 - [x] Menu cap, background cap and frame queue limit in F10, live; the launcher row shows F10's choice and replaces it when changed (7560998, 3e052f4)
 - [ ] Texture filtering in F10: needs the game's samplers made again at a change, so it is start-only for now
 - [ ] F9 overlay detail and performance overlay on/off in F10 (F9 itself already cycles them)
-- [ ] Every F10 row reachable and readable with mouse and controller (audit)
+- [x] Mouse in F10: hover selects, left and right click step the choice, the wheel scrolls, page names open their page (e2872bb). Waits on run 1 to be seen in game
+- [~] Every F10 row reachable and readable with mouse and controller. Read through: every row is reached by d-pad or stick with wrap-around, pages by the shoulders or left and right, A edits, B backs out; the mouse reaches the same (e2872bb). The four rows the launcher sets at launch (resolution, upscaler scale, frame rate on Linux pins, frame generation) now say to change them in the launcher. Waits on run 1 step 4 with a pad in hand
 
 ## Input
 
@@ -52,6 +94,9 @@ Everything asked for so far, in one list. `[x]` done (commit), `[~]` in the buil
 - [x] Rename to **Doomsday Launcher by MemeZ** (replaces MemeZ Loader): name, wordmark, window title, shortcut, settings-file names, overlays (09bc47a)
 - [x] A new look with aura: Doomsday theme (night blue, corona gold), eclipse wordmark, Bahnschrift display type, a corona around Play. The other themes stay (a4c1a16, 09bc47a)
 - [x] DD monogram (one D in the text colour, one in gold, cut where they touch) in the rail and as the window and taskbar icon (193c617)
+- [x] DD logo on the game's own window: taskbar button, title bar, Alt+Tab (e7bfc94)
+- [x] vodka.exe's own icon and version text: the logo in Explorer and on a pinned taskbar button, Doomsday in Task Manager
+- [x] Messages that named VODKA name Doomsday, 13 languages (7d8f8ef)
 - [ ] Carry the Doomsday look further: page headers, the Play page hero, the first-run screens
 
 - [x] Rename to MemeZ Loader (short: MemeZ) (5df1e19). Superseded: the name is now Doomsday Launcher by MemeZ
@@ -83,7 +128,7 @@ Everything asked for so far, in one list. `[x]` done (commit), `[~]` in the buil
 - [ ] Mods
 - [ ] Saves
 - [ ] System
-- [ ] Logs
+- [~] Logs: rows read as module, message and values; shader progress steps left out (4ae9fdf). Waits on run 1 step 7
 - [ ] F9 and F10 in-game overlays
 - [x] Bugs fixed so far: REGRESSIONS.md
 
@@ -92,7 +137,7 @@ Everything asked for so far, in one list. `[x]` done (commit), `[~]` in the buil
 - [x] The System page's pagefile fix keeps the previous setting in pagefile-before.txt before replacing it (2445a50)
 - [x] Reviewed Mods, System and Logs pages: no confirmed bugs. The NVIDIA profile check can write vodka.exe's driver profile where the user runs without UAC; it is per-program and undone by deleting the profile, so it stays as upstream has it
 
-- [ ] Start with safe defaults after a crash, once, and say so. Mods are part of the pipeline store's identity on purpose (a mod can replace shaders), so a start without them builds pipelines anew and hitches; the safe start should change only settings that leave the store alone, or say that it will hitch
+- [x] Start with safe settings after a crash, once, and say so: a button on the crash card. Native mods go off only when some load (they are part of the pipeline store's identity, so the start hitches then, and the notice says so)
 - [ ] Every risky option behind a toggle with a safe default (mission rule, keep auditing)
 - [x] The crash card gives no upstream update or issue advice in this build (22bcee2)
 - [x] Save backups taken before an import, a restore or an update are never aged out (29d3c64). Reviewed save import, restore, backups, bindings.ini and settings.ini writes for data loss: nothing else found

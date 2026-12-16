@@ -2,6 +2,7 @@ import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
 import { applyGraphicsPreset, applyTuning } from './graphics-presets'
 import { handleFitAction } from './vram-fit'
+import { syncFrameRateCheck } from './frame-rate-check'
 import { setPlayWhenDone } from './preparation'
 import { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, showPreviousVersions, showUpdate, updateLocksClose, updateMenu } from './updates'
 import { icons, pathsReady } from './controls'
@@ -11,6 +12,8 @@ import { updateCrashCard } from './pages/crash-card'
 import { refreshBindings } from './pages/keybinds'
 import { logsPage, renderLogActions, runLogAction } from './pages/logs'
 import { modsPage, refreshMods, runModAction } from './pages/mods'
+import type { ModList } from './mods'
+import { safeStartConfig } from './safe-start'
 import { playHeading, playPage, updateFactsBar, updateQuickGraphics, updateShaderDrawer } from './pages/play'
 import { refreshSaveSources, runSaveAction, savesPage } from './pages/saves'
 import {
@@ -48,7 +51,8 @@ import {
   resolveEffectiveTokens,
 } from './palette'
 import { changePath, pickPath, refreshReady } from './paths'
-import { refreshSettings, saveConfig, scheduleColorSave } from './persistence'
+import { flushSettingWrites, refreshSettings, saveConfig, saveTitleSetting, scheduleColorSave } from './persistence'
+import { drawSessionCard } from './session-report'
 import {
   dlssFgStackState,
   el,
@@ -59,7 +63,7 @@ import {
   tx,
 } from './render'
 import { state } from './state'
-import { type ProcessKind, type Tab } from './types'
+import { type Config, type ProcessKind, type Tab } from './types'
 import { esc } from './ui'
 import { connectViews, type Page } from './views'
 import { invoke } from '@tauri-apps/api/core'
@@ -121,6 +125,7 @@ function updateSystemBadge(): void {
   const badge = el('nav-badge-system')
   const tab = el('tab-System')
   if (!badge || !tab) return
+  syncFrameRateCheck()
   const checks = state.setupChecks.filter(check => check.status === 'bad' || check.status === 'warn').length
   const runtimes = state.runtimesChecked ? selectedRuntimes().pending.length : 0
   badge.hidden = checks + runtimes === 0
@@ -341,11 +346,13 @@ function renderPane(): void {
   updateChrome()
 }
 
-async function launchProcess(kind: ProcessKind, playAfter = false): Promise<void> {
-  if (isBusyProcess() || state.setupBusy || state.runtimeBusy || state.modsBusy || state.updateInstalling) return
-  if (state.boot?.platform?.importPath || (kind !== 'profile' && requiredSetupFailure())) return
-  if (kind === 'profile' && state.boot?.platform?.profile === false) return
-  if (!pathsReady(kind, state.pathStates)) return
+// `safe`: this start only, with safeStartConfig's choices. Resolves true
+// once the start was accepted.
+async function launchProcess(kind: ProcessKind, playAfter = false, safe?: Config): Promise<boolean> {
+  if (isBusyProcess() || state.setupBusy || state.runtimeBusy || state.modsBusy || state.updateInstalling) return false
+  if (state.boot?.platform?.importPath || (kind !== 'profile' && requiredSetupFailure())) return false
+  if (kind === 'profile' && state.boot?.platform?.profile === false) return false
+  if (!pathsReady(kind, state.pathStates)) return false
   state.starting = true
   updateChrome()
 
@@ -358,22 +365,24 @@ async function launchProcess(kind: ProcessKind, playAfter = false): Promise<void
     const edit = needsCache ? state.cacheEdit : undefined
     if (edit && !await edit.saved) {
       if (state.cacheEdit === edit) state.cacheEdit = undefined
-      return
+      return false
     }
     await flushPendingWrites()
-    if (needsCache && edit !== state.cacheEdit) return
-    if (revision !== state.updateRevision || state.updateInstalling || !pathsReady(kind, state.pathStates)) return
-    if (kind !== 'profile' && requiredSetupFailure()) return
+    if (needsCache && edit !== state.cacheEdit) return false
+    if (revision !== state.updateRevision || state.updateInstalling || !pathsReady(kind, state.pathStates)) return false
+    if (kind !== 'profile' && requiredSetupFailure()) return false
     // A rejected blur can finish before this click. Preserve its error and the
     // previous run's counters until launch passes validation. The first active
     // status resets the counters for the new child.
     setNotice()
     if (kind === 'shaders') setPlayWhenDone(playAfter)
-    await invoke<void>('start_process', { config: state.config, kind, changes: {} })
+    await invoke<void>('start_process', { config: safe ?? state.config, kind, changes: {} })
+    return true
   } catch (error) {
     if (kind === 'shaders') setPlayWhenDone(false)
     state.telemetry.startedAt = null
     setNotice(error, true)
+    return false
   } finally {
     state.starting = false
     updateChrome()
@@ -478,6 +487,17 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       if (!state.ready || isBusyProcess()) return
       await launchProcess('shaders', true)
       break
+    case 'safe-start': {
+      if (state.process?.active) return
+      const list = await invoke<ModList>('list_mods', { config: state.config }).catch(() => undefined)
+      const modsOn = !state.config.launch.disableNativeMods && !!list?.mods.some(mod => mod.enabled)
+      if (await launchProcess('play', false, safeStartConfig(state.config, modsOn))) {
+        setNotice(modsOn
+          ? t('Safe start: native mods, MFG-Unlocker, texture filtering, instant key reads and the frame queue are off for this start only. Without mods the game builds some graphics again, so expect hitches.')
+          : t('Safe start: MFG-Unlocker, texture filtering, instant key reads and the frame queue are off for this start only.'))
+      }
+      break
+    }
     case 'hero-play':
     case 'topbar-launch':
       if (state.process?.active) await stopProcess()
@@ -554,6 +574,16 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'apply-best-preset':
       applyBestPreset()
       break
+    case 'session-cap': {
+      const fps = triggerBtn?.dataset.fps
+      if (!fps) break
+      saveTitleSetting('frame_rate', fps, t('FPS cap'))
+      await flushSettingWrites(t('FPS cap'))
+      drawSessionCard()
+      updateQuickGraphics()
+      syncFrameRateCheck()
+      break
+    }
     case 'install-dlss-fg':
       await installRuntimeIds(dlssFgStackState().missingIds)
       break

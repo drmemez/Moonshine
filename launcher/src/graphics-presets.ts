@@ -1,4 +1,4 @@
-import { advancedEngineFields, graphicsTabFields, postfxFields, upscalingTabFields, worldFields } from './controls'
+import { advancedEngineFields, graphicsTabFields, performanceTabFields, postfxFields, upscalingTabFields, worldFields } from './controls'
 import { t } from './i18n'
 import { goals, tuningFor, type Goal } from './pc-tier'
 import { flushSettingWrites, saveConfig } from './persistence'
@@ -39,9 +39,15 @@ function upscalingPreset(nvidia: boolean, mode: string): GraphicsPreset {
   const settings: Values = { upscaler: presetUpscaler(nvidia), upscaler_mode: mode, frame_generation: 'off' }
   // Compute the writable subset once. Matching, preview and apply must agree.
   for (const [key] of presetOverrides()) delete settings[key]
-  // On, not Boost: Boost holds the GPU at full clocks under any cap.
-  if (nvidia) settings.reflex = 'on'
-  return { launch: {}, settings }
+  // On, not Boost: Boost holds the GPU at full clocks under any cap. AMD
+  // and Intel cards have no Reflex here; a two-frame queue is its match:
+  // it holds the game back only when the card falls behind, and still
+  // leaves the card a frame queued, so it costs no frame rate.
+  if (nvidia) {
+    settings.reflex = 'on'
+    return { launch: {}, settings }
+  }
+  return { launch: { frameQueue: 2 }, settings }
 }
 
 function graphicsPresets() {
@@ -70,7 +76,7 @@ function graphicsPresets() {
 // Preserve the player's output size, FPS cap and other independent choices.
 // Track them alongside the preset so changing any graphics row also clears it.
 function graphicsSnapshot(): string {
-  return JSON.stringify([...graphicsTabFields, ...postfxFields, ...upscalingTabFields, ...worldFields, ...advancedEngineFields]
+  return JSON.stringify([...graphicsTabFields, ...performanceTabFields, ...postfxFields, ...upscalingTabFields, ...worldFields, ...advancedEngineFields]
     .map(key => key in state.config.launch ? state.config.launch[key as keyof LaunchOptions] : settingValue(key)))
 }
 
@@ -86,11 +92,12 @@ function matchesPreset({ launch, settings }: GraphicsPreset): boolean {
     Object.entries(settings).every(([key, value]) => settingValue(key) === value)
 }
 
-// The Preset row is about the picture: Competitive's Reflex Boost leaves
-// its preset showing.
+// The Preset row is about the picture: Competitive's Reflex Boost, or its
+// one-frame queue on other cards, leaves its preset showing.
 function matchesPicturePreset({ launch, settings }: GraphicsPreset): boolean {
   const { reflex: _, ...picture } = settings
-  return matchesPreset({ launch, settings: picture })
+  const { frameQueue: __, ...view } = launch
+  return matchesPreset({ launch: view, settings: picture })
 }
 
 function applyPreset({ launch, settings }: GraphicsPreset, label?: string): void {
@@ -128,7 +135,7 @@ function upscalerName(nvidia: boolean): string {
 
 function upscalingPresetLabel(nvidia: boolean, mode = 'quality'): string {
   const overrides = presetOverrides()
-  const reflex = nvidia ? [t('Reflex on')] : []
+  const reflex = nvidia ? [t('Reflex on')] : [t('{0}: {1}', t('Frame queue limit'), t('2 frames'))]
   if (overrides.length) {
     const { settings } = upscalingPreset(nvidia, mode)
     const applied = ['upscaler', 'upscaler_mode', 'frame_generation']
@@ -156,8 +163,12 @@ function goalSettings(goal: Goal, nvidia: boolean): Values {
 }
 
 // Menus run at the game's own cap unless the goal is to keep the PC quiet.
-function goalLaunch(goal: Goal): Partial<LaunchOptions> {
-  return { menuFps: goal === 'quiet' || goal === 'battery' ? 60 : 0 }
+// Competitive's match for Reflex Boost on AMD and Intel cards is a
+// one-frame queue: the least input lag, at a little frame rate when the
+// card is the limit.
+function goalLaunch(goal: Goal, nvidia: boolean): Partial<LaunchOptions> {
+  const menu = { menuFps: goal === 'quiet' || goal === 'battery' ? 60 : 0 }
+  return goal === 'competitive' && !nvidia ? { ...menu, frameQueue: 1 } : menu
 }
 
 // A goal is a preset plus the FPS cap the scanned hardware can hold with it.
@@ -168,7 +179,7 @@ function pcTunings() {
     const tuning = tuningFor(state.hardware, goal)
     const base = presets.find(item => item.id === tuning.profile)!
     const extra = goalSettings(goal, nvidia)
-    const launch = goalLaunch(goal)
+    const launch = goalLaunch(goal, nvidia)
     const preset = { ...base, launch: { ...base.launch, ...launch }, settings: { ...base.settings, ...extra } }
     return { goal, label: goalLabels[goal], ...tuning, preset, extra, launch, summary: t('{0} · {1} FPS cap', t(base.label), tuning.fps) }
   })
@@ -224,7 +235,8 @@ function applyTuning(goal: string): void {
   try { localStorage.setItem(tuningKey, goal) } catch { /* session only */ }
 }
 
-// The Settings shortcut changes only upscaling, frame generation and Reflex.
+// The Settings shortcut changes only upscaling, frame generation and Reflex
+// (the frame queue on AMD and Intel).
 function applyBestPreset(): void {
   if (state.hardwarePending) return
   const nvidia = isNvidiaGpu()

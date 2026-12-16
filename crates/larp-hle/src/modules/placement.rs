@@ -52,6 +52,16 @@
 //!   a core of its own gets no placement.
 //! - `free`: nothing is bound and no mask is passed on.
 //!
+//! `LARP_ONE_DIE=1`, with `fast` or `primary`, on a host whose cores of the
+//! fastest class sit under third-level caches of different sizes (the
+//! two-die X3D parts: one die with the stacked cache): the whole process is
+//! kept on the larger cache's cores, as the chipset driver does for a game
+//! Windows knows, which it does not know this one for. The card driver's,
+//! the host D3D12's and the layer's other threads then share the frame
+//! threads' cache instead of reaching across the dies to them. One run,
+//! busy streets: the translation of a frame's draws took 0.78 ms per
+//! thousand where it took 1.04 with those threads free.
+//!
 //! `LARP_AUDIO_CORES` defaults to `fast` (follow the frame pool). `primary`
 //! avoids SMT siblings for audio alone and `all` leaves layer audio workers unbound.
 //! With `LARP_CORES=title`, title audio threads keep their translated masks
@@ -429,6 +439,20 @@ fn chosen() -> Placement {
         );
         return selected;
     };
+    // The die's every hardware thread, also under `primary`, whose bound
+    // threads take one of each core's.
+    let die = better & allowed as u64;
+    if one_die() && better != fast && die != 0 && die != allowed as u64 {
+        let set = host!("kernel32.dll", "SetProcessAffinityMask": extern "system" fn(*mut c_void, usize) -> i32);
+        if set(process, die as usize) != 0 {
+            tracing::info!(
+                processors = listed(die),
+                "thread placement: the process is kept on the cores under the larger cache (LARP_ONE_DIE)"
+            );
+        } else {
+            tracing::warn!("thread placement: the host would not keep the process on the larger cache's cores");
+        }
+    }
     BACKGROUND_MASK.store(spare_cores(allowed as u64, fast), Relaxed);
     larp_gpu::list::set_stream_topology(physical, background_ecores_count());
     tracing::info!(
@@ -438,6 +462,12 @@ fn chosen() -> Placement {
         "thread placement: selected title and background processors"
     );
     selected
+}
+
+/// Whether the process is kept on the larger cache's cores (`LARP_ONE_DIE`).
+fn one_die() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_ONE_DIE").is_ok_and(|v| v.trim() == "1"))
 }
 
 /// Whose a bound thread is.

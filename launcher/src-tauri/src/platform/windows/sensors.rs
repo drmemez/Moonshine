@@ -1,7 +1,9 @@
-//! The graphics card's power draw and temperature while the game runs, read
-//! through NVML, which NVIDIA's driver installs in System32. Read-only:
-//! nothing here sets a clock, a limit or a fan. Other cards, or a driver
-//! without NVML, give no readings, and the session report shows none.
+//! The graphics card's power draw and temperature while the game runs. An
+//! NVIDIA card is read through NVML, which its driver installs in System32,
+//! for both. Any other card, or an NVIDIA driver without NVML, gives its
+//! temperature through the Windows graphics kernel where the driver reports
+//! one, and no power: the kernel gives that as a share of the card's limit,
+//! not in watts. Read-only: nothing here sets a clock, a limit or a fan.
 //!
 //! The library is loaded on the sampling thread, never on the runner's, and
 //! the runner waits for it only briefly, so a driver that hangs cannot hold
@@ -14,7 +16,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use windows::Win32::Foundation::{FreeLibrary, HMODULE};
+use windows::Win32::Foundation::{FreeLibrary, HMODULE, LUID};
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::core::{s, w};
 
@@ -88,6 +90,122 @@ impl Drop for Nvml {
     }
 }
 
+/// `KMTQAITYPE_ADAPTERPERFDATA`.
+const PERF_DATA: i32 = 62;
+
+/// `D3DKMT_OPENADAPTERFROMLUID`.
+#[repr(C)]
+struct OpenFromLuid {
+    luid: LUID,
+    adapter: u32,
+}
+
+/// `D3DKMT_QUERYADAPTERINFO`.
+#[repr(C)]
+struct Query {
+    adapter: u32,
+    kind: i32,
+    data: *mut c_void,
+    size: u32,
+}
+
+/// `D3DKMT_ADAPTER_PERFDATA`, 64 bytes, read for the temperature in tenths
+/// of a degree: the u32 at byte 56, 0 where the driver gives none.
+#[repr(C, align(8))]
+struct PerfData([u8; 64]);
+
+const _: () = assert!(size_of::<PerfData>() == 64 && size_of::<OpenFromLuid>() == 12);
+
+type Open = unsafe extern "system" fn(*mut OpenFromLuid) -> i32;
+type QueryInfo = unsafe extern "system" fn(*const Query) -> i32;
+type Close = unsafe extern "system" fn(*const u32) -> i32;
+
+struct Kernel {
+    library: HMODULE,
+    adapter: u32,
+    query: QueryInfo,
+    close: Close,
+}
+
+impl Kernel {
+    /// The card with this LUID, if its driver answers a first read.
+    fn open(luid: LUID) -> Option<Self> {
+        // SAFETY: System32 only.
+        let library = unsafe { LoadLibraryExW(w!("gdi32.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }.ok()?;
+        let found = (|| {
+            // SAFETY: the signatures are those of d3dkmthk.h for these exports.
+            unsafe {
+                let open: Open = std::mem::transmute(GetProcAddress(library, s!("D3DKMTOpenAdapterFromLuid"))?);
+                let query: QueryInfo = std::mem::transmute(GetProcAddress(library, s!("D3DKMTQueryAdapterInfo"))?);
+                let close: Close = std::mem::transmute(GetProcAddress(library, s!("D3DKMTCloseAdapter"))?);
+                let mut request = OpenFromLuid { luid, adapter: 0 };
+                if open(&mut request) != 0 {
+                    return None;
+                }
+                Some(Self { library, adapter: request.adapter, query, close })
+            }
+        })();
+        let Some(kernel) = found else {
+            // SAFETY: loaded above and not used again.
+            unsafe { let _ = FreeLibrary(library); }
+            return None;
+        };
+        kernel.celsius().is_some().then_some(kernel)
+    }
+
+    fn celsius(&self) -> Option<f64> {
+        let mut data = PerfData([0; 64]);
+        let request = Query {
+            adapter: self.adapter,
+            kind: PERF_DATA,
+            data: (&raw mut data).cast(),
+            size: size_of::<PerfData>() as u32,
+        };
+        // SAFETY: an open adapter handle and a buffer of the stated size.
+        if unsafe { (self.query)(&request) } != 0 {
+            return None;
+        }
+        celsius(u32::from_ne_bytes([data.0[56], data.0[57], data.0[58], data.0[59]]))
+    }
+}
+
+impl Drop for Kernel {
+    fn drop(&mut self) {
+        // SAFETY: opened in `open`; nothing reads after this.
+        unsafe {
+            (self.close)(&self.adapter);
+            let _ = FreeLibrary(self.library);
+        }
+    }
+}
+
+/// A driver's report in tenths of a degree; none for 0 (no sensor) or a
+/// figure no card survives.
+fn celsius(tenths: u32) -> Option<f64> {
+    (tenths > 0 && tenths < 1500).then(|| f64::from(tenths) / 10.0)
+}
+
+enum Source {
+    Nvml(Nvml),
+    Kernel(Kernel),
+}
+
+impl Source {
+    /// The card the game renders on: through NVML on NVIDIA, else the kernel.
+    fn open() -> Option<Self> {
+        let (_, card) = super::hardware::preferred_adapter()?;
+        let nvml = if card.VendorId == 0x10de { Nvml::open() } else { None };
+        nvml.map(Self::Nvml).or_else(|| Kernel::open(card.AdapterLuid).map(Self::Kernel))
+    }
+
+    fn read(&self) -> (Option<f64>, Option<f64>) {
+        match self {
+            Self::Nvml(nvml) => nvml.read(),
+            Self::Kernel(kernel) => (None, kernel.celsius()),
+        }
+    }
+}
+
 pub(crate) struct Sampler {
     stop: Arc<AtomicBool>,
     thread: thread::Thread,
@@ -103,13 +221,13 @@ pub(crate) fn start() -> Sampler {
         .name("gpu sensors".into())
         .spawn(move || {
             let mut log = GpuLog::default();
-            if let Some(nvml) = Nvml::open() {
+            if let Some(source) = Source::open() {
                 while !flag.load(Ordering::Relaxed) {
                     thread::park_timeout(EVERY);
                     if flag.load(Ordering::Relaxed) {
                         break;
                     }
-                    let (watts, degrees) = nvml.read();
+                    let (watts, degrees) = source.read();
                     log.add(watts, degrees);
                 }
             }
@@ -143,6 +261,24 @@ impl Drop for Sampler {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_kernel_temperature_in_tenths_reads_as_degrees() {
+        assert_eq!(celsius(0), None);
+        assert_eq!(celsius(303), Some(30.3));
+        assert_eq!(celsius(1499), Some(149.9));
+        assert_eq!(celsius(1500), None);
+    }
+
+    /// The kernel's reading of this PC's card: `cargo test -- --ignored kernel`.
+    #[test]
+    #[ignore = "reads this PC's graphics card"]
+    fn kernel_reads_this_card() {
+        let (_, card) = super::super::hardware::preferred_adapter().expect("a hardware adapter");
+        let degrees = Kernel::open(card.AdapterLuid).and_then(|kernel| kernel.celsius());
+        println!("{degrees:?} C");
+        assert!(degrees.is_some_and(|c| c > 10.0 && c < 110.0));
+    }
 
     /// Reads this PC's card for a few seconds: `cargo test -- --ignored sensors`.
     #[test]

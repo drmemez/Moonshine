@@ -39,6 +39,62 @@ fn main() {
     }
     replacements();
     build_id();
+    resources();
+}
+
+/// The executable's icon (the launcher's DD mark) and version text, for
+/// Explorer, shortcuts, a pinned taskbar button and Task Manager, which
+/// names a process by its description. The running window sets its own icon
+/// (`larp_gpu::mark`). Built with the Windows Kits' resource compiler;
+/// without one the program builds as before and says so.
+fn resources() {
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc") {
+        return;
+    }
+    let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("set by cargo"));
+    let icon = manifest.join("../../launcher/src-tauri/icons/icon.ico");
+    println!("cargo:rerun-if-changed={}", icon.display());
+    let Some(rc) = kit_tool("rc.exe") else {
+        println!("cargo:warning=no rc.exe in the Windows Kits: vodka.exe is built without its icon");
+        return;
+    };
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("set by cargo"));
+    let script = out.join("vodka.rc");
+    let quoted = |text: &str| text.replace('\\', "\\\\").replace('"', "\"\"");
+    let version = std::env::var("CARGO_PKG_VERSION").unwrap_or_default();
+    let numbers: Vec<u16> = version.split('.').map(|n| n.parse().unwrap_or(0)).chain([0; 4]).take(4).collect();
+    let binary = format!("{},{},{},{}", numbers[0], numbers[1], numbers[2], numbers[3]);
+    let text = format!(
+        "1 ICON \"{icon}\"\n\
+         1 VERSIONINFO\n\
+         FILEVERSION {binary}\n\
+         PRODUCTVERSION {binary}\n\
+         BEGIN\n\
+         BLOCK \"StringFileInfo\"\n\
+         BEGIN\n\
+         BLOCK \"040904B0\"\n\
+         BEGIN\n\
+         VALUE \"FileDescription\", \"Doomsday\"\n\
+         VALUE \"ProductName\", \"Doomsday Launcher by MemeZ\"\n\
+         VALUE \"FileVersion\", \"{version}\"\n\
+         VALUE \"ProductVersion\", \"{version}\"\n\
+         VALUE \"OriginalFilename\", \"vodka.exe\"\n\
+         END\n\
+         END\n\
+         BLOCK \"VarFileInfo\"\n\
+         BEGIN\n\
+         VALUE \"Translation\", 0x409, 1200\n\
+         END\n\
+         END\n",
+        icon = quoted(&icon.display().to_string()),
+    );
+    std::fs::write(&script, text).expect("write the resource script");
+    let compiled = out.join("vodka.res");
+    match Command::new(&rc).arg("/nologo").arg("/fo").arg(&compiled).arg(&script).status() {
+        Ok(status) if status.success() => println!("cargo:rustc-link-arg-bins={}", compiled.display()),
+        Ok(status) => println!("cargo:warning=rc.exe failed ({status}): vodka.exe is built without its icon"),
+        Err(error) => println!("cargo:warning=rc.exe did not start ({error}): vodka.exe is built without its icon"),
+    }
 }
 
 /// Embeds `VODKA_BUILD_ID` (set by `scripts/build-release.ps1` to the commit
@@ -84,22 +140,24 @@ fn dxc() -> PathBuf {
     if let Some(named) = std::env::var_os("DXC").filter(|d| !d.is_empty()) {
         return named.into();
     }
-    #[cfg(windows)]
-    {
-        let kits = Path::new(r"C:\Program Files (x86)\Windows Kits\10\bin");
-        let mut found: Vec<PathBuf> = std::fs::read_dir(kits)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|version| version.path().join("x64").join("dxc.exe"))
-            .filter(|exe| exe.is_file())
-            .collect();
-        found.sort();
-        if let Some(newest) = found.pop() {
-            return newest;
-        }
+    kit_tool("dxc.exe").unwrap_or_else(|| "dxc".into())
+}
+
+/// `name` from the newest Windows Kit that has it, on a Windows host.
+fn kit_tool(name: &str) -> Option<PathBuf> {
+    if !cfg!(windows) {
+        return None;
     }
-    "dxc".into()
+    let kits = Path::new(r"C:\Program Files (x86)\Windows Kits\10\bin");
+    let mut found: Vec<PathBuf> = std::fs::read_dir(kits)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|version| version.path().join("x64").join(name))
+        .filter(|exe| exe.is_file())
+        .collect();
+    found.sort();
+    found.pop()
 }
 
 /// One file compiled; written beside the output and renamed, so a reader

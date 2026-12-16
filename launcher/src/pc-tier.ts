@@ -76,10 +76,11 @@ const goalCaps: Record<Goal, number[]> = {
 // city at 1080p on the Series S preset, so a class 1 card is not asked for
 // more than 60.
 const gpuCaps = [60, 60, 120, 120]
-// Goals that keep their look on a weaker card by holding a lower cap.
+// Goals that keep their look on a weaker card by holding a lower cap. Only
+// an entry card (class 0, below a console's GPU) is ever asked for 30.
 const lowCaps: Partial<Record<Goal, number[]>> = {
   quiet: [40, 60, 60, 60],
-  cinematic: [30, 30, 60, 60],
+  cinematic: [30, 60, 60, 60],
   battery: [30, 30, 40, 40],
 }
 

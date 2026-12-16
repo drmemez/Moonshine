@@ -125,7 +125,7 @@ function Get-FrameStats([string]$run) {
     if ($rows.Count -eq 0) { throw "No frames in $run\frames.csv." }
     $knowsPlay = @($rows | Where-Object { $_.in_play -ne '' }).Count -gt 0
     $used = if ($knowsPlay) { @($rows | Where-Object { $_.in_play -eq '1' }) } else { $rows }
-    $scope = if ($knowsPlay) { 'frames while the game clock ran' } else { 'all frames (this build cannot tell menus from play)' }
+    $scope = if ($knowsPlay) { 'frames while the game clock ran and the game had the focus' } else { 'all frames (this build cannot tell menus from play)' }
     if ($used.Count -eq 0) { throw 'No frames while the game clock ran.' }
 
     $ms = [double[]]($used | ForEach-Object { Read-Number $_.frame_ms })

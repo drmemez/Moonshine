@@ -1,6 +1,6 @@
 import {
   advancedEngineFields, advancedOverrideFields, dualsenseFields, gameTabLaunchFields,
-  gameTabPathKeys, graphicsTabFields, keybindGroups, postfxFields, settingsTabs, upscalingTabFields, worldFields,
+  gameTabPathKeys, graphicsTabFields, keybindGroups, performanceTabFields, postfxFields, settingsTabs, upscalingTabFields, worldFields,
 } from '../../controls'
 import type { Definition, SettingsTab } from '../../types'
 import { bindingDefaults } from './bindings'
@@ -10,6 +10,7 @@ export type Section = { id: SettingsTab; label: string; keys: string[] }
 export function settingsSections(definitions: Iterable<Definition>, overrides: readonly string[] = []): Section[] {
   const sections: Record<SettingsTab, string[]> = {
     graphics: graphicsTabFields,
+    performance: performanceTabFields,
     upscaling: upscalingTabFields,
     quality: worldFields,
     effects: postfxFields,

@@ -85,7 +85,7 @@ fn empty_config_has_the_windows_wire_defaults() {
             "ultimateEdition": false, "viceCityPack": false,
             "dlssPreset": "default", "dlssInt8": "off", "rt": "hardware", "mipBias": null, "anisotropy": 0,
             "subrenderWorkers": 0, "lazyPipelines": false, "prepareMode": "full",
-            "perfOverlay": false, "perfOverlayDetail": "compact", "hidePipelineBanner": false, "menuFps": 0, "backgroundFps": 30, "frameQueue": 0, "inputWake": true, "keepPipelines": "off", "sessionReport": true,
+            "perfOverlay": false, "perfOverlayDetail": "compact", "hidePipelineBanner": false, "menuFps": 0, "backgroundFps": 30, "frameQueue": 0, "inputWake": true, "antiLag2": false, "oneDie": true, "amdGlass": "auto", "keepPipelines": "off", "sessionReport": true,
             "autoMinimize": true,
             "gameLanguage": "auto", "ultrawide": false, "disableNativeMods": false,
             "allowTearing": true, "vsync": false, "asyncCompute": true,

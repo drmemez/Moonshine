@@ -396,6 +396,14 @@ pub fn recommended_preset(vram_gb: f64) -> Option<(&'static str, &'static str)> 
     }
 }
 
+/// AMD's driver version (Adrenalin's own where it says) and the driver's
+/// date as (year, month, day), from its registry key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AmdDriver {
+    pub(crate) version: String,
+    pub(crate) date: Option<(u16, u8, u8)>,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Facts {
     #[cfg(windows)]
@@ -406,6 +414,8 @@ pub(crate) struct Facts {
     /// NVIDIA's driver version (e.g. 572.16), from the user-mode driver version.
     #[cfg(windows)]
     pub(crate) nvidia_driver: Option<(u32, u32)>,
+    #[cfg(windows)]
+    pub(crate) amd_driver: Option<AmdDriver>,
     /// Hardware (non-software) adapters.
     #[cfg(windows)]
     pub(crate) adapters: usize,

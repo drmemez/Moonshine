@@ -31,7 +31,7 @@ const definitions = [
 
 test('each editable launcher, title, path and binding setting has exactly one section', () => {
   const sections = settingsSections(definitions)
-  assert.equal(sections.length, 10)
+  assert.equal(sections.length, 11)
   assert.equal(raw.length, 81)
   assert.deepEqual(sections.find(s => s.id === 'experimental').keys, raw.map(m => m[1]))
   const actions = [...bindings.match(/const ACTION_KEYS:[^=]+= &(\[[^;]+\]);/)[1].matchAll(/"(\w+)"/g)].map(m => m[1])
@@ -230,7 +230,12 @@ test('section reset requires confirmation, cannot run through filters and only r
   assert.deepEqual(calls, [])
   state.search = ''
   await state.resetActiveSettingsTab({})
-  assert.deepEqual(calls, [{ frame_rate: 'default' }, 'config'])
-  assert.deepEqual(changed(), ['bindings', 'bvh_quality', 'draw_scale', 'invertY'])
+  assert.deepEqual(calls, [{ frame_rate: '60' }, 'config'])
   assert.equal(state.config.launch.console, 'series-s')
+  assert.deepEqual(changed(), ['bindings', 'bvh_quality', 'draw_scale', 'frame_rate', 'invertY'])
+  calls.length = 0
+  state.settingsTab = 'performance'
+  await state.resetActiveSettingsTab({})
+  assert.deepEqual(calls, [{ frame_rate: 'default' }])
+  assert.deepEqual(changed(), ['bindings', 'bvh_quality', 'draw_scale', 'invertY'])
 })

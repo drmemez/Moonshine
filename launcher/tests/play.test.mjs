@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { advancedEngineFields, graphicsTabFields, hdrSliderFields, postfxFields, upscalingTabFields, worldFields } from '../src/controls.ts'
+import { advancedEngineFields, graphicsTabFields, hdrSliderFields, performanceTabFields, postfxFields, upscalingTabFields, worldFields } from '../src/controls.ts'
 import { ShaderStats } from '../src/shaderStats.ts'
 import { launcherScript, statements } from './launcher-source.mjs'
 
@@ -26,7 +26,7 @@ function fixture(nvidia = true, intel = false) {
   const elements = {}
   const writes = []
   const state = {
-    advancedEngineFields, graphicsTabFields, hdrSliderFields, postfxFields, upscalingTabFields, worldFields, elements, writes,
+    advancedEngineFields, graphicsTabFields, hdrSliderFields, performanceTabFields, postfxFields, upscalingTabFields, worldFields, elements, writes,
     ready: true, hardwarePending: false, values: { frame_rate: '40' }, pendingSettingWrites: {},
     config: { launch: { console: 'series-s', resolution: '1920x1080' }, paths: { cacheDir: 'cache' } },
     shaderStats: new ShaderStats(), telemetry: { startedAt: 1000 }, Date: { now: () => 11000 },
@@ -158,7 +158,30 @@ test('Intel cards get XeSS in the native-frame presets and in the Settings short
   assert.match(selected.description, /XeSS Native · native frames/)
   s.applyBestPreset()
   assert.deepEqual(s.writes.at(-1), { upscaler: 'xess', upscaler_mode: 'quality', frame_generation: 'off' })
-  assert.equal(s.upscalingPresetLabel(false), 'XeSS Quality · native frames')
+  assert.equal(s.config.launch.frameQueue, 2)
+  assert.equal(s.upscalingPresetLabel(false), 'XeSS Quality · native frames · Frame queue limit: 2 frames')
+})
+
+test('AMD and Intel cards get the frame queue where NVIDIA gets Reflex, one frame on Competitive', () => {
+  const s = fixture(false)
+  s.hardware = { gpu: 'AMD Radeon RX 7800 XT', vendorId: 0x1002, vramBytes: 16 * 2 ** 30, logicalCores: 16 }
+  s.applyTuning('balanced')
+  let batch = s.writes.splice(0).at(-1)
+  assert.equal(s.config.launch.frameQueue, 2)
+  assert.equal(batch.upscaler, 'fsr')
+  assert.equal(batch.reflex, undefined)
+  assert.equal(s.currentTuning()?.goal, 'balanced')
+  s.applyTuning('competitive')
+  batch = s.writes.splice(0).at(-1)
+  assert.equal(s.config.launch.frameQueue, 1)
+  assert.equal(batch.reflex, undefined)
+  assert.equal(s.currentTuning()?.goal, 'competitive')
+  assert.ok(s.graphicsPresets().some(s.matchesPicturePreset))
+  const nvidia = fixture(true)
+  nvidia.hardware = { gpu: 'NVIDIA GeForce RTX 4070', vendorId: 0x10de, vramBytes: 12 * 2 ** 30, logicalCores: 16 }
+  nvidia.applyTuning('competitive')
+  assert.equal(nvidia.writes.splice(0).at(-1).reflex, 'boost')
+  assert.equal(nvidia.config.launch.frameQueue, undefined)
 })
 
 test('a scanned goal applies its preset and cap in one batch and reads back until something changes', () => {

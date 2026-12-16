@@ -1,7 +1,8 @@
 import { invoke } from '@tauri-apps/api/core'
 import { getLanguage, t } from './i18n'
-import { el, formatDuration, replaceContent, tx } from './render'
+import { el, formatDuration, replaceContent, settingValue, tx } from './render'
 import { state } from './state'
+import { steadyCap } from './steady-cap'
 import type { SessionCauses, SessionReport } from './types'
 import { esc } from './ui'
 
@@ -51,6 +52,10 @@ function renderSessionInner(report: SessionReport): string {
   ]
   const gpu = report.gpu
   const whole = (value: number) => Math.round(value).toLocaleString(locale)
+  const cap = settingValue('frame_rate')
+  const launch = state.config.launch
+  const steady = state.config.linux?.pins?.frame_rate ? undefined
+    : steadyCap(report, Number(cap), launch.vsync || !launch.allowTearing)
   const readings = [
     ...gpu?.avgWatts != null && gpu.maxWatts != null
       ? [t('The graphics card drew {0} W on average and {1} W at most.', whole(gpu.avgWatts), whole(gpu.maxWatts))] : [],
@@ -73,7 +78,11 @@ function renderSessionInner(report: SessionReport): string {
     ${readings.length ? `<p class="session-note session-gpu">${readings.map(esc).join(' ')}</p>` : ''}
     ${found.length ? `<p class="session-causes">${found.map(cause =>
       `<span>${tx(cause.label)} <b>${esc(report.causes[cause.key].toLocaleString(locale))}</b></span>`).join('')}</p>` : ''}
-    ${top ? `<p class="session-advice">${tx(top.description)}</p>` : ''}`
+    ${top ? `<p class="session-advice">${tx(top.description)}</p>` : ''}
+    ${steady ? `<p class="session-advice session-cap">${esc(t(
+      "A typical frame came at about {0} FPS, under the {1} FPS cap. A {2} FPS cap is within this PC's reach, so frames come evenly and it runs cooler.",
+      whole(steady.typical), cap, String(steady.cap)))}</p>
+      <button type="button" class="btn sm session-cap-btn" data-action="session-cap" data-fps="${steady.cap}">${esc(t('Set the cap to {0} FPS', String(steady.cap)))}</button>` : ''}`
 }
 
 function renderSessionCard(): string {

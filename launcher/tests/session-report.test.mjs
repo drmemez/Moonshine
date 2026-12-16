@@ -3,6 +3,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { launcherScript, statements } from './launcher-source.mjs'
+import { steadyCap } from '../src/steady-cap.ts'
 
 const names = ['sessionStrip', 'renderSessionInner', 'renderSessionCard']
 const parts = statements.filter(node =>
@@ -12,12 +13,12 @@ const parts = statements.filter(node =>
 assert.equal(parts.length, names.length + 1)
 const script = launcherScript(parts.map(node => node.getText()).join('\n'))
 
-function fixture() {
+function fixture(values = {}) {
   const format = (key, ...values) => key.replace(/\{(\d+)\}/g, (_, index) => values[index])
   const state = {
     t: format, tx: format, esc: text => String(text).replace(/</g, '&lt;'), getLanguage: () => 'en',
-    formatDuration: ms => `${Math.round(ms / 1000)}s`,
-    config: { launch: { sessionReport: true } }, session: null,
+    formatDuration: ms => `${Math.round(ms / 1000)}s`, steadyCap, settingValue: key => values[key] ?? 'default',
+    config: { launch: { sessionReport: true, vsync: false, allowTearing: true } }, session: null,
   }
   runInNewContext(script, state)
   return state
@@ -73,4 +74,22 @@ test('the graphics card\'s readings show when the driver gave them, each on its 
   const heat = state.renderSessionInner({ ...report, gpu: { avgWatts: null, maxWatts: null, avgCelsius: 50, maxCelsius: 55 } })
   assert.ok(!heat.includes(' W '))
   assert.ok(heat.includes('50 °C'))
+})
+
+test("a cap out of the PC's reach gets the lower cap it holds, one click away", () => {
+  const slow = { ...report, medianMs: 10.5 }
+  const html = fixture({ frame_rate: '120' }).renderSessionInner(slow)
+  assert.ok(html.includes('A typical frame came at about 95 FPS, under the 120 FPS cap. A 60 FPS cap is within'))
+  assert.ok(html.includes('data-action="session-cap" data-fps="60">Set the cap to 60 FPS</button>'))
+  assert.ok(!fixture({ frame_rate: '120' }).renderSessionInner(report).includes('session-cap'))
+  assert.ok(!fixture({ frame_rate: '60' }).renderSessionInner(slow).includes('session-cap'))
+  const synced = fixture({ frame_rate: '120' })
+  synced.config.launch.vsync = true
+  assert.ok(!synced.renderSessionInner(slow).includes('session-cap'))
+  const composed = fixture({ frame_rate: '120' })
+  composed.config.launch.allowTearing = false
+  assert.ok(!composed.renderSessionInner(slow).includes('session-cap'))
+  const pinned = fixture({ frame_rate: '120' })
+  pinned.config.linux = { pins: { frame_rate: '120' } }
+  assert.ok(!pinned.renderSessionInner(slow).includes('session-cap'))
 })

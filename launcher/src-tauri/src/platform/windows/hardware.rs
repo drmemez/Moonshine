@@ -2,26 +2,20 @@ use crate::hardware::Hardware;
 #[cfg(test)]
 #[path = "../linux/hardware.rs"]
 mod linux_tests;
-pub fn detect() -> Hardware {
+use windows::Win32::Graphics::Dxgi::{DXGI_ADAPTER_DESC1, IDXGIAdapter1};
+
+/// The card the game renders on: the first hardware adapter in Windows'
+/// high-performance order, the order the runtime picks from.
+pub(crate) fn preferred_adapter() -> Option<(IDXGIAdapter1, DXGI_ADAPTER_DESC1)> {
     use windows::{
-        Wdk::System::SystemServices::RtlGetVersion,
-        Win32::{
-            Graphics::Dxgi::{
-                CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE,
-                DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IDXGIAdapter1, IDXGIDevice, IDXGIFactory1,
-                IDXGIFactory6,
-            },
-            System::SystemInformation::OSVERSIONINFOW,
+        Win32::Graphics::Dxgi::{
+            CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
+            IDXGIFactory1, IDXGIFactory6,
         },
         core::Interface,
     };
-
-    let mut version = OSVERSIONINFOW {
-        dwOSVersionInfoSize: std::mem::size_of::<OSVERSIONINFOW>() as u32,
-        ..Default::default()
-    };
-    // DXGI fills the adapter descriptor and ntdll fills the sized version structure.
-    let adapter = unsafe {
+    // SAFETY: each adapter and its descriptor come from this factory.
+    unsafe {
         CreateDXGIFactory1::<IDXGIFactory1>()
             .ok()
             .and_then(|factory| {
@@ -48,7 +42,22 @@ pub fn detect() -> Hardware {
                                 || matches!(desc.VendorId, 0x10de | 0x1002 | 0x8086))
                     })
             })
+    }
+}
+
+pub fn detect() -> Hardware {
+    use windows::{
+        Wdk::System::SystemServices::RtlGetVersion,
+        Win32::{Graphics::Dxgi::IDXGIDevice, System::SystemInformation::OSVERSIONINFOW},
+        core::Interface,
     };
+
+    let mut version = OSVERSIONINFOW {
+        dwOSVersionInfoSize: std::mem::size_of::<OSVERSIONINFOW>() as u32,
+        ..Default::default()
+    };
+    let adapter = preferred_adapter();
+    // ntdll fills the sized version structure.
     let os = if unsafe { RtlGetVersion(&mut version) }.is_ok() {
         let name = if version.dwBuildNumber >= 22000 {
             "Windows 11"

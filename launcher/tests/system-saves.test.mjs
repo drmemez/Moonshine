@@ -26,6 +26,7 @@ function fixture() {
     setupResults: {}, icons: {}, backendText: String, getLanguage: () => 'en',
     t,
     selectedRuntimes: () => ({ recommended: packages.slice(0, 1), optional: packages.slice(1), verified: 1, pending: [] }),
+    syncFrameRateCheck() {},
     confirmChange: (heading, body, action) => ({ heading, body, action }),
   }
   runInNewContext(script, s)

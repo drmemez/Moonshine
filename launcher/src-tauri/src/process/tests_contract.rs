@@ -68,6 +68,7 @@ fn play() -> Env {
         ("LARP_LAZY_PIPELINES", "0"),
         ("LARP_MENU_FPS", "0"),
         ("LARP_MNK_BINDINGS", "@/game $ 雪/bindings.ini"),
+        ("LARP_ONE_DIE", "1"),
         ("LARP_OVERLAY_THEME", "doomsday"),
         ("LARP_PERF_OVERLAY", "0"),
     ]);
@@ -157,6 +158,9 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         background_fps: 0,
         frame_queue: 2,
         input_wake: false,
+        anti_lag2: true,
+        one_die: true,
+        amd_glass: "on".into(),
         keep_pipelines: "base".into(),
         session_report: false,
         game_language: "pt-BR".into(),
@@ -200,6 +204,7 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
 
     let mut expected = shared();
     expected.extend([
+        ("LARP_AMD_GLASS_PREPASS", "1"),
         ("LARP_D3D12_DRED", "1"),
         ("LARP_DLSS_INT8", "m-int8"),
         ("LARP_DLSS_INT8_DIR", "@/game $ 雪/bin/dlss-int8"),
@@ -236,6 +241,8 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         ("LARP_DS_HAPTICS", "0"),
         ("LARP_FRAME_QUEUE", "2"),
         ("LARP_INPUT_WAKE", "0"),
+        ("LARP_ANTILAG2", "1"),
+        ("LARP_ONE_DIE", "1"),
         ("LARP_KEEP_GRAPHICS_PIPELINES", "base"),
         ("LARP_DS_LIGHTBAR", "amber"),
         ("LARP_DS_TRIGGERS", "0"),
@@ -476,7 +483,7 @@ fn explicit_profile_and_play_probe_have_different_guards_and_environments() {
 const MANAGED: &str = "
     LOG GAME_DIR CACHE_DIR SHADER_REPLACE DATA_DIR DLSS_PATH FSR_PATH XESS_PATH
     STREAMLINE_DIR MNK_BINDINGS OVERLAY_THEME XESS_FG MFG_UNLOCKER DLSS_PRESET
-    DLSS_INT8 DLSS_INT8_DIR OWNED RT SUBRENDER_WORKERS LAZY_PIPELINES PERF_OVERLAY MENU_FPS BACKGROUND_FPS FRAME_QUEUE INPUT_WAKE KEEP_GRAPHICS_PIPELINES
+    DLSS_INT8 DLSS_INT8_DIR OWNED RT SUBRENDER_WORKERS LAZY_PIPELINES PERF_OVERLAY MENU_FPS BACKGROUND_FPS FRAME_QUEUE INPUT_WAKE ANTILAG2 ONE_DIE KEEP_GRAPHICS_PIPELINES
     HIDE_PIPELINE_BANNER GAME_LANGUAGE ULTRAWIDE MODS_DIR NO_TEARING VSYNC ASYNC_COMPUTE
     WEATHER_FIX RAIN_FIX DS_TRIGGERS DS_HAPTICS DS_TRIGGER_STRENGTH DS_LIGHTBAR MIP_BIAS ANISOTROPY
     KEPT_MIPS_MB DSTORAGE_CACHE_GB RESOLUTION DISPLAY_MODE HDR HDR_PAPER_WHITE FRAME_RATE UPSCALER

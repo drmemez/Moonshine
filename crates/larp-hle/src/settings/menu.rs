@@ -6,6 +6,7 @@
 //! can delay handoff only briefly. Drawn by `larp_gpu::overlay`.
 
 mod fov;
+mod pointer;
 
 use std::time::{Duration, Instant};
 
@@ -166,6 +167,7 @@ pub(super) struct Menu {
     /// The advisor's generation the `Limiter:` row was drawn at
     /// (`larp_gpu::overlay::advisor::generation`).
     limiter_seen: u64,
+    pointer: pointer::Pointer,
 }
 
 /// Split `[picture]` only in F10. New settings stay on Picture unless routed here.
@@ -280,6 +282,7 @@ fn poll(s: &mut State, held: u32, anything: bool, raw_vks: &[u8]) -> bool {
         } else {
             s.menu.open = true;
             s.menu.swallow = None;
+            let _ = mnk::take_menu_wheel();
             show(s);
         }
         return true;
@@ -375,11 +378,12 @@ fn poll(s: &mut State, held: u32, anything: bool, raw_vks: &[u8]) -> bool {
         _ => {}
     }
     if act != 0 {
+        s.menu.pointer.used = false;
         act_on(s, act);
         if s.menu.open {
             show(s);
         }
-    } else if fov::mouse(s) || s.menu.limiter_seen != advisor::generation() {
+    } else if fov::mouse(s) || pointer::mouse(s) || s.menu.limiter_seen != advisor::generation() {
         // The `Limiter:` row follows the advisor's samples (twice a
         // second at most, only when its text changed).
         show(s);
@@ -393,6 +397,8 @@ fn close(s: &mut State) {
 
 fn close_with(s: &mut State, sources: u32) {
     fov::cancel(s);
+    s.menu.pointer = pointer::Pointer::default();
+    let _ = mnk::take_menu_wheel();
     s.menu.slider = None;
     mnk::set_capturing_rebind(false);
     s.menu.open = false;
@@ -672,7 +678,7 @@ fn act_on(s: &mut State, act: u32) {
         match s.opts[o].def.env.filter(|_| s.opts[o].env.is_some()) {
             Some(var) => {
                 s.menu.note = Some(format!(
-                    "Fixed by {var} in the environment: not changed here."
+                    "Set at launch ({var}): change it in the launcher."
                 ))
             }
             None => {
@@ -980,6 +986,8 @@ fn show_controls(s: &State) {
         "Press key or Mouse1-5   Esc cancel   Delete clear"
     } else if s.menu.edit.is_some() {
         "Left/Right choose   A/Enter set   B/Esc cancel"
+    } else if s.menu.pointer.used {
+        "Click change/rebind   Right-click previous   Wheel move   Esc close"
     } else {
         "Up/Down move  Left/Right tab  Enter edit/rebind  Esc close  F10 hide"
     };
@@ -1072,7 +1080,7 @@ fn show(s: &mut State) {
     let (effect, effect_tone, state_line) = match selected {
         Some(o) => match (&o.env, o.def.env) {
             (Some((text, _)), Some(var)) => (
-                format!("Fixed by {var}={text} in the environment; the file's value is not used."),
+                format!("Set at launch as {var}={text}; change it in the launcher."),
                 Tone::Fixed,
                 if o.def.target == Target::UpscalerScale {
                     super::ours_status(o.def)
@@ -1120,6 +1128,8 @@ fn show(s: &mut State) {
         "Left/Right adjust   Down reset   A/Enter save   B/Esc cancel"
     } else if s.menu.edit.is_some() {
         "Left/Right choose   A/Enter set   B/Esc cancel"
+    } else if s.menu.pointer.used {
+        "Click next   Right-click previous   Wheel move   Esc close   F10 hide"
     } else {
         "Up/Down move   Left/Right page   A/Enter change   B/Esc close   F10 hide"
     };

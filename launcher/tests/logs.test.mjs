@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import test from 'node:test'
-import { LogBuffer, MAX_LOG_LINES, logSearch, matchesLog } from '../src/pages/log-buffer.ts'
+import { LogBuffer, MAX_LOG_LINES, logSearch, matchesLog, progressStep, readableLog } from '../src/pages/log-buffer.ts'
 
 // Resolve Vite's extensionless imports for the actual page and API handlers.
 const hooks = registerHooks({
@@ -38,6 +38,20 @@ test('log counts and Problems follow backend severity, including rollover and ov
   assert.equal(buffer.lines[0].timestamp, '11:32')
   assert.equal(buffer.lines[0].index, MAX_LOG_LINES + 3)
   assert.deepEqual(buffer.counts, { all: MAX_LOG_LINES, game: MAX_LOG_LINES, shaders: 0, launcher: 0, problems: 0 })
+})
+
+test('tracing lines read as module, message and fields; shader progress keeps only its last step', () => {
+  assert.deepEqual(readableLog('2026-12-16T07:31:43.079238Z  WARN larp_gpu::host: hitch: frame interval exceeded threshold dt_ms=279.7 present_ms=0.9'),
+    { module: 'gpu::host', message: 'hitch: frame interval exceeded threshold', fields: 'dt_ms=279.7 present_ms=0.9' })
+  assert.deepEqual(readableLog('2026-12-16T07:24:48.942330Z  WARN larp_hle::modules::kernel: host DLL: outside the host policy, refused dll="rpcrt4.dll"'),
+    { module: 'hle::kernel', message: 'host DLL: outside the host policy, refused', fields: 'dll="rpcrt4.dll"' })
+  assert.deepEqual(readableLog('2026-12-16T07:15:12.013540Z  INFO larp_gpu::host: host device: D3D12 device made'),
+    { module: 'gpu::host', message: 'host device: D3D12 device made' })
+  assert.deepEqual(readableLog('Exit 1'), { message: 'Exit 1' })
+  assert.deepEqual(readableLog('cache_dir    C:\\cache'), { message: 'cache_dir    C:\\cache' })
+  assert.equal(progressStep('PROGRESS 312/25985'), true)
+  assert.equal(progressStep('PROGRESS 25985/25985'), false)
+  assert.equal(progressStep('programs 12'), false)
 })
 
 test('search is literal, case-insensitive and combines with the source and Problems filters', () => {
@@ -127,6 +141,7 @@ test('crash copy is escaped, conditional on confidence, ordered and honest about
   assert.match(html, /<ol>.*Try &lt;one&gt;.*Try two\..*<\/ol>/)
   assert.match(html, /0xC0000005 · driver\.dll/)
   assert.match(renderCrashCard({ ...crash, exitCode: 1 }), /0x00000001/)
+  assert.match(html, /data-action="safe-start"[^>]*>.*Start once with safe settings/)
   const unknown = renderCrashCard({ ...crash, confidence: 'unknown', exitCode: null, faultingModule: null })
   assert.match(unknown, /Possible cause · A &lt;fault&gt; &amp; a warning\./)
   assert.doesNotMatch(unknown, /<code|0x|driver\.dll|null/)

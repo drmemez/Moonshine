@@ -86,6 +86,8 @@ pub mod dxgi;
 pub mod fence;
 pub mod cpu;
 pub mod frame;
+pub mod mark;
+pub mod antilag;
 pub mod framequeue;
 mod framelog;
 mod profiler;

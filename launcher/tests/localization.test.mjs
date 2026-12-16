@@ -7,7 +7,7 @@ import ts from 'typescript'
 import { launcherScript, modules, statements } from './launcher-source.mjs'
 import {
   upscalingTabFields, titleSwitchOff,
-  launchFields, dualsenseFields, advancedEngineFields, graphicsTabFields, friendlyDescriptions, allowsNative, defaultUpscalerMode, renderDimensions, segmentedTitleControls,
+  launchFields, dualsenseFields, advancedEngineFields, performanceTabFields, friendlyDescriptions, allowsNative, defaultUpscalerMode, renderDimensions, segmentedTitleControls,
   advancedGroups, runtimeHighlights, keybindGroups, sprintModeOptions, promptStyleOptions, autoCenterOptions, hdrSliderFields, autoPadLayoutControl, pathsReady,
 } from '../src/controls.ts'
 import { getLanguage, LAUNCHER_LANGUAGES, setLanguage, systemLocale, t } from '../src/i18n.ts'
@@ -23,6 +23,7 @@ registerHooks({
 })
 const { backendText } = await import('../src/backend-text.ts')
 const { esc, renderChoices, renderSwitch } = await import('../src/ui.ts')
+const { readableLog } = await import('../src/pages/log-buffer.ts')
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 const languages = LAUNCHER_LANGUAGES.map(([code]) => code).filter(code => !['en', 'auto'].includes(code))
 globalThis.document = { documentElement: {} }
@@ -258,10 +259,10 @@ test('PlayStation input uses one localized select and preserves effects while SD
   }
 })
 
-test('Graphics groups the F9 size with its switch and translates both the label and hint', async () => {
-  assert.equal(graphicsTabFields.filter(key => key === 'panel_scale').length, 1)
-  const overlay = graphicsTabFields.indexOf('perfOverlay')
-  assert.deepEqual(graphicsTabFields.slice(overlay + 1, overlay + 3), ['perfOverlayDetail', 'panel_scale'])
+test('Performance groups the F9 size with its switch and translates both the label and hint', async () => {
+  assert.equal(performanceTabFields.filter(key => key === 'panel_scale').length, 1)
+  const overlay = performanceTabFields.indexOf('perfOverlay')
+  assert.deepEqual(performanceTabFields.slice(overlay + 1, overlay + 3), ['perfOverlayDetail', 'panel_scale'])
   for (const code of languages) {
     const catalog = (await import('../src/locales/' + code + '.ts')).default
     assert.ok(catalog['Performance overlay size'], code)
@@ -271,7 +272,7 @@ test('Graphics groups the F9 size with its switch and translates both the label 
 
 test('Perf Alerts follows overlay size and localizes the native F11 hint and all three modes', async () => {
   const key = 'perf_alerts'
-  assert.equal(graphicsTabFields[graphicsTabFields.indexOf('panel_scale') + 1], key)
+  assert.equal(performanceTabFields[performanceTabFields.indexOf('panel_scale') + 1], key)
   const settings = read('../../crates/larp-game/src/settings.rs')
   const [, label, about] = settings.match(/key: "perf_alerts",\s*page: Page::Picture,\s*label: "([^"]+)",\s*about: "([^"]+)"/)
   const options = segmentedTitleControls[key]
@@ -539,7 +540,7 @@ function requiredMessages() {
 test('startup recovery renders localized notices and opens only the relevant destination', async () => {
   const names = [
     'refineFailureNotice', 'setNotice', 'renderNotice', 'renderNoticeActions', 'runAction', 'normalizeTab', 'selectTab', 'refreshRuntimes', 'selectSettingsSection',
-    'pickPath', 'wireEvents', 'handleBindingClick', 'handleBindingChange', 'handleBindingRange', 'createLogRowElement', 'formatPlainLog',
+    'pickPath', 'wireEvents', 'handleBindingClick', 'handleBindingChange', 'handleBindingRange', 'createLogRowElement', 'highlight', 'formatPlainLog',
   ]
   const functions = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
   const calls = []
@@ -557,7 +558,7 @@ test('startup recovery renders localized notices and opens only the relevant des
     }
   }
   const state = {
-    Element, capturedButton: null, drawSettingsTabContent() {}, settingsTab: "keybinds", async refreshPcChecks() {}, updateSystemBadge() {},
+    Element, readableLog, capturedButton: null, drawSettingsTabContent() {}, settingsTab: "keybinds", async refreshPcChecks() {}, updateSystemBadge() {},
     app: { addEventListener(type, handler) { handlers[type] = handler } },
     document: {
       addEventListener(type, handler) { capture[type] = handler },
@@ -616,13 +617,13 @@ test('startup recovery renders localized notices and opens only the relevant des
     assert.equal(skipped.actions[0].action, 'open-logs')
   }
   assert.deepEqual(calls, [])
-  const init = 'VODKA could not initialize Direct3D 12 ({0}). See launcher.log for details.'
+  const init = 'Doomsday could not initialize Direct3D 12 ({0}). See launcher.log for details.'
   for (const code of ['en', ...languages]) {
     await setLanguage(code, null)
     for (const [startupError, expected, hex] of [
       [{ d3d12: 0x8007000E }, init, '0x8007000E'],
       [{ d3d12: 0x887A0004 }, init, '0x887A0004'],
-      ['enhancedBarriers', 'VODKA requires Direct3D 12 enhanced barriers, which are unavailable on the selected GPU (0x887A0004).', '0x887A0004'],
+      ['enhancedBarriers', "Doomsday needs Direct3D 12 enhanced barriers, which the graphics card's driver does not offer (0x887A0004). Update the graphics driver, then start the game again.", '0x887A0004'],
     ]) {
       const { text, actions } = state.refineFailureNotice({ kind: 'play', startupError, message: 'Play ended with exit code 1' })
       const localized = t(expected, hex)
@@ -777,7 +778,7 @@ test('save import results and option changes render localized, escaped labels', 
     for (const [raw, expected] of [
       ['Imported 3 save files.', imported],
       ['Imported 3 save files. Your previous VODKA saves were kept in ' + path + '.',
-        imported + t(' Your previous VODKA saves were kept in {0}.', path)],
+        imported + t(' Your previous Doomsday saves were kept in {0}.', path)],
       ['No story saves in ' + path, t('No story saves in {0}', path)],
       ['Unusable save containers: Player, SARC0000. Choose another backup.',
         t('Unusable save containers: {0}. Choose another backup.', 'Player, SARC0000')],

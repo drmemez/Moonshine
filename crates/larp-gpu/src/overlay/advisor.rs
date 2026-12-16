@@ -487,7 +487,7 @@ impl Diagnosis {
                 let fix = match fix {
                     VramFix::NeuralRendering => "turn off NR or Texture detail",
                     VramFix::RayReconstruction => "lower Texture detail or RR",
-                    VramFix::TextureDetail => "lower Texture detail or DLSS",
+                    VramFix::TextureDetail => "lower Texture detail or upscaling",
                 };
                 match usage {
                     Some(u) => format!("VRAM FULL ({:.1}/{:.1} GB) - {fix}", gb(u.used), gb(u.budget)),
@@ -508,7 +508,7 @@ impl Diagnosis {
             Diagnosis::GpuBound { busy, fix } => {
                 let fix = match fix {
                     GpuFix::NeuralRendering => "turn off Neural Rendering or lower DLSS mode",
-                    GpuFix::Resolution => "lower DLSS mode or resolution",
+                    GpuFix::Resolution => "lower Upscaler mode or resolution",
                 };
                 format!("GPU ({busy:.0}% busy) - {fix}")
             }
@@ -546,14 +546,14 @@ impl Diagnosis {
             Diagnosis::VramFull { fix, .. } => match fix {
                 VramFix::NeuralRendering => "off NR or lower Texture detail",
                 VramFix::RayReconstruction => "lower Texture detail or off RR",
-                VramFix::TextureDetail => "lower Texture detail or DLSS",
+                VramFix::TextureDetail => "lower Texture detail/upscaling",
             },
             Diagnosis::LowMemory { .. } => "close background apps",
             Diagnosis::CompilingShaders { .. } => "clears by itself",
             Diagnosis::FrameCap { cap } if cap >= HIGHEST_CAP => "no higher cap in F10",
             Diagnosis::FrameCap { .. } => "raise the cap in F10",
             Diagnosis::GpuBound { fix: GpuFix::NeuralRendering, .. } => "turn off Neural Rendering",
-            Diagnosis::GpuBound { fix: GpuFix::Resolution, .. } => "lower DLSS or resolution",
+            Diagnosis::GpuBound { fix: GpuFix::Resolution, .. } => "lower Upscaler mode",
             Diagnosis::CpuBound { frame_generation: false, .. } => "lower the cap; not graphics",
             Diagnosis::CpuBound { frame_generation: true, .. } => "close background apps",
         })
@@ -780,7 +780,7 @@ pub fn alert_lines(cause: Cause) -> [String; 3] {
                     "Fix: Press F10 -> lower Texture detail, turn off Ray Reconstruction, or DLSS"
                 }
                 VramFix::TextureDetail => {
-                    "Fix: Press F10 -> lower Texture detail, lower DLSS mode, or lower resolution"
+                    "Fix: Press F10 -> lower Texture detail, lower Upscaler mode, or lower resolution"
                 }
             },
         ),
@@ -1453,7 +1453,7 @@ mod tests {
         for text in alert_lines(vram.unwrap()).into_iter().chain([d.summary(), d.short()]) {
             assert!(!text.contains("0.0"), "{text}");
         }
-        assert_eq!(d.summary(), "VRAM FULL - lower Texture detail or DLSS");
+        assert_eq!(d.summary(), "VRAM FULL - lower Texture detail or upscaling");
         assert_eq!(d.short(), "VRAM full");
         assert!(alert_lines(vram.unwrap())[0].starts_with("VRAM NEARLY FULL - FPS drops"));
         // Without figures and without pressure nothing is full.
@@ -1625,7 +1625,7 @@ mod tests {
             alert_lines(vram),
             [
                 "VRAM NEARLY FULL (14.6 / 14.8 GB) - FPS drops, stutters & slow/blurry textures".to_owned(),
-                "Fix: Press F10 -> lower Texture detail, lower DLSS mode, or lower resolution".to_owned(),
+                "Fix: Press F10 -> lower Texture detail, lower Upscaler mode, or lower resolution".to_owned(),
                 format!("{DISMISS_KEY} to dismiss  |  F10 -> HDR & FX -> Perf Alerts to disable"),
             ]
         );
@@ -1687,11 +1687,11 @@ mod tests {
         }
         // A 128 GB card fits with room to spare.
         let big = Diagnosis::VramFull { usage: usage(1279 * GB / 10, 128 * GB), fix }.summary();
-        assert_eq!(big, "VRAM FULL (127.9/128.0 GB) - lower Texture detail or DLSS");
+        assert_eq!(big, "VRAM FULL (127.9/128.0 GB) - lower Texture detail or upscaling");
         assert!(big.chars().count() + 4 <= SUMMARY_MOST);
         assert_eq!(
             Diagnosis::VramFull { usage: usage(146 * GB / 10, 148 * GB / 10), fix }.summary(),
-            "VRAM FULL (14.6/14.8 GB) - lower Texture detail or DLSS"
+            "VRAM FULL (14.6/14.8 GB) - lower Texture detail or upscaling"
         );
         assert_eq!(Diagnosis::CompilingShaders { left: 42 }.summary(), "Compiling shaders (42 left)");
         // Under the highest cap F10 offers, raising it helps; at it, not.
@@ -1725,7 +1725,7 @@ mod tests {
         assert_eq!(generation(), g);
         publish(Some(Diagnosis::GpuBound { busy: 96.0, fix: GpuFix::Resolution }));
         assert_ne!(generation(), g);
-        assert_eq!(limiter().0, "GPU (96% busy) - lower DLSS mode or resolution");
+        assert_eq!(limiter().0, "GPU (96% busy) - lower Upscaler mode or resolution");
         publish(None);
         assert_eq!(limiter(), ("measuring...".to_owned(), Tone::Dim));
     }

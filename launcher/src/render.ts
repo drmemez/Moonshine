@@ -260,7 +260,16 @@ function getFieldDimState(key: string): { disabled: boolean; offHint?: string } 
     }
     if (key === 'neural_rendering_scale' && !enabled) return { disabled: true }
   }
-  if (!isNvidiaGpu() && ['dlssPreset', 'dlssInt8', 'ray_reconstruction', 'reflex', 'mfgUnlocker', 'useMfgUnlocker'].includes(key)) {
+  if (key === 'antiLag2' && vendor(state.hardware) !== 'amd') {
+    return { disabled: true, offHint: t('Anti-Lag 2 needs an AMD Radeon card.') }
+  }
+  if (key === 'amdGlass' && vendor(state.hardware) !== 'amd') {
+    return { disabled: true, offHint: t('Only for AMD Radeon cards.') }
+  }
+  if (key === 'reflex' && !isNvidiaGpu()) {
+    return { disabled: true, offHint: t('Reflex needs an NVIDIA card. On this card, Frame queue limit cuts input lag instead.') }
+  }
+  if (!isNvidiaGpu() && ['dlssPreset', 'dlssInt8', 'ray_reconstruction', 'mfgUnlocker', 'useMfgUnlocker'].includes(key)) {
     return { disabled: true, offHint: t('DLSS needs an RTX card. FSR works on most GPUs.') }
   }
   if (key === 'upscaler_mode' || key === 'upscaler_sharpening') {

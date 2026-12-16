@@ -142,7 +142,7 @@ fn quiet_caps() -> &'static QuietCaps {
 }
 
 /// Whether a window of this process has the focus.
-fn foreground() -> bool {
+pub(crate) fn foreground() -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
     let mut process = 0;
     // SAFETY: plain queries; the id is written to a local.

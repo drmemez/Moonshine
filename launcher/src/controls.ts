@@ -29,10 +29,10 @@ export const pathFields: PathFieldMeta[] = [
   },
   {
     key: 'larpExe',
-    label: 'VODKA core',
-    shortLabel: 'VODKA core',
+    label: 'Doomsday core',
+    shortLabel: 'Doomsday core',
     ext: 'exe',
-    help: 'Path to the VODKA core',
+    help: 'Path to the Doomsday core (vodka.exe)',
   },
   {
     key: 'dataDir',
@@ -142,6 +142,18 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'select',
     inGame: 'frame_queue',
     choices: [['0', 'Off'], ['1', '1 frame'], ['2', '2 frames']],
+  },
+  {
+    key: 'oneDie',
+    label: 'Keep the game on the cache die',
+    description: "For Ryzen X3D processors with two dies (7950X3D, 9950X3D and similar): the whole game stays on the die with the extra cache, as AMD's driver does for games Windows recognizes, for steadier frame times. Does nothing on other processors.",
+    control: 'toggle',
+  },
+  {
+    key: 'antiLag2',
+    label: 'AMD Anti-Lag 2',
+    description: "For Radeon RX 5000 and newer cards: AMD's driver holds the game back just long enough that it reads your input as late as it can, as Reflex does on NVIDIA. Needs Adrenalin 24.7.1 or newer. Where the driver has none, Frame queue limit acts instead.",
+    control: 'toggle',
   },
   {
     key: 'inputWake',
@@ -302,6 +314,13 @@ export const launchFields: LaunchFieldMeta[] = [
     choices: [['off', 'Off'], ['base', 'Base pipelines'], ['all', 'All, with variants']],
   },
   {
+    key: 'amdGlass',
+    label: 'Car glass shader (AMD)',
+    description: 'On Auto, Radeon RX 7000 cards draw car windows with it, and RX 6000 and RX 9000 cards leave it out because some of their drivers hang or crash while preparing it: car windows can then look dark or flicker. On prepares it anyway. A change prepares the shaders again.',
+    control: 'select',
+    choices: [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']],
+  },
+  {
     key: 'subrenderWorkers',
     label: 'Rendering threads',
     description: 'Choose Auto to match your CPU or select 5 to 8 rendering threads.',
@@ -402,6 +421,7 @@ export const launchFields: LaunchFieldMeta[] = [
 
 export const settingsTabs: { id: SettingsTab; label: string }[] = [
   { id: 'graphics', label: 'Display' },
+  { id: 'performance', label: 'Performance' },
   { id: 'upscaling', label: 'Upscaling & Frame Gen' },
   { id: 'quality', label: 'Quality & World' },
   { id: 'effects', label: 'Effects & Camera' },
@@ -537,19 +557,17 @@ export const graphicsTabFields: string[] = [
   'hdr_paper_white',
   'resolution',
   'ultrawide',
-  'allowTearing',
-  'vsync',
-  'frame_rate',
-  'menuFps',
-  'backgroundFps',
   'gamma',
-  'perfOverlay',
-  'perfOverlayDetail',
-  'panel_scale',
-  'perf_alerts',
-  'sessionReport',
-  'hidePipelineBanner',
 ]
+
+/** The Performance tab: what sets the frame rate, what cuts input lag, and
+ *  what shows how a session ran. */
+export const performanceGroups: { label: string; keys: string[] }[] = [
+  { label: 'Frame rate', keys: ['frame_rate', 'menuFps', 'backgroundFps', 'vsync', 'allowTearing', 'oneDie'] },
+  { label: 'Input lag', keys: ['reflex', 'antiLag2', 'frameQueue', 'inputWake'] },
+  { label: 'Overlay and reports', keys: ['perfOverlay', 'perfOverlayDetail', 'panel_scale', 'perf_alerts', 'sessionReport', 'hidePipelineBanner'] },
+]
+export const performanceTabFields: string[] = performanceGroups.flatMap(group => group.keys)
 
 /** HDR picture sliders, used only while HDR10 is on. The first and last are in nits. */
 export const hdrSliderFields: string[] = ['hdr_peak_brightness', 'hdr_black_level', 'hdr_brightness', 'hdr_paper_white']
@@ -583,7 +601,6 @@ export const upscalingTabFields: string[] = [
   'frame_generation',
   'frame_generator',
   'useMfgUnlocker',
-  'reflex',
   'frame_warp',
   'frame_warp_reach',
 ]
@@ -598,11 +615,10 @@ export const advancedEngineFields: string[] = [
   'dlssInt8',
   'upscaler_sharpener',
   'asyncCompute',
-  'frameQueue',
-  'inputWake',
   'prepareMode',
   'lazyPipelines',
   'keepPipelines',
+  'amdGlass',
   'gpuCrashDiagnostics',
   'subrenderWorkers',
   'mipBias',
@@ -691,7 +707,7 @@ export const segmentedTitleControls: Record<string, SegmentedOption[]> = {
     { value: 'windowed', label: 'Windowed' },
   ],
   frame_rate: [
-    { value: 'default', label: 'Auto' },
+    { value: 'default', label: 'Game', title: "The game's own cap: 30 FPS" },
     { value: '20', label: '20' },
     { value: '30', label: '30' },
     { value: '40', label: '40' },

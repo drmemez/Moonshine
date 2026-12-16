@@ -41,7 +41,9 @@ pub fn status() -> String {
         Some(n) => format!("{n} frame{}", if n == 1 { "" } else { "s" }),
         None => "off".into(),
     };
-    format!("Default is the launcher's: {launcher}. Only acts while Reflex is off.")
+    let antilag = crate::antilag::status();
+    let sep = if antilag.is_empty() { "" } else { " " };
+    format!("Default is the launcher's: {launcher}. Only acts while Reflex and Anti-Lag 2 are off.{sep}{antilag}")
 }
 
 /// The limit in force: F10's, else the launcher's.

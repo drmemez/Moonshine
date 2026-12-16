@@ -56,6 +56,10 @@ pub(super) struct Slider {
 }
 
 impl Slider {
+    pub(super) fn dragging(&self) -> bool {
+        self.dragging
+    }
+
     pub(super) fn new(row: usize, option: usize) -> Self {
         // A press that predates the row becoming visible cannot start a drag.
         Self {
@@ -101,7 +105,7 @@ pub(super) fn adjust(s: &mut State, o: usize, index: usize, act: u32) {
     }
 }
 
-fn cursor() -> Option<[f32; 2]> {
+pub(super) fn cursor() -> Option<[f32; 2]> {
     let mut pid = 0;
     let mut point = POINT::default();
     let mut rect = RECT::default();

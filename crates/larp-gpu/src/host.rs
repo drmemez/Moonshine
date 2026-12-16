@@ -15875,7 +15875,9 @@ impl Meter {
                     waits_us: h_us,
                     draws: frame_draws,
                     making: crate::pipeline::making(),
-                    in_play: crate::frame::in_play(),
+                    // Time away at the background cap is not play: the
+                    // session report and bench.ps1 leave it out.
+                    in_play: crate::frame::in_play().map(|play| play && crate::frame::foreground()),
                 });
             }
             if thresh > 0 && u64::from(dt_us) >= thresh && !crate::pipeline::startup_active() {
@@ -16126,6 +16128,7 @@ impl Meter {
             self.intervals_line();
             crate::submitahead::line(frames);
             crate::reflex::line();
+            crate::antilag::line();
             crate::framequeue::line();
             #[cfg(feature = "diagnostics")]
             crate::descriptor::makings_line();
@@ -18415,7 +18418,7 @@ fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
             bottom: height as i32,
         };
         AdjustWindowRect(&mut rect, WS_OVERLAPPEDWINDOW, false)?;
-        CreateWindowExW(
+        let hwnd = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             CLASS,
             w!("larp"),
@@ -18428,7 +18431,9 @@ fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
             None,
             Some(instance.into()),
             None,
-        )
+        )?;
+        crate::mark::put_on(hwnd.0);
+        Ok(hwnd)
     }
 }
 

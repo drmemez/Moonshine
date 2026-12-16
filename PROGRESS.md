@@ -4,11 +4,12 @@ Private build of VODKA for John. Read this first at the start of every session, 
 
 - Branch: `memez/native-120`. `git log vodka-v0.7.6-baseline..` lists everything we changed. The tag `vodka-v0.7.6-baseline` is untouched upstream (0f331e0).
 - Push to `upstream` is disabled on purpose.
-- Docs: `memez/`. Test build: `..\MemeZ-native120\vodka-launcher.exe` (rebuild with `scripts\package-memez.ps1`). Current package: build `0f331e0875b1-memez-native120-20261216082506`, runtime from 7d1c783 (with its `vodka.pdb`), launcher from 8033c63. The store of built pipelines is tied to the runtime's file, so the first start on a new runtime builds them again once.
+- Docs: `memez/`. Test build: `..\MemeZ-native120\vodka-launcher.exe` (rebuild with `scripts\package-memez.ps1`). Current package: build `0f331e0875b1-memez-native120-20261216101812`, runtime and launcher from 08cdf0b (with the runtime's `vodka.pdb`). The store of built pipelines is tied to the runtime's file, so the first start on a new runtime builds them again once.
 - Checks before every commit: `scripts\check.ps1` with `VODKA_SHADER_REPLACE_DIR=%LOCALAPPDATA%\VODKA\shader-replace`; see decision D6.
 
 ## Ready for John's test (2026-12-16, 11am CDT)
 
+- Recording: `scripts/record-session.ps1` runs in the background from 11:36 for 10 hours, writing to `..\recordings\2026-12-16_1136`. Each game start gets a `session-NN` folder with the frame log, the card's readings, every CPU thread's load, the game's memory and that session's launcher log; `changes.csv` has every settings.ini (F10 included) and launcher config change with its time. It reads only. To end it early, create a file named `stop` in that folder.
 - Run `memez/TESTPLAN.md` from `..\MemeZ-native120` in order; runs 1 to 4 are the ones that matter, the rest are optional.
 - The first game start rebuilds the pipeline store once (new runtime), so run 1 will hitch; numbers count from run 2.
 - Native frames everywhere: no preset, the Settings one-click preset included, turns on frame generation or DLSS 5, and the in-game advisor no longer suggests it (D1, D17, D18).
@@ -16,7 +17,8 @@ Private build of VODKA for John. Read this first at the start of every session, 
 - New this morning: the MemeZ Loader name and look (run 1 checks it), controller buttons read as they change, menus at the game's own cap except on Quiet (run 1 step 4), and first-run setup picking the display's resolution and a recommended goal. The full list of asks is `memez/BACKLOG.md`.
 - New in the last package before the test: Texture filtering in Quality & World (off by default; an optional check looks at it in game), Saved profiles and Export/Import in Game & Launcher, the recommended goal marked in "Tuned for this PC" with Custom in setup, the crash card without upstream advice, backups taken before an import kept for good, and the Instant key reads switch no longer rebuilding pipelines.
 - New in the 9am package: the Doomsday Launcher by MemeZ name and look (run 1 step 1), the card's temperature and power on F9 with a Compact or Full choice in Graphics, the card's power and temperature in the session report, and the pagefile fix keeping the old setting.
-- Every check passed on this package: `check.ps1` in full (2,715 Rust tests across the runtime and the launcher, 339 of them the launcher's) and 233 front-end tests.
+- New in the 10am package (the one to test): F10 changes the menu cap, the background cap and the frame queue while you play, and works with the mouse (hover, click, right-click, wheel, page names); the DD logo in the launcher and on the game's own taskbar button; Add mod on the Mods page; a crash card button that starts once with safe settings; Logs that read as module, message and values; Cinematic at 60 on any console-class card; messages that named VODKA now name Doomsday; the FPS cap's first choice reads Game (the game's own 30) and System says what this PC holds instead; F9's card temperature on AMD and Intel cards too; vodka.exe with the DD icon, listed as Doomsday in Task Manager.
+- Every check passed on this package: `check.ps1` in full (2,725 Rust tests across the runtime and the launcher, 342 of them the launcher's) and 242 front-end tests.
 
 ## Current phase
 
@@ -98,6 +100,26 @@ Each item is one commit on the branch.
 ## In progress
 
 - Waiting on John: TESTPLAN runs 1-4 (smoke, city at 120, city at 60, input sweep).
+
+## For the next package (after the 11am test)
+
+Source has moved on from the tested package; TESTPLAN.md still describes the tested one. When repackaging, update TESTPLAN's paths: the menu and background caps and the Performance Overlay move from Settings > Display to Settings > Performance; NVIDIA Reflex from Upscaling & Frame Gen to Performance; Frame queue limit and Instant key reads from Advanced to Performance.
+
+- b7781cd Settings: the Performance tab; the Reflex hint on AMD and Intel.
+- 340b2db F10: rows set at launch say to change them in the launcher.
+- d64572b FPS cap check: no read of the config before it loads.
+- 945b930 Session report: the card's temperature on AMD and Intel.
+- d298643 Frame log: alt-tab time is not play (runtime and bench.ps1).
+- ac1d337, 5d8e4b9 Last session: the offer of a cap this PC holds; 6eaa93e skips it when the screen may set the pace (found in review).
+- 6de2768 Presets: Frame queue limit 2 (Competitive 1) on AMD and Intel. **Only if TESTPLAN's optional frame queue run came back clean; otherwise revert it before packaging.** The run uses the same code on John's card with Reflex off.
+- 62094e4, f374486 AMD Anti-Lag 2 in the runtime and in Performance > Input lag, off by default.
+- e9cd0d1 Advanced: the AMD car glass shader (Auto, On, Off).
+- f13ff85 System: the AMD driver row.
+- b864186 Logs: the enhanced barriers error says to update the driver.
+- 39d8ad2 Advisor: Upscaler mode instead of DLSS in its hints.
+- a8bb3aa AMD driver row: Adrenalin's version first (found in review).
+
+AMD paths can't run on this PC: its built-in Radeon shows Error in Device Manager and Windows lists only the RTX 5080. Anti-Lag 2 and the AMD rows were checked in tests, in the launcher preview with a mock Radeon, and the driver row against this PC's real AMD driver key.
 
 ## Next five tasks
 

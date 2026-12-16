@@ -676,6 +676,17 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   background: var(--well);
 }
 
+/* A long list (the FPS caps) wraps into even columns, not a stretched last row. */
+.segmented:has(> .seg-btn:nth-child(9)) {
+  display: inline-grid;
+  grid-template-columns: repeat(5, minmax(max-content, 1fr));
+}
+
+.segmented:has(> .seg-btn:nth-child(9)) > .seg-btn {
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
 .seg-btn {
   flex: 1 1 auto;
   min-height: 30px;
@@ -1960,6 +1971,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .session-strip { display: block; width: 100%; height: 28px; margin-top: 10px; border-bottom: 1px solid var(--border); color: var(--accent); fill: currentColor; }
 .session-note, .session-advice { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--fg-muted); }
 .session-advice { color: var(--fg); }
+.session-cap-btn { margin-top: 8px; }
 .session-causes { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; font-size: 13px; color: var(--fg-muted); }
 .session-causes b { color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; }
 .quick-pair .generator-select { width: 132px; }

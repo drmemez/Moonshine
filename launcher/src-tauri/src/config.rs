@@ -111,6 +111,19 @@ pub struct LaunchOptions {
     /// Keys and mouse buttons start the game's input read as they change,
     /// instead of waiting for its next one; off is `LARP_INPUT_WAKE=0`.
     pub input_wake: bool,
+    /// AMD Anti-Lag 2 before each game tick on Radeon cards
+    /// (`LARP_ANTILAG2=1`); where the driver has none, the frame queue
+    /// limit acts.
+    pub anti_lag2: bool,
+    /// On a processor with one die of stacked cache (the two-die Ryzen
+    /// X3D parts), the whole game stays on that die (`LARP_ONE_DIE=1`);
+    /// on others it does nothing.
+    pub one_die: bool,
+    /// The car glass shader on AMD cards: "auto" leaves it to the runtime
+    /// (and to a `LARP_AMD_GLASS_PREPASS` set by hand), "on" or "off"
+    /// force it. It is part of the pipelines' identity: a change prepares
+    /// them again.
+    pub amd_glass: String,
     /// Graphics pipelines built at startup that stay in RAM instead of
     /// being rebuilt at first draw: off, base, or all (with quad variants).
     pub keep_pipelines: String,
@@ -164,6 +177,9 @@ impl Default for LaunchOptions {
             background_fps: 30,
             frame_queue: 0,
             input_wake: true,
+            anti_lag2: false,
+            one_die: true,
+            amd_glass: "auto".into(),
             keep_pipelines: "off".into(),
             session_report: true,
             auto_minimize: true,
@@ -205,6 +221,10 @@ impl Default for Theme {
 }
 
 pub(crate) use crate::platform::system_language;
+
+fn amd_glass_valid(mode: &str) -> bool {
+    matches!(mode, "auto" | "on" | "off")
+}
 
 fn keep_pipelines_valid(mode: &str) -> bool {
     matches!(mode, "off" | "base" | "all")
@@ -317,6 +337,10 @@ impl Config {
                 }
                 if !keep_pipelines_valid(&config.launch.keep_pipelines) {
                     config.launch.keep_pipelines = "off".into();
+                    dirty = true;
+                }
+                if !amd_glass_valid(&config.launch.amd_glass) {
+                    config.launch.amd_glass = "auto".into();
                     dirty = true;
                 }
                 if config.launch.rt != "hardware" {
@@ -448,6 +472,10 @@ impl Config {
         ensure!(
             keep_pipelines_valid(&options.keep_pipelines),
             "Choose Off, Base or All for kept pipelines."
+        );
+        ensure!(
+            amd_glass_valid(&options.amd_glass),
+            "Choose Auto, On or Off for the car glass shader."
         );
         for (label, value) in [
             ("Stream budget", options.stream_budget),
@@ -765,13 +793,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(
             dir.path().join("launcher-config.json"),
-            r#"{"launch": {"keepPipelines": "everything", "frameQueue": 9, "menuFps": 7}}"#,
+            r#"{"launch": {"keepPipelines": "everything", "frameQueue": 9, "menuFps": 7, "amdGlass": "yes"}}"#,
         )
         .unwrap();
         let loaded = Config::load(dir.path()).unwrap();
         assert_eq!(loaded.launch.keep_pipelines, "off");
         assert_eq!(loaded.launch.frame_queue, 0);
         assert_eq!(loaded.launch.menu_fps, 0);
+        assert_eq!(loaded.launch.amd_glass, "auto");
     }
 
     #[test]

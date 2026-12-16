@@ -1,6 +1,8 @@
 import { renderRunnerSetup, setupReport } from '../runner-settings'
 import { backendText } from '../backend-text'
 import { icons } from '../controls'
+import { recommendedCap, syncFrameRateCheck } from '../frame-rate-check'
+import { vendor } from '../runtimePlan'
 import { setNotice } from '../feedback'
 import { t } from '../i18n'
 import { flushSettingWrites, saveConfig, saveTitleSetting } from '../persistence'
@@ -96,7 +98,7 @@ function renderRuntimes(): string {
       ${optional.map(renderRuntimeRow).join('')}
     </section>` : ''}
     ${!state.packages.length ? `<div class="empty-state">${state.runtimeLoading ? tx('Verifying local runtime SHA-256 digests…')
-      : root ? tx('No components found. Recheck all to try again.') : tx('Check the VODKA core in Settings → Folders first.')}</div>` : ''}
+      : root ? tx('No components found. Recheck all to try again.') : tx('Check the Doomsday core in Settings → Folders first.')}</div>` : ''}
     ${root ? `<div class="runtimes-dir">
       <bdi dir="ltr" class="runtimes-dir-text" title="${esc(root)}">${esc(root)}</bdi>
       <button type="button" class="btn sm icon-only ghost" data-action="copy-runtime-dir" title="${tx('Copy runtime folder path')}" aria-label="${tx('Copy runtime folder path')}">${icons.copy}</button>
@@ -332,6 +334,7 @@ async function refreshPcChecks(): Promise<void> {
     })
     if (snapshot === JSON.stringify(state.config) && revision === state.setupRevision) {
       state.setupChecks = checks
+      syncFrameRateCheck()
       if (state.config.linux) setupReport.current = undefined
     }
   } catch (error) {
@@ -370,10 +373,16 @@ async function applySetupFix(id: string): Promise<boolean> {
         }
       }
       state.setupResults[id] = t('Recommended settings applied.')
+    } else if (id === 'frame-rate') {
+      const fps = recommendedCap()
+      if (!fps) throw t('The hardware scan has not finished. Try again in a moment.')
+      saveTitleSetting('frame_rate', fps, t('FPS cap'))
+      await flushSettingWrites(t('FPS cap'))
+      state.setupResults[id] = t('FPS cap set to {0}.', fps)
     } else if (id === 'gpu') {
       await invoke<void>('open_link', { name: 'larpcity-releases' })
     } else if (id === 'driver') {
-      await invoke<void>('open_link', { name: 'nvidia-driver' })
+      await invoke<void>('open_link', { name: vendor(state.hardware) === 'amd' ? 'amd-driver' : 'nvidia-driver' })
     } else {
       state.setupResults[id] = await invoke<string>('pc_fix', { config: state.config, id })
     }
@@ -448,6 +457,7 @@ function renderSetupRow(check: SetupCheck): string {
 }
 
 function renderSetup(): string {
+  syncFrameRateCheck()
   const fixable = state.setupChecks.filter(isBulkSetupFix)
   const recommendations = state.setupChecks.filter(check => check.id !== 'setup' || !state.boot?.platform?.runnerChoices.length)
   const passed = recommendations.filter(check => check.status === 'ok')

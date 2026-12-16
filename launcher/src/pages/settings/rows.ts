@@ -1,6 +1,6 @@
 import { renderPins } from '../../runner-settings'
 import {
-  advancedEngineFields, advancedGroup, advancedGroups, advancedOverrideFields,
+  advancedEngineFields, advancedGroup, advancedGroups, advancedOverrideFields, performanceGroups,
   gameTabLaunchFields, gameTabPathKeys, icons,
 } from '../../controls'
 import { LAUNCHER_LANGUAGES, t } from '../../i18n'
@@ -174,6 +174,8 @@ function group(label: string, contents: string): string {
 
 export function renderSection(section: Section, filtering: boolean): string {
   switch (section.id) {
+    case 'performance':
+      return performanceGroups.map(({ label, keys }) => group(label, fields(keys))).join('')
     case 'upscaling':
       return (filtering ? '' : renderUpscalingPreset() + renderDlssRuntimeCallouts()) + fields(section.keys)
     case 'keybinds':

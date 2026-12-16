@@ -595,6 +595,41 @@ fn slider_column(panel: &Panel, (width, height): (u32, u32), [x, y]: [f32; 2], d
     None
 }
 
+/// The settings menu's row under the pointer, by its index in the panel,
+/// and the pointer's fractional column there. None off the panel, or while
+/// the menu is hidden or does not fit the output.
+pub fn menu_point(output: (u32, u32), cursor: [f32; 2]) -> Option<(usize, f32)> {
+    let slot = &SLOTS[Place::Middle as usize];
+    if !slot.shown.load(Ordering::Acquire) {
+        return None;
+    }
+    let guard = slot.panel.lock().unwrap_or_else(|e| e.into_inner());
+    point(&guard.as_ref()?.1, output, cursor)
+}
+
+fn point(panel: &Panel, (width, height): (u32, u32), [x, y]: [f32; 2]) -> Option<(usize, f32)> {
+    let s = scale(panel, width, height);
+    if s == 0 {
+        return None;
+    }
+    let look = Look::menu(s);
+    let (w, h) = size(panel, &look);
+    let local = |v: f32, output, extent| (v * output as f32 - ((output - extent * s) / 2) as f32) / s as f32;
+    let (x, y) = (local(x, width, w), local(y, height, h));
+    if !(0.0..w as f32).contains(&x) {
+        return None;
+    }
+    let mut at = top(panel, &look);
+    for (index, row) in panel.rows.iter().enumerate() {
+        let bottom = at + row_height(&row.band, &look);
+        if (at as f32..bottom as f32).contains(&y) {
+            return Some((index, (x - look.margin as f32) / CELL_W as f32));
+        }
+        at = bottom;
+    }
+    None
+}
+
 /// A panel drawn: `width` x `height` pixels, RGB, rows top to bottom.
 pub(crate) struct Picture {
     pub(crate) width: u32,
@@ -1564,6 +1599,36 @@ mod theme_tests {
             assert_eq!(slider_column(&panel, output, [u, 0.0], true), Some(column));
         }
         assert_eq!(slider_column(&panel, (800, 600), [0.5; 2], true), None);
+    }
+
+    #[test]
+    fn the_pointer_names_the_row_and_column_it_is_over() {
+        let panel = Panel {
+            columns: 76,
+            rows: vec![
+                Row { band: Band::Title, spans: vec![] },
+                Row { band: Band::Rule, spans: vec![] },
+                Row { band: Band::Plain, spans: vec![] },
+                Row { band: Band::Selected, spans: vec![] },
+            ],
+        };
+        for (width, height) in [(1280, 720), (1920, 1080), (3840, 2160), (3440, 1440)] {
+            let s = scale(&panel, width, height);
+            let image = raster(&panel, Look::menu(s));
+            let at = |column: u32, y: u32| {
+                let x = (MARGIN + column * CELL_W) * s + CELL_W * s / 2;
+                let u = ((width - image.width) / 2 + x) as f32 / width as f32;
+                let v = ((height - image.height) / 2 + y * s) as f32 / height as f32;
+                point(&panel, (width, height), [u, v])
+            };
+            let (row, column) = at(3, 1 + TITLE_H / 2).unwrap();
+            assert_eq!(row, 0);
+            assert!((column - 3.5).abs() < 0.01);
+            assert_eq!(at(40, 1 + TITLE_H + RULE_H + ROW_H / 2).map(|p| p.0), Some(2));
+            assert_eq!(at(40, 1 + TITLE_H + RULE_H + ROW_H + ROW_H / 2).map(|p| p.0), Some(3));
+            assert_eq!(point(&panel, (width, height), [0.5, 0.01]), None);
+            assert_eq!(point(&panel, (width, height), [0.001, 0.5]), None);
+        }
     }
 
     #[test]

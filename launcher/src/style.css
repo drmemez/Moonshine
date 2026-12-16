@@ -1795,6 +1795,16 @@ html[dir="rtl"] .link-btn[data-jump-settings="graphics"] > svg {
   color: var(--danger);
 }
 
+.log-module {
+  margin-inline-end: 1ch;
+  color: var(--fg-subtle);
+}
+
+.log-fields {
+  margin-inline-start: 1ch;
+  color: var(--fg-subtle);
+}
+
 .log-msg mark {
   background: var(--accent);
   color: var(--accent-fg);

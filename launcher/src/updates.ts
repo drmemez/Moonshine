@@ -40,7 +40,7 @@ function releaseSummary(info: UpdateInfo): string {
 function updateMenu(): string {
   return `<button type="button" class="rail-update-btn" id="rail-update-btn" popovertarget="update-menu"
       aria-label="${tx('VODKA version')}"></button>
-    <div class="action-menu" popover id="update-menu" role="group" aria-label="${tx('VODKA update')}">
+    <div class="action-menu" popover id="update-menu" role="group" aria-label="${tx('Doomsday update')}">
       <p>${tx('Installed v{0}', state.boot.appVersion)}</p>
       ${state.boot.platform?.updateMode === 'private' ? `
       <p>${tx('A private build. An upstream release would replace it, so none is offered here.')}</p>` : state.boot.platform?.updateMode === 'manual' ? `

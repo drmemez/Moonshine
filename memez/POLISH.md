@@ -10,6 +10,8 @@ Last updated 2026-12-16.
 
 ## Cleared
 
+- The FPS cap's ten choices wrapped as six over four, the last row stretched across the width and "Game" broken over two lines in narrow columns. A choice list of nine or more now sits in five even columns with each label on one line; the cap is the only such list today (checked across every Settings tab). (e1d73c5)
+
 - At 130% interface size in the smallest window (820 x 560), Logs used to scroll out of the rail: the support cards took the room. With them gone the rail shows all six views at that size with nothing to scroll (checked in the preview). (5df1e19)
 
 - Zinc's danger on a hovered surface (4.09:1): no danger text is drawn on that surface. Hovered log rows sit on `surface` (4.71:1, and `tests/theme-contrast.test.mjs` checks it), and the one red glyph on a hovered control is an icon, which needs 3:1 and gets 3.27:1. Nothing to change. (DESIGN.md corrected.)

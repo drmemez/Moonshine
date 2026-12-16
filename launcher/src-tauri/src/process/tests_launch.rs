@@ -472,6 +472,7 @@ const OPTIONAL_OVERRIDES: &[&str] = &[
     "LARP_DUALSENSE",
     "LARP_DS_SDL",
     "LARP_FRAME_LOG",
+    "LARP_AMD_GLASS_PREPASS",
 ];
 
 /// Every `"LARP_*"` key literal in `prepare_command`'s source, so a key added there later

@@ -8,7 +8,7 @@ import { state, type NoticeAction } from '../state'
 import { type ProcessStatus } from '../types'
 import { esc, renderChoices, renderSwitch } from '../ui'
 import { type Page } from '../views'
-import { LogBuffer, logSearch, matchesLog, type StoredLogLine } from './log-buffer'
+import { LogBuffer, logSearch, matchesLog, progressStep, readableLog, type StoredLogLine } from './log-buffer'
 
 function refineFailureNotice({ kind, message: raw, startupError, total }: ProcessStatus): { text: string; actions: NoticeAction[] } {
   // Keep native crash details in Logs. Only the current child's diagnosis
@@ -26,14 +26,14 @@ function refineFailureNotice({ kind, message: raw, startupError, total }: Proces
   }
   if (startupError === 'enhancedBarriers') {
     return {
-      text: 'VODKA requires Direct3D 12 enhanced barriers, which are unavailable on the selected GPU (0x887A0004).',
+      text: "Doomsday needs Direct3D 12 enhanced barriers, which the graphics card's driver does not offer (0x887A0004). Update the graphics driver, then start the game again.",
       actions: [{ ...logs, primary: true }],
     }
   }
   if (startupError && typeof startupError === 'object' && 'd3d12' in startupError) {
     const code = '0x' + startupError.d3d12.toString(16).toUpperCase().padStart(8, '0')
     return {
-      text: t('VODKA could not initialize Direct3D 12 ({0}). See launcher.log for details.', code),
+      text: t('Doomsday could not initialize Direct3D 12 ({0}). See launcher.log for details.', code),
       actions: [{ ...logs, primary: true }],
     }
   }
@@ -245,23 +245,46 @@ function createLogRowElement(line: StoredLogLine, highlights?: RegExp): HTMLDivE
 
   const msg = document.createElement('span')
   msg.className = 'log-msg'
-  let start = 0
-  if (highlights) {
-    for (const match of line.text.matchAll(highlights)) {
-      const mark = document.createElement('mark')
-      mark.textContent = match[0]
-      msg.append(line.text.slice(start, match.index), mark)
-      start = match.index + match[0].length
-    }
-    msg.append(line.text.slice(start))
+  const { module, message, fields } = readableLog(line.text)
+  const part = (className: string, text: string) => {
+    const span = document.createElement('span')
+    span.className = className
+    highlight(span, text, highlights)
+    return span
+  }
+  if (!module && !fields && !highlights) {
+    msg.textContent = message
   } else {
-    msg.textContent = line.text
+    if (module) {
+      const where = part('log-module', module)
+      where.title = line.text.match(/\s([\w:]+):\s/)?.[1] ?? module
+      msg.append(where)
+    }
+    highlight(msg, message, highlights)
+    if (fields) msg.append(part('log-fields', fields))
   }
   row.append(time, src, msg)
   return row
 }
 
+function highlight(target: HTMLElement, text: string, highlights?: RegExp): void {
+  if (!highlights) {
+    target.append(text)
+    return
+  }
+  let start = 0
+  for (const match of text.matchAll(highlights)) {
+    const mark = document.createElement('mark')
+    mark.textContent = match[0]
+    target.append(text.slice(start, match.index), mark)
+    start = match.index + match[0].length
+  }
+  target.append(text.slice(start))
+}
+
 function appendLogs(batch: DiagnosticLogLine[], timestamp: string): void {
+  batch = batch.filter(line => !progressStep(line.text))
+  if (!batch.length) return
   logBuffer.append(batch, timestamp)
   if (state.tab !== 'Logs' || pendingFrame !== undefined) return
   pendingFrame = requestAnimationFrame(() => {
