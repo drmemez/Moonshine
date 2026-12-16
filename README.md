@@ -249,8 +249,8 @@ until you delete that folder.
 ## First start
 
 1. **Game folder.** Point Moonshine at the folder that holds `game_scarlett_master.exe`.
-2. **Runtimes.** Install the recommended files: Microsoft's Direct3D 12 Agility SDK and the upscaler
-   for your card (DLSS, FSR or XeSS), plus SDL3 if you play with a PlayStation controller. Each
+2. **Runtimes.** Press **Install recommended**. It downloads Microsoft's Direct3D 12 Agility SDK, which
+   the game cannot start without, SDL3, and the upscaler for your card (DLSS, FSR or XeSS). Each
    download is checked against a fixed SHA-256 hash, and its license is saved beside it.
 3. **Hardware scan and profile.** Moonshine reads your card, processor and display, sets the display's
    resolution, and recommends a profile. Keep it, pick another, or choose Custom to keep your own

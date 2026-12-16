@@ -1772,4 +1772,10 @@ export default {
   "Last page used": "最後に使ったページ",
   "Moonlight": "月光",
   "Midnight blue & pale moonlight": "ミッドナイトブルーと淡い月光",
+  "Install the runtimes": "ランタイムをインストール",
+  "Downloads Direct3D 12, which the game needs to start, and the upscaler for your card.": "ゲームの起動に必要なDirect3D 12と、お使いのGPU向けのアップスケーラーをダウンロードします。",
+  "Direct3D 12 is not installed yet. Install the runtimes, then start again.": "Direct3D 12がまだインストールされていません。ランタイムをインストールしてから、もう一度起動してください。",
+  "Moonshine needs Microsoft's Visual C++ Redistributable (x64), which is missing on this PC (0xC0000135). Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe, then try again.": "MoonshineにはMicrosoftのVisual C++ Redistributable (x64)が必要ですが、このPCにはありません (0xC0000135)。https://aka.ms/vs/17/release/vc_redist.x64.exe からインストールして、もう一度お試しください。",
+  "A Microsoft Visual C++ file that Moonshine needs is missing.": "Moonshineに必要なMicrosoft Visual C++のファイルがありません。",
+  "Install Microsoft's Visual C++ Redistributable (x64), then try again.": "MicrosoftのVisual C++ Redistributable (x64)をインストールして、もう一度お試しください。",
 } satisfies Record<string, string>

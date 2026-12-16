@@ -22,6 +22,8 @@ function fixture() {
     runtimeBusy: false, modsBusy: false, updateInstalling: false, starting: false,
     firstRunPending: true, setupBusy: null, setupResults: {}, setupChecks: [{ title: 'Driver', status: 'bad' }],
     calls, buttons, elements, pathsReady, pathFields, icons: { check: '✓', setup: '', folder: '', shaders: '' },
+    runtimesChecked: true, runtimeRequest: 1, packages: [], direct3dMissing: () => state.packages.some(p => p.id === 'agility'),
+    selectedRuntimes: () => ({ pending: state.packages }), installRuntimeIds: async ids => { calls.push(['install', ...ids]) },
     ready: true, pathStates: Object.fromEntries(Object.keys(paths).map(k => [k, { state: 'ok', detail: 'Ready' }])),
     saveSources: [{ label: 'Source <1>', dataDir: '/source', newest: 42, slots: 2 }],
     configQueue: Promise.resolve(), savingCount: 0, updateRevision: 0, structuredClone,
@@ -53,7 +55,7 @@ test('first install keeps optional steps on Play without blocking it or requirin
   assert.equal(s.firstRunPlayHint(), 'Finish setup to play')
   assert.equal(s.firstRunSubtitle(), 'Moonshine finds most things on its own.')
   const html = s.renderFirstRunSetup()
-  assert.equal(html.match(/<li /g).length, 4)
+  assert.equal(html.match(/<li /g).length, 5)
   assert.equal(html.match(/aria-current="step"/g).length, 1)
   assert.match(html, /Source &lt;1&gt;/)
   assert.match(html, /data-tab="System"/)
@@ -68,6 +70,36 @@ test('first install keeps optional steps on Play without blocking it or requirin
   assert.equal(s.showFirstRun(), false)
   assert.equal(s.process.active, true)
   assert.deepEqual(s.calls.map(([command]) => command), ['auto setup', 'save_config'])
+})
+
+test('a fresh install gets Direct3D 12 in setup before shaders can be prepared', async () => {
+  const s = fixture()
+  s.packages = [{ id: 'agility' }, { id: 'dlss' }]
+  await s.click('skip')
+  let html = s.renderFirstRunSetup()
+  assert.match(html, /btn sm primary" id="setup-runtimes-install"/)
+  assert.doesNotMatch(html, /setup-prepare|setup-finish/)
+  assert.equal(html.match(/aria-current="step"/g).length, 1)
+
+  s.installRuntimeIds = async () => s.setNotice('Connection failed', true)
+  await s.click('runtimes')
+  assert.match(s.renderFirstRunSetup(), /role="alert">Connection failed/)
+
+  s.installRuntimeIds = async ids => { s.calls.push(['install', ...ids]); s.packages = [] }
+  await s.click('runtimes')
+  assert.deepEqual(s.calls.map(call => [...call]), [['install', 'agility', 'dlss']])
+  html = s.renderFirstRunSetup()
+  assert.doesNotMatch(html, /Connection failed|setup-runtimes-install/)
+  assert.match(html, /setup-prepare/)
+})
+
+test('a missing upscaler or a failed runtime check never holds setup back', async () => {
+  const s = fixture()
+  s.packages = [{ id: 'dlss' }]
+  await s.click('skip')
+  assert.match(s.renderFirstRunSetup(), /btn sm" id="setup-runtimes-install"[^]*setup-prepare/)
+  s.runtimesChecked = false
+  assert.match(s.renderFirstRunSetup(), /setup-prepare/)
 })
 
 test('only missing required paths start setup on an existing install and version follows validation', async () => {

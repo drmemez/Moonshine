@@ -1825,4 +1825,10 @@ export default {
   "Last page used": "마지막으로 사용한 페이지",
   "Moonlight": "달빛",
   "Midnight blue & pale moonlight": "미드나이트 블루와 옅은 달빛",
+  "Install the runtimes": "런타임 설치",
+  "Downloads Direct3D 12, which the game needs to start, and the upscaler for your card.": "게임 실행에 필요한 Direct3D 12와 그래픽 카드에 맞는 업스케일러를 다운로드합니다.",
+  "Direct3D 12 is not installed yet. Install the runtimes, then start again.": "Direct3D 12가 아직 설치되지 않았습니다. 런타임을 설치한 다음 다시 시작하세요.",
+  "Moonshine needs Microsoft's Visual C++ Redistributable (x64), which is missing on this PC (0xC0000135). Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe, then try again.": "Moonshine에는 Microsoft Visual C++ Redistributable (x64)이 필요하지만 이 PC에 없습니다 (0xC0000135). https://aka.ms/vs/17/release/vc_redist.x64.exe 에서 설치한 다음 다시 시도하세요.",
+  "A Microsoft Visual C++ file that Moonshine needs is missing.": "Moonshine에 필요한 Microsoft Visual C++ 파일이 없습니다.",
+  "Install Microsoft's Visual C++ Redistributable (x64), then try again.": "Microsoft Visual C++ Redistributable (x64)을 설치한 다음 다시 시도하세요.",
 } satisfies Record<string, string>

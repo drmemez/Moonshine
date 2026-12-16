@@ -103,6 +103,7 @@ const RULES: &[Rule] = &[
     Rule("breakpoint", |e| e.code == 0x8000_0003, Unknown, "The game stopped at a breakpoint or a failed internal check.", &[LOGS, VERIFY]),
     Rule("cpp", |e| e.code == 0xe06d_7363, Unknown, "The game or one of its components could not handle a C++ exception.", &[LOGS, UPDATE]),
     Rule("dxr", |e| e.code == 78, Likely, "The game could not use hardware ray tracing.", &[SYSTEM]),
+    Rule("vcruntime", |e| !crate::platform::WRAPPED && e.code == 0xc000_0135, Likely, "A Microsoft Visual C++ file that Moonshine needs is missing.", &["Install Microsoft's Visual C++ Redistributable (x64), then try again."]),
     Rule("unknown", |_| true, Unknown, "The game closed unexpectedly. The exit code alone does not explain why.", &[LOGS, UPDATE]),
 ];
 
@@ -208,6 +209,16 @@ mod tests {
             d.startup_error(Kind::Play, code, &tail),
             vendor,
         )
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_missing_dll_at_load_names_the_visual_cpp_runtime() {
+        assert_eq!(card(0xc000_0135, &[], None).id, "vcruntime");
+        for kind in [Kind::Play, Kind::Shaders] {
+            let text = crate::process::diagnose::diagnose_run(kind, Some(0xc000_0135u32 as i32), None, "");
+            assert!(text.contains("Visual C++ Redistributable"), "{text}");
+        }
     }
 
     #[test]

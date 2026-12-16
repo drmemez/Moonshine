@@ -1863,4 +1863,10 @@ export default {
   "Last page used": "Последняя открытая страница",
   "Moonlight": "Лунный свет",
   "Midnight blue & pale moonlight": "Полуночный синий и бледный лунный свет",
+  "Install the runtimes": "Установите компоненты",
+  "Downloads Direct3D 12, which the game needs to start, and the upscaler for your card.": "Загружает Direct3D 12, без которого игра не запустится, и апскейлер для вашей видеокарты.",
+  "Direct3D 12 is not installed yet. Install the runtimes, then start again.": "Direct3D 12 ещё не установлен. Установите компоненты и запустите снова.",
+  "Moonshine needs Microsoft's Visual C++ Redistributable (x64), which is missing on this PC (0xC0000135). Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe, then try again.": "Moonshine требуется пакет Microsoft Visual C++ Redistributable (x64), которого нет на этом ПК (0xC0000135). Установите его с https://aka.ms/vs/17/release/vc_redist.x64.exe и попробуйте снова.",
+  "A Microsoft Visual C++ file that Moonshine needs is missing.": "Отсутствует файл Microsoft Visual C++, необходимый Moonshine.",
+  "Install Microsoft's Visual C++ Redistributable (x64), then try again.": "Установите Microsoft Visual C++ Redistributable (x64) и попробуйте снова.",
 } satisfies Record<string, string>

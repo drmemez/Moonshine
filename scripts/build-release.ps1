@@ -196,6 +196,30 @@ if ($version -cnotmatch '^\d+\.\d+\.\d+(?:-(?:beta|rc)\.\d+)?$' -or $mismatches.
 # Resolve the installer tool before the long build: a missing NSIS should fail now,
 # not after the fat-LTO link and shader pass (the pnpm check below does the same).
 $makensis = if (-not $SkipInstaller) { Find-Makensis } else { $null }
+
+# Microsoft's redistributable copies, which the setup file carries for PCs without them.
+function Find-VCRuntime {
+    $folder = $env:VCRUNTIME_DIR
+    if (-not $folder) {
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+        if (Test-Path -LiteralPath $vswhere) {
+            $folder = & $vswhere -all -products * -sort -property installationPath |
+                ForEach-Object { Get-ChildItem -Path (Join-Path $_ 'VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT') -Directory -ErrorAction SilentlyContinue } |
+                Sort-Object { [version]$_.Parent.Parent.Name } -Descending |
+                Select-Object -First 1 -ExpandProperty FullName
+        }
+    }
+    foreach ($name in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+        if (-not $folder -or -not (Test-Path -LiteralPath (Join-Path $folder $name) -PathType Leaf)) {
+            throw "The Visual C++ redistributable files were not found. Add them in the Visual Studio Installer, set VCRUNTIME_DIR, or pass -SkipInstaller."
+        }
+        if ((Get-AuthenticodeSignature -LiteralPath (Join-Path $folder $name)).Status -ne 'Valid') {
+            throw "'$name' in '$folder' has no valid signature."
+        }
+    }
+    $folder
+}
+$vcRuntime = if ($makensis) { Find-VCRuntime } else { $null }
 if ($BuildId -and $BuildId -cnotmatch ('^' + $commit.Substring(0, 12) + '-[0-9]{14}$')) {
     throw 'BuildId must match the current commit and a 14-digit UTC timestamp.'
 }
@@ -499,7 +523,7 @@ try {
         }
         Set-Content -LiteralPath $uninstallFiles -Value $deletes -Encoding ascii
         Invoke-Build $repo @{} {
-            & $makensis /V2 "/DVERSION=$version" "/DPAYLOAD=$payload" "/DICON=$icon" "/DOUTFILE=$setup" "/DUNINSTALL_FILES=$uninstallFiles" $nsi
+            & $makensis /V2 "/DVERSION=$version" "/DPAYLOAD=$payload" "/DICON=$icon" "/DVCRUNTIME=$vcRuntime" "/DOUTFILE=$setup" "/DUNINSTALL_FILES=$uninstallFiles" $nsi
         }
         if (-not (Test-Path -LiteralPath $setup -PathType Leaf) -or (Get-Item -LiteralPath $setup).Length -lt 1MB) {
             throw "NSIS installer '$setup' is missing or unexpectedly small."

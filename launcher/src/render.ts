@@ -131,6 +131,13 @@ function selectedRuntimes() {
   }, state.boot?.platform?.agility)
 }
 
+// The runtime asks Windows for the SDK's Direct3D 12 by version, so without
+// the DLL no device starts. The other packages only add features.
+function direct3dMissing(): boolean {
+  return state.runtimesChecked && state.packages.some(pkg =>
+    pkg.id === 'agility' && pkg.missing.some(file => /\.dll$/i.test(file)))
+}
+
 function frameGenerationOptions(): SegmentedOption[] {
   const gen = settingValue('frame_generator')
   const xessNonIntel = gen === 'xess' && !isIntelGpu()
@@ -741,6 +748,7 @@ export {
   baseName,
   compactGpuName,
   displayChoice,
+  direct3dMissing,
   dlssFgStackState,
   el,
   focusPath,

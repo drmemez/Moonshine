@@ -59,6 +59,7 @@ import { changePath, pickPath, refreshReady } from './paths'
 import { flushSettingWrites, refreshSettings, saveConfig, saveTitleSetting, scheduleColorSave } from './persistence'
 import { drawSessionCard } from './session-report'
 import {
+  direct3dMissing,
   dlssFgStackState,
   el,
   isBusyProcess,
@@ -388,6 +389,15 @@ async function launchProcess(kind: ProcessKind, playAfter = false, safe?: Config
     if (needsCache && edit !== state.cacheEdit) return false
     if (revision !== state.updateRevision || state.updateInstalling || !pathsReady(kind, state.pathStates)) return false
     if (kind !== 'profile' && requiredSetupFailure()) return false
+    // The files may have been added by hand since the last check.
+    if (kind !== 'profile' && direct3dMissing()) await refreshRuntimes(false)
+    if (kind !== 'profile' && direct3dMissing()) {
+      setNotice(t('Direct3D 12 is not installed yet. Install the runtimes, then start again.'), true, [
+        { label: 'Install recommended', action: 'install-runtimes', primary: true },
+        { label: 'Open Runtimes', action: 'notice-open-runtimes' },
+      ])
+      return false
+    }
     // A rejected blur can finish before this click. Preserve its error and the
     // previous run's counters until launch passes validation. The first active
     // status resets the counters for the new child.
@@ -493,6 +503,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       state.capturingBind = null
       selectTab('Runtimes', true)
       el(state.boot?.platform?.agility === false ? 'runtime-section' : 'package-agility')?.scrollIntoView({ block: 'nearest' })
+      break
+    case 'install-runtimes':
+      await installRuntimeIds(selectedRuntimes().pending.map(pkg => pkg.id))
       break
     case 'notice-pick-game':
       if (state.capturingBind) {

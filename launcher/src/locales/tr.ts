@@ -1693,4 +1693,10 @@ export default {
   "Last page used": "Son kullanılan sayfa",
   "Moonlight": "Ay ışığı",
   "Midnight blue & pale moonlight": "Gece mavisi ve solgun ay ışığı",
+  "Install the runtimes": "Bileşenleri yükle",
+  "Downloads Direct3D 12, which the game needs to start, and the upscaler for your card.": "Oyunun başlaması için gereken Direct3D 12 ile kartına uygun ölçekleyiciyi indirir.",
+  "Direct3D 12 is not installed yet. Install the runtimes, then start again.": "Direct3D 12 henüz yüklü değil. Bileşenleri yükle, sonra yeniden başlat.",
+  "Moonshine needs Microsoft's Visual C++ Redistributable (x64), which is missing on this PC (0xC0000135). Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe, then try again.": "Moonshine, bu bilgisayarda bulunmayan Microsoft Visual C++ Redistributable (x64) paketine ihtiyaç duyuyor (0xC0000135). https://aka.ms/vs/17/release/vc_redist.x64.exe adresinden yükle ve yeniden dene.",
+  "A Microsoft Visual C++ file that Moonshine needs is missing.": "Moonshine için gereken bir Microsoft Visual C++ dosyası eksik.",
+  "Install Microsoft's Visual C++ Redistributable (x64), then try again.": "Microsoft Visual C++ Redistributable (x64) paketini yükle ve yeniden dene.",
 } satisfies Record<string, string>

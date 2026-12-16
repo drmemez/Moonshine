@@ -8,6 +8,15 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+### Fixed
+
+- A fresh install had no step for the runtimes, so preparing shaders ended in
+  Direct3D error 0x887E0003. Setup now installs them in one click before the
+  shaders, and Play and Prepare offer the install when Direct3D 12 is missing.
+- The setup file adds Microsoft's Visual C++ files on a PC that has none;
+  without them the game could not start there. With the ZIP, Moonshine now
+  says what is missing and where to get it.
+
 ## [1.0.0-beta.4] - 2026-12-16
 
 ### Added

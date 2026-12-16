@@ -198,7 +198,8 @@ function Start-Recording {
     $command = ''
     try { $command = (Get-CimInstance Win32_Process -Filter "Name='moonshine-runtime.exe'" | Select-Object -First 1).CommandLine } catch { }
     $kind = 'play'
-    if ($command -match 'prepare-shaders') { $kind = 'shader preparation' }
+    if (-not $command) { $kind = 'closed before it could be read' }
+    elseif ($command -match 'prepare-shaders') { $kind = 'shader preparation' }
     $logStart = 0
     if (Test-Path -LiteralPath $logPath) { $logStart = (Get-Item -LiteralPath $logPath).Length }
     $children = @()

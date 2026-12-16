@@ -8,6 +8,7 @@
 Unicode True
 
 !include "MUI2.nsh"
+!include "LogicLib.nsh"
 
 !ifndef VERSION
   !error "VERSION must be defined (/DVERSION=x.y.z)"
@@ -17,6 +18,9 @@ Unicode True
 !endif
 !ifndef ICON
   !error "ICON must be defined (/DICON=path)"
+!endif
+!ifndef VCRUNTIME
+  !error "VCRUNTIME must be defined (/DVCRUNTIME=folder with the x64 msvcp140.dll)"
 !endif
 !ifndef OUTFILE
   !error "OUTFILE must be defined (/DOUTFILE=path)"
@@ -64,6 +68,17 @@ Section "Install" SecInstall
   ; (dlss, fsr, streamline, D3D12, xess, mfg, mods, bindings.ini) on upgrade.
   File /r "${PAYLOAD}\*.*"
 
+  ; Windows does not come with the Visual C++ runtime. Put it beside the app only
+  ; where the PC has none, so a newer one that Windows Update services is used.
+  ; This installer is 32-bit: Sysnative is the 64-bit System32.
+  ${IfNot} ${FileExists} "$WINDIR\Sysnative\msvcp140.dll"
+  ${OrIfNot} ${FileExists} "$WINDIR\Sysnative\vcruntime140.dll"
+  ${OrIfNot} ${FileExists} "$WINDIR\Sysnative\vcruntime140_1.dll"
+    File "${VCRUNTIME}\msvcp140.dll"
+    File "${VCRUNTIME}\vcruntime140.dll"
+    File "${VCRUNTIME}\vcruntime140_1.dll"
+  ${EndIf}
+
   ; Save install dir for future upgrades
   WriteRegStr HKCU "${APP_KEY}" "InstallDir" "$INSTDIR"
 
@@ -102,6 +117,9 @@ Section "Uninstall"
 
   ; Remove only files/folders installed by Moonshine (preserve user files if any)
   !include "${UNINSTALL_FILES}"
+  Delete "$INSTDIR\msvcp140.dll"
+  Delete "$INSTDIR\vcruntime140.dll"
+  Delete "$INSTDIR\vcruntime140_1.dll"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR\shader-replace"
   RMDir "$INSTDIR\scripts"

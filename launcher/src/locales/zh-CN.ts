@@ -1809,4 +1809,10 @@ export default {
   "Last page used": "上次使用的页面",
   "Moonlight": "月光",
   "Midnight blue & pale moonlight": "午夜蓝与淡淡月光",
+  "Install the runtimes": "安装运行时",
+  "Downloads Direct3D 12, which the game needs to start, and the upscaler for your card.": "下载启动游戏所需的 Direct3D 12，以及适合你显卡的超分辨率组件。",
+  "Direct3D 12 is not installed yet. Install the runtimes, then start again.": "尚未安装 Direct3D 12。请先安装运行时，然后重新启动。",
+  "Moonshine needs Microsoft's Visual C++ Redistributable (x64), which is missing on this PC (0xC0000135). Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe, then try again.": "Moonshine 需要 Microsoft Visual C++ Redistributable (x64)，但这台电脑上没有 (0xC0000135)。请从 https://aka.ms/vs/17/release/vc_redist.x64.exe 安装，然后重试。",
+  "A Microsoft Visual C++ file that Moonshine needs is missing.": "缺少 Moonshine 所需的 Microsoft Visual C++ 文件。",
+  "Install Microsoft's Visual C++ Redistributable (x64), then try again.": "请安装 Microsoft Visual C++ Redistributable (x64)，然后重试。",
 } satisfies Record<string, string>

@@ -327,6 +327,9 @@ pub(super) fn diagnose_run(
         78 => {
             "Unsupported GPU (exit 78): Your GPU does not support DirectX 12 Hardware Ray Tracing (DXR), which the game requires (RTX 20-series / RX 6000-series or newer).".into()
         }
+        // STATUS_DLL_NOT_FOUND, before any of the runtime's own code ran. MSVCP140 and
+        // VCRUNTIME140 are the only files it links that Windows does not come with.
+        0xC000_0135 if !crate::platform::WRAPPED => "Moonshine needs Microsoft's Visual C++ Redistributable (x64), which is missing on this PC (0xC0000135). Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe, then try again.".into(),
         _ => format!("{} ended with exit code {raw} ({hex:#010x})", kind.label()),
     }
 }

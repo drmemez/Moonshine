@@ -7,7 +7,7 @@ import { renderNoticeActions, setNotice } from '../feedback'
 import { t } from '../i18n'
 import { saveConfig } from '../persistence'
 import { shadersReady } from '../preparation'
-import { el, isBusyProcess, tx } from '../render'
+import { direct3dMissing, el, isBusyProcess, selectedRuntimes, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
@@ -15,6 +15,7 @@ import { refineFailureNotice } from './logs'
 import { renderSetupTuning } from './tuning'
 import { importSaveSource, refreshSaveSources } from './saves'
 import { saveDate, slotCount } from './saves/confirm'
+import { installRuntimeIds } from './system'
 import './first-run.css'
 
 type SetupPath = 'gameDir' | 'larpExe'
@@ -26,6 +27,8 @@ let saves: { destination: string; result: ImportResult | null } | undefined
 let pathError: { key: SetupPath; message: string } | undefined
 let importError: { destination: string; message: string } | undefined
 let prepareError: string | undefined
+let runtimeError: string | undefined
+let runtimesShown = ''
 let selectedSource: string | undefined
 let finishing = false
 
@@ -49,6 +52,7 @@ export function firstRunPlayHint(): string {
 
 function redrawSetup(focus?: string): void {
   if (state.tab !== 'Play') return views.updateChrome()
+  selectedSource = el<HTMLSelectElement>('setup-source')?.value ?? selectedSource
   views.renderPane()
   if (focus && document.activeElement === document.body) el(focus)?.focus()
 }
@@ -88,6 +92,7 @@ export function updateFirstRunActions(): void {
   // A failure received on another page already has a shell notice. Only retire
   // that exact notice once the recovery actions are mounted here.
   if (state.shaderResult?.notice && state.shaderResult.notice === state.notice && el('setup-shader-recovery')) setNotice()
+  if (el('setup-runtimes') && runtimesShown !== runtimeState()) return redrawSetup()
   for (const button of document.querySelectorAll<HTMLButtonElement>('.setup-step [data-onboard]')) {
     button.disabled = setupBlocked(button.dataset.onboard!)
   }
@@ -125,6 +130,31 @@ function pathStep(key: SetupPath, current: boolean): string {
   return step(game ? 1 : 2, done ? 'done' : current ? 'now' : 'later', title, detail + (error ? errorLine(error) : ''), button)
 }
 
+// 'checking' ends even when the check fails: the start itself reports what is wrong then.
+function runtimeState(): 'checking' | 'busy' | 'required' | 'optional' | 'done' {
+  if (state.runtimeBusy) return 'busy'
+  if (!state.runtimesChecked) return state.runtimeLoading || (!state.runtimeRequest && state.config.paths.larpExe) ? 'checking' : 'done'
+  if (direct3dMissing()) return 'required'
+  return selectedRuntimes().pending.length ? 'optional' : 'done'
+}
+
+function runtimesStep(): string {
+  const now = runtimesShown = runtimeState()
+  const core = state.pathStates.larpExe.state === 'ok'
+  const text = now === 'busy' ? t('Installing runtimes…')
+    : now === 'checking' ? t('Checking…')
+    : now === 'done' ? ''
+    : t('Downloads Direct3D 12, which the game needs to start, and the upscaler for your card.')
+  const detail = (text ? `<small id="setup-runtimes-status"${now === 'busy' ? ' role="status"' : ''}>${esc(text)}</small>` : '') +
+    (runtimeError && now !== 'busy' && now !== 'done' ? errorLine(runtimeError) : '')
+  const button = core && (now === 'required' || now === 'optional') ? `
+    <button type="button" class="btn sm${now === 'required' ? ' primary' : ''}" id="setup-runtimes-install" data-onboard="runtimes"${setupBlocked('runtimes') ? ' disabled' : ''}>
+      ${icons.download}${tx('Install recommended')}
+    </button>` : ''
+  return `<span id="setup-runtimes" hidden></span>` +
+    step(3, core && now === 'done' ? 'done' : core && now !== 'optional' ? 'now' : 'later', t('Install the runtimes'), detail, button)
+}
+
 function pathIssue(key: 'dataDir' | 'cacheDir'): string {
   const check = state.pathStates[key]
   if (check.state === 'ok' || check.detail === 'Checking…') return ''
@@ -140,14 +170,14 @@ function savesStep(): string {
   if (!state.ready) {
     const issue = pathIssue('dataDir')
     const current = state.pathStates.gameDir.state === 'ok' && state.pathStates.larpExe.state === 'ok'
-    return step(3, current && issue ? 'now' : 'later', title, issue || `<small>${tx('Optional')}</small>`)
+    return step(4, current && issue ? 'now' : 'later', title, issue || `<small>${tx('Optional')}</small>`)
   }
   if (saves?.destination === dataDir) {
     const result = saves.result
     const summary = result
       ? tx('Imported {0}.', slotCount(result.slots)) + (result.backupId ? ' ' + tx('A backup was kept.') : '')
       : tx('Skipped. Import later from Saves.')
-    return step(3, 'done', title, `<small role="status">${summary}</small>`)
+    return step(4, 'done', title, `<small role="status">${summary}</small>`)
   }
   const sources = state.saveSources?.filter(src => src.dataDir !== dataDir) ?? []
   const disabled = setupBlocked('import') ? ' disabled' : ''
@@ -177,11 +207,11 @@ function savesStep(): string {
   } else {
     detail = `<small>${tx('No other saves found.')}</small>`
   }
-  return step(3, 'now', title, detail + later + (error ? errorLine(error) : ''), actions)
+  return step(4, direct3dMissing() ? 'later' : 'now', title, detail + later + (error ? errorLine(error) : ''), actions)
 }
 
 function shaderStep(): string {
-  const current = state.ready && saves?.destination === state.config.paths.dataDir
+  const current = state.ready && saves?.destination === state.config.paths.dataDir && !direct3dMissing()
   const issue = pathIssue('cacheDir')
   const needsCache = !!issue && state.pathStates.gameDir.state === 'ok' &&
     state.pathStates.larpExe.state === 'ok' && state.pathStates.dataDir.state === 'ok'
@@ -207,7 +237,7 @@ function shaderStep(): string {
       ${icons.shaders}${tx('Prepare')}
     </button>` : ''}` : ''
   const status = current || needsCache ? 'now' : 'later'
-  return step(4, prepared && !issue ? 'done' : status, t('Prepare shaders'), issue || detail, actions)
+  return step(5, prepared && !issue ? 'done' : status, t('Prepare shaders'), issue || detail, actions)
 }
 
 function pcNote(): string {
@@ -225,6 +255,7 @@ export function renderFirstRunSetup(): string {
     <ol class="setup-steps">
       ${pathStep('gameDir', true)}
       ${pathStep('larpExe', state.pathStates.gameDir.state === 'ok')}
+      ${runtimesStep()}
       ${savesStep()}
       ${shaderStep()}
     </ol>
@@ -283,6 +314,14 @@ export async function runFirstRunAction(button: HTMLButtonElement, pick: PickPat
         : state.pathStates.gameDir.state === 'ok' ? 'choose-core' : 'choose-game'
       redrawSetup(next)
     }
+    return
+  }
+  if (action === 'runtimes') {
+    runtimeError = undefined
+    const before = state.notice
+    await installRuntimeIds(selectedRuntimes().pending.map(pkg => pkg.id))
+    runtimeError = takeStepError(before)
+    redrawSetup(direct3dMissing() ? 'setup-runtimes-install' : saves ? 'setup-prepare' : 'setup-import')
     return
   }
   if (!state.ready) return
