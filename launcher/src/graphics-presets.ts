@@ -95,13 +95,14 @@ function applyPreset({ launch, settings }: GraphicsPreset, label?: string): void
   void flushSettingWrites(label)
 }
 
-function applyGraphicsPreset(id: string, fps?: string): void {
+function applyGraphicsPreset(id: string, fps?: string, extra: Values = {}): void {
   const preset = graphicsPresets().find(item => item.id === id)
   if (!preset || state.hardwarePending) return
   const label = presetOverrides().length ? preset.description : t(preset.label)
+  const settings = { ...preset.settings, ...extra }
   if (fps && !state.config.linux?.pins?.frame_rate) {
-    applyPreset({ launch: preset.launch, settings: { ...preset.settings, frame_rate: fps } }, t('{0} · {1} FPS cap', label, fps))
-  } else applyPreset(preset, label)
+    applyPreset({ launch: preset.launch, settings: { ...settings, frame_rate: fps } }, t('{0} · {1} FPS cap', label, fps))
+  } else applyPreset({ launch: preset.launch, settings }, label)
   snapshot = graphicsSnapshot()
   try { localStorage.setItem(snapshotKey, snapshot) } catch { /* session only */ }
   views.refreshSettingsViewPreservingFocus()
@@ -122,15 +123,30 @@ function upscalingPresetLabel(nvidia: boolean, mode = 'quality', generated = tru
   return nvidia ? t('DLSS Quality + DLSS FG 2× + Reflex + MFG-Unlocker') : t('FSR Quality + FSR FG 2×')
 }
 
-const goalLabels: Record<Goal, string> = { performance: 'Performance', balanced: 'Balanced', quality: 'Quality' }
+const goalLabels: Record<Goal, string> = {
+  performance: 'Performance', balanced: 'Balanced', quality: 'Quality', quiet: 'Quiet',
+  competitive: 'Competitive', cinematic: 'Cinematic', battery: 'Battery',
+}
+
+// What a goal sets beyond its preset.
+function goalSettings(goal: Goal, nvidia: boolean): Values {
+  // Reflex at its strongest: Boost also holds the card's clocks up, which is
+  // why only this goal asks for it.
+  if (goal === 'competitive') return nvidia ? { reflex: 'boost' } : {}
+  if (goal === 'cinematic') return { motion_blur: 'on', depth_of_field: 'on' }
+  return {}
+}
 
 // A goal is a preset plus the FPS cap the scanned hardware can hold with it.
 function pcTunings() {
   const presets = graphicsPresets()
-  return goals.map(goal => {
+  const nvidia = isNvidiaGpu()
+  return goals.filter(goal => goal !== 'battery' || state.hardware?.battery).map(goal => {
     const tuning = tuningFor(state.hardware, goal)
-    const preset = presets.find(item => item.id === tuning.profile)!
-    return { goal, label: goalLabels[goal], ...tuning, preset, summary: t('{0} · {1} FPS cap', t(preset.label), tuning.fps) }
+    const base = presets.find(item => item.id === tuning.profile)!
+    const extra = goalSettings(goal, nvidia)
+    const preset = { ...base, settings: { ...base.settings, ...extra } }
+    return { goal, label: goalLabels[goal], ...tuning, preset, extra, summary: t('{0} · {1} FPS cap', t(base.label), tuning.fps) }
   })
 }
 
@@ -150,7 +166,7 @@ function currentTuning() {
 function applyTuning(goal: string): void {
   const tuning = pcTunings().find(item => item.goal === goal)
   if (!tuning || state.hardwarePending) return
-  applyGraphicsPreset(tuning.profile, tuning.fps)
+  applyGraphicsPreset(tuning.profile, tuning.fps, tuning.extra)
   try { localStorage.setItem(tuningKey, goal) } catch { /* session only */ }
 }
 

@@ -81,6 +81,30 @@ pub fn detect() -> Hardware {
         vram_bytes: adapter.map(|desc| desc.DedicatedVideoMemory),
         logical_cores: std::thread::available_parallelism().map_or(1, usize::from),
         os,
+        battery: has_battery(),
+    }
+}
+
+fn has_battery() -> bool {
+    use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    let mut status = SYSTEM_POWER_STATUS::default();
+    // SAFETY: a plain query into a local structure.
+    if unsafe { GetSystemPowerStatus(&mut status) }.is_err() {
+        return false;
+    }
+    battery_flag(status.BatteryFlag)
+}
+
+/// 128 is "no system battery" and 255 "unknown status".
+fn battery_flag(flag: u8) -> bool {
+    !matches!(flag, 128 | 255)
+}
+
+#[cfg(test)]
+#[test]
+fn only_a_reported_battery_offers_the_battery_preset() {
+    for (flag, battery) in [(0, true), (1, true), (2, true), (4, true), (8, true), (9, true), (128, false), (255, false)] {
+        assert_eq!(battery_flag(flag), battery, "{flag}");
     }
 }
 

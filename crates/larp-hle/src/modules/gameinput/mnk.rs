@@ -484,6 +484,8 @@ MenuMouse = 1
 Prompts = auto
 # Set to 0 when your on-foot bindings already match the game controller layout.
 AutoPadLayout = 1
+# In menus Q is the previous tab and E the next, as in GTA V.
+MenuTabKeys = 1
 KeyboardDriving = 1
 VehicleAutoCenter = auto
 NativeActions = 1
@@ -585,6 +587,9 @@ struct Bindings {
     prompts: PromptMode,
     /// Follow the game's on-foot button layout unless the user mapped it directly.
     auto_pad_layout: bool,
+    /// In the title's menus Q presses LB and E presses RB, in place of
+    /// their own bindings.
+    menu_tab_keys: bool,
     /// 1-button Focus / Special (`LS + RS` simultaneously; default CapsLock).
     focus: Vec<u8>,
     /// Land-vehicle handbrake key (`Seat::Driver` -> `A`; default Space; yields to `X`
@@ -977,6 +982,7 @@ fn decode_bindings(file: &str) -> Result<(Bindings, bool, bool), String> {
         native_actions: NativeActionSettings::default(),
         prompts: PromptMode::default(),
         auto_pad_layout: true,
+        menu_tab_keys: true,
         focus: vec![0x14],
         handbrake: 0x20,
         land_literals: Vec::new(),
@@ -1039,6 +1045,10 @@ fn decode_bindings(file: &str) -> Result<(Bindings, bool, bool), String> {
         if out.eq_ignore_ascii_case("AutoPadLayout") || out.eq_ignore_ascii_case("auto_pad_layout") {
             b.auto_pad_layout = flag(input).ok_or_else(err)?;
             explicit_layout = true;
+            continue;
+        }
+        if out.eq_ignore_ascii_case("MenuTabKeys") || out.eq_ignore_ascii_case("menu_tab_keys") {
+            b.menu_tab_keys = flag(input).ok_or_else(err)?;
             continue;
         }
         if out.eq_ignore_ascii_case("KeyboardDriving") || out.eq_ignore_ascii_case("keyboard_driving") {
@@ -2218,6 +2228,7 @@ fn eval_pad(
         && !radial_wheel
         && !quick_nav_held
         && b.axes[0].iter().copied().any(&held);
+    let menu_tabs = b.menu_tab_keys && ui == UiMode::Menu;
     let suppress_shoulder_vk = if aiming_on_foot
         && b.native_actions.enabled
         && gameplay_controls.shoulder_bound
@@ -2248,9 +2259,18 @@ fn eval_pad(
                 && !(yaw_right_vk != 0 && vk == yaw_right_vk)
                 && !(shoot_fallback_vk != 0 && vk == shoot_fallback_vk)
                 && !(suppress_shoulder_vk != 0 && vk == suppress_shoulder_vk)
+                && !(menu_tabs && matches!(vk, b'Q' | b'E'))
                 && button_held(vk, bit)
         })
         .fold(0, |v, &(_, bit)| v | bit);
+    if menu_tabs {
+        if held(b'Q') {
+            buttons |= LEFT_SHOULDER;
+        }
+        if held(b'E') {
+            buttons |= RIGHT_SHOULDER;
+        }
+    }
 
     // Only purpose-specific vehicle actions follow the active layout. An
     // additional manual LS (e.g. nitro on Num2) remains a literal pad click.
@@ -4142,6 +4162,28 @@ mod tests {
         assert_eq!(press(0xa2, stock).buttons, LEFT_STICK);
         assert_eq!(press(2, stock).left_trigger, 1.0);
         assert_eq!(press(b'X', stock).buttons, X);
+    }
+
+    #[test]
+    fn q_and_e_switch_menu_tabs_only_in_menus_and_only_while_on() {
+        let stock = parse(DEFAULT_BINDINGS_INI).unwrap();
+        assert!(stock.menu_tab_keys);
+        let off = parse(&format!("{DEFAULT_BINDINGS_INI}\nMenuTabKeys = 0\n")).unwrap();
+        assert!(!off.menu_tab_keys);
+        assert!(parse("menu_tab_keys = maybe").is_err());
+        let press = |b: &Bindings, keys: &[u8], ui| {
+            eval_pad(b, |key| keys.contains(&key), &[], Seat::None, false, false,
+                ui, PadState::default(), 0, [0.0; 2], GameplayControls::default()).buttons
+        };
+        assert_eq!(press(&stock, &[b'Q'], UiMode::Menu), LEFT_SHOULDER);
+        assert_eq!(press(&stock, &[b'E'], UiMode::Menu), RIGHT_SHOULDER);
+        assert_eq!(press(&stock, &[b'Q', 13], UiMode::Menu), LEFT_SHOULDER | A);
+        // Tab still gives LB and the map keeps the keys' own bindings.
+        assert_eq!(press(&stock, &[0x09], UiMode::Menu), LEFT_SHOULDER);
+        for (ui, b) in [(UiMode::None, &stock), (UiMode::Map, &stock), (UiMode::Menu, &off)] {
+            assert_eq!(press(b, &[b'Q'], ui), press(b, &[b'Q'], UiMode::None), "{ui:?}");
+            assert_ne!(press(b, &[b'Q'], ui), LEFT_SHOULDER, "{ui:?}");
+        }
     }
 
     #[test]

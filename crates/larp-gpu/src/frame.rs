@@ -10,8 +10,8 @@
 //! the clock to presentation if a title paces by them.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::object::{HRESULT, S_FALSE, S_OK, This};
@@ -31,21 +31,64 @@ const SIXTIETH: Duration = Duration::from_micros(16_667);
 /// frame pacing.
 const SPIN_MARGIN: Duration = Duration::from_micros(1500);
 
+/// The least spin tail when it is sized from how late sleeps wake.
+const SPIN_LEAST: Duration = Duration::from_micros(300);
+/// Added to the worst recent lateness.
+const SPIN_SLACK_US: u32 = 200;
+/// Worst recent wake-up lateness of the limiter's sleeps, in microseconds.
+/// Each sleep takes 1/64 off it before comparing, so a spike fades in about
+/// a second at 60 FPS.
+static LATE_US: AtomicU32 = AtomicU32::new(SPIN_MARGIN.as_micros() as u32);
+
+/// `LARP_LIMITER_SPIN=adaptive`: size the spin tail from the lateness of
+/// recent sleeps (plus 0.2 ms, at least 0.3 ms, never above `SPIN_MARGIN`)
+/// instead of always spinning `SPIN_MARGIN`. Spin only covers lateness a
+/// sleep has shown, so far less CPU is burnt where the timer is accurate.
+fn adaptive_spin() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var("LARP_LIMITER_SPIN").is_ok_and(|v| v.trim().eq_ignore_ascii_case("adaptive"));
+        if on {
+            tracing::info!("frame limiter: spin tail sized from measured sleep lateness (LARP_LIMITER_SPIN=adaptive)");
+        }
+        on
+    })
+}
+
+fn spin_margin() -> Duration {
+    if !adaptive_spin() {
+        return SPIN_MARGIN;
+    }
+    margin_for_lateness(LATE_US.load(Ordering::Relaxed))
+}
+
+fn margin_for_lateness(late_us: u32) -> Duration {
+    Duration::from_micros(u64::from(late_us.saturating_add(SPIN_SLACK_US))).clamp(SPIN_LEAST, SPIN_MARGIN)
+}
+
+fn note_lateness(late: Duration) {
+    let late = u32::try_from(late.as_micros()).unwrap_or(u32::MAX);
+    let _ = LATE_US.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |worst| Some(decayed_worst(worst, late)));
+}
+
+fn decayed_worst(worst: u32, late: u32) -> u32 {
+    late.max(worst - worst / 64)
+}
+
 /// Splits a wait duration into `(coarse_sleep, spin_tail)`: sleeps up to
-/// [`SPIN_MARGIN`] before the deadline and spins the remaining tail.
-fn sleep_spin_split(wait: Duration) -> (Duration, Duration) {
+/// `margin` before the deadline and spins the remaining tail.
+fn sleep_spin_split(wait: Duration, margin: Duration) -> (Duration, Duration) {
     if wait.is_zero() {
         return (Duration::ZERO, Duration::ZERO);
     }
-    if wait > SPIN_MARGIN {
-        (wait - SPIN_MARGIN, SPIN_MARGIN)
+    if wait > margin {
+        (wait - margin, margin)
     } else {
         (Duration::ZERO, wait)
     }
 }
 
-/// Hybrid sleep + `SPIN_MARGIN` spin tail wait; returns immediately when
-/// `wait` is zero.
+/// Hybrid sleep + spin tail wait; returns immediately when `wait` is zero.
 fn sleep_then_spin(wait: Duration) {
     if wait.is_zero() {
         return;
@@ -53,13 +96,72 @@ fn sleep_then_spin(wait: Duration) {
     let Some(deadline) = Instant::now().checked_add(wait) else {
         return;
     };
-    let (coarse, _) = sleep_spin_split(wait);
+    let (coarse, _) = sleep_spin_split(wait, spin_margin());
     if !coarse.is_zero() {
+        let wake = Instant::now() + coarse;
         std::thread::sleep(coarse);
+        if adaptive_spin() {
+            note_lateness(Instant::now().saturating_duration_since(wake));
+        }
     }
     while Instant::now() < deadline {
         std::hint::spin_loop();
     }
+}
+
+/// The title's own lowest rate (its default cap is 30): every wait it times
+/// is sized for at least this long a frame.
+const QUIET_LEAST_FPS: u32 = 30;
+const QUIET_MOST_FPS: u32 = 240;
+
+/// Caps for while frames matter less. Each only ever lowers the rate.
+struct QuietCaps {
+    /// Pause menus and the front end (the title's pause flags, as
+    /// [`in_play`] reads them): `LARP_MENU_FPS`, default 60.
+    menu: Option<Duration>,
+    /// Another window has the focus, or the game is minimized:
+    /// `LARP_BACKGROUND_FPS`, default 30.
+    background: Option<Duration>,
+}
+
+/// A quiet cap's rate from its variable: 0 turns it off; others are held to
+/// 30..=240.
+fn quiet_fps(value: Option<&str>, default: u32) -> Option<u32> {
+    let fps = value.and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(default);
+    (fps != 0).then(|| fps.clamp(QUIET_LEAST_FPS, QUIET_MOST_FPS))
+}
+
+fn quiet_caps() -> &'static QuietCaps {
+    static CAPS: OnceLock<QuietCaps> = OnceLock::new();
+    CAPS.get_or_init(|| {
+        let read = |name: &str, default| quiet_fps(std::env::var(name).ok().as_deref(), default);
+        let (menu, background) = (read("LARP_MENU_FPS", 60), read("LARP_BACKGROUND_FPS", 30));
+        tracing::info!(?menu, ?background, "frame rate: caps in menus and pause, and while in the background");
+        QuietCaps { menu: menu.map(interval_for), background: background.map(interval_for) }
+    })
+}
+
+/// Whether a window of this process has the focus.
+fn foreground() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    let mut process = 0;
+    // SAFETY: plain queries; the id is written to a local.
+    unsafe {
+        let window = GetForegroundWindow();
+        if window.0.is_null() {
+            return false;
+        }
+        GetWindowThreadProcessId(window, Some(&mut process));
+    }
+    process == std::process::id()
+}
+
+/// The longest frame the quiet caps ask for now, if any applies.
+fn quiet_floor() -> Option<Duration> {
+    let caps = quiet_caps();
+    let menu = caps.menu.filter(|_| in_play() == Some(false));
+    let background = caps.background.filter(|_| !foreground());
+    menu.max(background)
 }
 
 struct Clock {
@@ -78,6 +180,10 @@ struct FrameClock {
     live: Option<(Duration, u64)>,
     mip_sample: Option<mip_limits::Sample>,
     high: HighRate,
+    /// The interval asked for last, before a quiet cap lengthens it.
+    wanted: Option<Duration>,
+    /// The quiet cap's interval while one applies.
+    floor: Option<Duration>,
 }
 
 static CLOCK: Mutex<FrameClock> = Mutex::new(FrameClock {
@@ -86,6 +192,8 @@ static CLOCK: Mutex<FrameClock> = Mutex::new(FrameClock {
     live: None,
     mip_sample: None,
     high: HighRate::NEW,
+    wanted: None,
+    floor: None,
 });
 static FRAME: AtomicU64 = AtomicU64::new(0);
 
@@ -211,9 +319,22 @@ impl FrameClock {
     }
 
     fn restart(&mut self, interval: Duration) {
+        self.wanted = Some(interval);
+        let interval = self.floor.map_or(interval, |floor| interval.max(floor));
         // A new interval starts from now, after the last tick handed out.
         let first = LAST.iter().map(|t| t.load(Ordering::Relaxed)).max().unwrap_or(0);
         self.timer = Some(Clock { start: Instant::now(), interval, first });
+    }
+
+    /// Once a frame: start or end a quiet cap. Returns whether it changed.
+    fn set_floor(&mut self, floor: Option<Duration>) -> bool {
+        if floor == self.floor {
+            return false;
+        }
+        self.floor = floor;
+        let wanted = self.wanted.or_else(|| self.timer.as_ref().map(|c| c.interval)).unwrap_or(SIXTIETH);
+        self.restart(wanted);
+        true
     }
 
     fn effective_interval_us(&self, asked_us: u32, frame: u64) -> Duration {
@@ -478,7 +599,15 @@ pub(crate) extern "system" fn wait(
         let frame = FRAME.fetch_add(1, Ordering::Relaxed) + 1;
         // The title's frame as it begins one: the origin event's new token.
         larp_tracy::frame_mark_named!("title frame (origin event)");
-        clock().check_high_rate(Instant::now());
+        let floor = quiet_floor();
+        let quieter = {
+            let mut clock = clock();
+            clock.check_high_rate(Instant::now());
+            clock.set_floor(floor).then_some(clock.timer.as_ref().map(|c| c.interval))
+        };
+        if let Some(interval) = quieter {
+            tracing::info!(?floor, ?interval, "frame rate: quiet cap changed");
+        }
         crate::host::tick();
         crate::cardmem::pressure_tick(frame);
         mip_limits::frame();
@@ -535,22 +664,15 @@ mod tests {
 
     #[test]
     fn sleep_spin_split_keeps_zero_overhead_and_caps_spin_tail_at_1500us() {
-        assert_eq!(sleep_spin_split(Duration::ZERO), (Duration::ZERO, Duration::ZERO));
+        let split = |wait| sleep_spin_split(wait, SPIN_MARGIN);
+        assert_eq!(split(Duration::ZERO), (Duration::ZERO, Duration::ZERO));
+        assert_eq!(split(Duration::from_micros(500)), (Duration::ZERO, Duration::from_micros(500)));
+        assert_eq!(split(Duration::from_micros(1500)), (Duration::ZERO, Duration::from_micros(1500)));
+        assert_eq!(split(Duration::from_micros(1501)), (Duration::from_micros(1), Duration::from_micros(1500)));
+        assert_eq!(split(SIXTIETH), (Duration::from_micros(16_667 - 1500), Duration::from_micros(1500)));
         assert_eq!(
-            sleep_spin_split(Duration::from_micros(500)),
-            (Duration::ZERO, Duration::from_micros(500))
-        );
-        assert_eq!(
-            sleep_spin_split(Duration::from_micros(1500)),
-            (Duration::ZERO, Duration::from_micros(1500))
-        );
-        assert_eq!(
-            sleep_spin_split(Duration::from_micros(1501)),
-            (Duration::from_micros(1), Duration::from_micros(1500))
-        );
-        assert_eq!(
-            sleep_spin_split(SIXTIETH),
-            (Duration::from_micros(16_667 - 1500), Duration::from_micros(1500))
+            sleep_spin_split(SIXTIETH, Duration::from_micros(700)),
+            (Duration::from_micros(16_667 - 700), Duration::from_micros(700))
         );
 
         let t0 = Instant::now();
@@ -558,6 +680,61 @@ mod tests {
         assert!(t0.elapsed() < Duration::from_millis(5));
 
         sleep_then_spin(Duration::MAX);
+    }
+
+    #[test]
+    fn the_adaptive_spin_covers_recent_lateness_within_bounds() {
+        assert_eq!(margin_for_lateness(0), SPIN_LEAST);
+        assert_eq!(margin_for_lateness(500), Duration::from_micros(700));
+        assert_eq!(margin_for_lateness(5_000), SPIN_MARGIN);
+        assert_eq!(margin_for_lateness(u32::MAX), SPIN_MARGIN);
+        // A late wake-up counts at once; it fades by 1/64 a sleep.
+        assert_eq!(decayed_worst(500, 900), 900);
+        assert_eq!(decayed_worst(1_280, 0), 1_260);
+        let mut worst = 1_500;
+        for _ in 0..200 {
+            worst = decayed_worst(worst, 450);
+        }
+        assert_eq!(worst, 450);
+    }
+
+    #[test]
+    fn quiet_caps_read_their_variable_and_stay_in_range() {
+        assert_eq!(quiet_fps(None, 60), Some(60));
+        assert_eq!(quiet_fps(Some(" 45 "), 60), Some(45));
+        assert_eq!(quiet_fps(Some("0"), 60), None);
+        assert_eq!(quiet_fps(Some("10"), 60), Some(QUIET_LEAST_FPS));
+        assert_eq!(quiet_fps(Some("1000"), 60), Some(QUIET_MOST_FPS));
+        assert_eq!(quiet_fps(Some("fast"), 30), Some(30));
+    }
+
+    #[test]
+    fn a_quiet_cap_only_lengthens_frames_and_lifts_back_to_the_cap_asked_for() {
+        set_engine_clock(test_engine_clock);
+        let interval = |clock: &FrameClock| clock.timer.as_ref().unwrap().interval;
+        let mut clock = FrameClock::default();
+        clock.apply(Some(120), None, 10);
+        assert_eq!(interval(&clock), Duration::from_micros(8_333));
+        assert!(clock.set_floor(Some(SIXTIETH)));
+        assert_eq!(interval(&clock), SIXTIETH);
+        assert!(!clock.set_floor(Some(SIXTIETH)));
+        // A cap changed in the pause menu applies once the menu closes.
+        clock.apply(Some(90), None, 20);
+        assert_eq!(interval(&clock), SIXTIETH);
+        assert!(clock.set_floor(None));
+        assert_eq!(interval(&clock), Duration::from_micros(11_111));
+        // Slower than the quiet cap already: left alone.
+        clock.apply(Some(30), None, 30);
+        clock.set_floor(Some(SIXTIETH));
+        assert_eq!(interval(&clock), Duration::from_micros(33_333));
+        clock.set_floor(None);
+        assert_eq!(interval(&clock), Duration::from_micros(33_333));
+        // Before the title set any interval: the console's sixtieth.
+        let mut fresh = FrameClock::default();
+        fresh.set_floor(Some(interval_for(30)));
+        assert_eq!(interval(&fresh), Duration::from_micros(33_333));
+        fresh.set_floor(None);
+        assert_eq!(interval(&fresh), SIXTIETH);
     }
 
     #[test]

@@ -293,6 +293,7 @@ mod tests {
             logical_cores: 8,
             os: String::new(),
             driver: None,
+            battery: false,
         }
     }
 

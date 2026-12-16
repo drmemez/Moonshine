@@ -102,7 +102,7 @@ Today's flight keys (Q E yaw, A D roll, Shift Ctrl pitch) suit a keyboard withou
 | Navigate | Arrows, W A S D (R) | Arrows (D-pad), W A S D (left stick) | same |
 | Accept | Enter, left mouse (R) | Enter (A), left mouse (menu mouse) | same |
 | Back | Esc, Backspace, right mouse (R) | Backspace (B), right mouse (menu mouse), Esc | check |
-| Previous, next tab | Q, E (Cfx: INPUT_FRONTEND_LB, _RB); mouse side buttons | Tab and Mouse4 (LB), Q and Mouse5 (RB), E is D-pad right | proposed: in menus only, Q gives LB and E gives RB, as in GTA V. Today Q moves to the next tab, not the previous one. |
+| Previous, next tab | Q, E (Cfx: INPUT_FRONTEND_LB, _RB); mouse side buttons | Tab and Mouse4 (LB), Q and Mouse5 (RB), E is D-pad right | done: in menus Q gives LB and E gives RB, as in GTA V (Keybinds > GTA V Menu Tabs, `MenuTabKeys`, on by default). Upstream's Q moved to the next tab. Needs menu mouse on (the default). |
 
 ## Actions with no GTA V equivalent
 

@@ -53,6 +53,10 @@ export interface LaunchOptions {
   prepareMode: 'full' | 'balanced' | 'fast'
   perfOverlay: boolean
   hidePipelineBanner: boolean
+  menuFps: number
+  backgroundFps: number
+  frameQueue: number
+  keepPipelines: 'off' | 'base' | 'all'
   autoMinimize: boolean
   gameLanguage: string
   ultrawide: boolean
@@ -173,6 +177,8 @@ export interface Hardware {
   vramBytes: number | null
   logicalCores: number
   os: string
+  /** The system reports a battery (a laptop or handheld). */
+  battery?: boolean
 }
 
 export interface ProcessStatus {
@@ -235,6 +241,7 @@ export interface Bindings {
   vehicleAutoCenter: AutoCenterMode
   nativeActions: boolean
   autoPadLayout: boolean
+  menuTabKeys: boolean
   wheelWeaponSwitch: boolean
   sprintMode: SprintMode
   keys: Record<string, string[]>

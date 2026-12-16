@@ -1,10 +1,11 @@
 import type { Hardware } from './types'
 
-export type Goal = 'performance' | 'balanced' | 'quality'
+export type Goal = 'performance' | 'balanced' | 'quality' | 'quiet' | 'competitive' | 'cinematic' | 'battery'
 export type Profile = 'low' | 'medium' | 'high' | 'ultra'
 export interface Tuning { profile: Profile; fps: string }
 
-export const goals: readonly Goal[] = ['performance', 'balanced', 'quality']
+// Battery is offered only where the scan found one.
+export const goals: readonly Goal[] = ['performance', 'balanced', 'quality', 'quiet', 'competitive', 'cinematic', 'battery']
 
 // Rough raster classes, newest first within each. Anything not listed falls
 // back to its video memory. 3 enthusiast, 2 high end, 1 mainstream, 0 entry.
@@ -56,17 +57,32 @@ const goalProfiles: Record<Goal, Profile[]> = {
   performance: ['low', 'low', 'medium', 'high'],
   balanced: ['low', 'medium', 'high', 'high'],
   quality: ['medium', 'high', 'ultra', 'ultra'],
+  // A step under Balanced at 60: the card idles part of every frame.
+  quiet: ['low', 'low', 'medium', 'high'],
+  competitive: ['low', 'low', 'low', 'medium'],
+  cinematic: ['medium', 'high', 'ultra', 'ultra'],
+  battery: ['low', 'low', 'low', 'low'],
 }
 const goalCaps: Record<Goal, number[]> = {
   performance: [60, 90, 120],
   balanced: [60, 60, 90],
   quality: [60, 60, 60],
+  quiet: [60, 60, 60],
+  competitive: [60, 90, 120],
+  cinematic: [60, 60, 60],
+  battery: [40, 40, 40],
 }
 const gpuCaps = [60, 90, 120, 120]
+// Goals that keep their look on a weaker card by holding a lower cap.
+const lowCaps: Partial<Record<Goal, number[]>> = {
+  quiet: [40, 60, 60, 60],
+  cinematic: [30, 30, 60, 60],
+  battery: [30, 30, 40, 40],
+}
 
 export function tuningFor(hw: Hardware | undefined, goal: Goal): Tuning {
   const gpu = gpuTier(hw)
-  const fps = Math.min(goalCaps[goal][cpuTier(hw)], gpuCaps[gpu])
+  const fps = Math.min(goalCaps[goal][cpuTier(hw)], gpuCaps[gpu], lowCaps[goal]?.[gpu] ?? Infinity)
   return { profile: goalProfiles[goal][gpu], fps: String(fps) }
 }
 

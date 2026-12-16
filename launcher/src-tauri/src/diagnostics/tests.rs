@@ -10,6 +10,7 @@ fn hardware_fixture() -> hardware::Hardware {
         vendor_id: None,
         vram_bytes: Some(8 << 30),
         logical_cores: 8,
+        battery: false,
     }
 }
 
@@ -53,8 +54,11 @@ fn fit_stamp_uses_saved_features_and_is_quiet_with_headroom() {
         .unwrap();
     let parsed: serde_json::Value = serde_json::from_str(json).unwrap();
     assert_eq!(parsed["configFit"]["verdict"], "over");
+    assert!(over.contains("Logical cores: 8\nBattery: no\n"));
     hw.vram_bytes = Some(16 << 30);
+    hw.battery = true;
     let fits = build(&config, &hw);
+    assert!(fits.contains("Battery: yes\n"));
     assert!(!fits.contains("Config fit:"));
     assert!(fits.contains("\"verdict\":\"fits\""));
 

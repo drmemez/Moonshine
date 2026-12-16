@@ -13,6 +13,10 @@ pub struct Hardware {
     pub logical_cores: usize,
     pub os: String,
     pub driver: Option<String>,
+    /// The system reports a battery (a laptop or handheld): the launcher
+    /// offers its Battery preset.
+    #[serde(default)]
+    pub battery: bool,
 }
 
 pub(crate) fn architecture(name: Option<&str>) -> String {
@@ -126,6 +130,7 @@ mod tests {
                 logical_cores: 8,
                 os: "Windows".into(),
                 driver: None,
+                battery: false,
             };
             let json = serde_json::to_value(hardware).unwrap();
             assert_eq!(json["gpu"].as_str(), name);

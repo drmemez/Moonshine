@@ -116,6 +116,8 @@ pub struct Bindings {
     pub vehicle_auto_center: String,
     pub native_actions: bool,
     pub auto_pad_layout: bool,
+    /// In menus Q is the previous tab and E the next, as in GTA V.
+    pub menu_tab_keys: bool,
     pub wheel_weapon_switch: bool,
     pub sprint_mode: String,
     pub keys: BTreeMap<String, Vec<String>>,
@@ -184,6 +186,7 @@ impl Default for Bindings {
             vehicle_auto_center: "auto".to_owned(),
             native_actions: true,
             auto_pad_layout: true,
+            menu_tab_keys: true,
             wheel_weapon_switch: true,
             sprint_mode: "tap".to_owned(),
             keys,
@@ -474,6 +477,7 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
         vehicle_auto_center: defaults.vehicle_auto_center.clone(),
         native_actions: defaults.native_actions,
         auto_pad_layout: defaults.auto_pad_layout,
+        menu_tab_keys: defaults.menu_tab_keys,
         wheel_weapon_switch: defaults.wheel_weapon_switch,
         sprint_mode: "tap".to_owned(),
         keys: ACTION_KEYS
@@ -565,6 +569,11 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
         if key.eq_ignore_ascii_case("NativeActions") || key.eq_ignore_ascii_case("native_actions") {
             b.native_actions = parse_flag(val)
                 .with_context(|| format!("bindings.ini line {line_no}: invalid NativeActions"))?;
+            continue;
+        }
+        if key.eq_ignore_ascii_case("MenuTabKeys") || key.eq_ignore_ascii_case("menu_tab_keys") {
+            b.menu_tab_keys = parse_flag(val)
+                .with_context(|| format!("bindings.ini line {line_no}: invalid MenuTabKeys"))?;
             continue;
         }
         if key.eq_ignore_ascii_case("WheelWeaponSwitch") || key.eq_ignore_ascii_case("wheel_weapon_switch") {
@@ -737,6 +746,7 @@ pub fn format_ini(b: &Bindings) -> String {
     out.push_str(&format!("VehicleAutoCenter = {}\n", b.vehicle_auto_center));
     out.push_str(&format!("NativeActions = {}\n", u8::from(b.native_actions)));
     out.push_str(&format!("AutoPadLayout = {}\n", u8::from(b.auto_pad_layout)));
+    out.push_str(&format!("MenuTabKeys = {}\n", u8::from(b.menu_tab_keys)));
     out.push_str(&format!("WheelWeaponSwitch = {}\n", u8::from(b.wheel_weapon_switch)));
 
     let write_action = |out: &mut String, action: &str, write_none: bool| {
@@ -915,6 +925,7 @@ mod tests {
         assert!(text.contains("VehicleAutoCenter = auto"));
         assert!(text.contains("NativeActions = 1"));
         assert!(text.contains("AutoPadLayout = 1"));
+        assert!(text.contains("MenuTabKeys = 1"));
         assert!(text.contains("WheelWeaponSwitch = 1"));
         assert!(text.contains("Sprint = none"));
         assert!(text.contains("A = Shift, Enter"));
@@ -1171,7 +1182,7 @@ mod tests {
     #[test]
     fn legacy_aliases_preserve_overrides_and_unbound_actions() {
         let legacy = "keyboard_driving = off\nvehicle_auto_center = never\n\
-                      native_actions = no\nwheel_weapon_switch = 0\n\
+                      native_actions = no\nwheel_weapon_switch = 0\nmenu_tab_keys = off\n\
                       YawLeft = Q\nAircraftYawLeft = Z\nright_stick_mouse = none\n\
                       Focus = CapsLock\nFocus = Mouse4\n";
         let parsed = parse(legacy).unwrap();
@@ -1179,6 +1190,7 @@ mod tests {
         assert_eq!(parsed.vehicle_auto_center, "off");
         assert!(!parsed.native_actions);
         assert!(!parsed.wheel_weapon_switch);
+        assert!(!parsed.menu_tab_keys);
         assert_eq!(parsed.keys["AircraftYawLeft"], vec!["Z"]);
         assert!(parsed.keys["RightStickMouse"].is_empty());
         assert_eq!(parsed.keys["Focus"], vec!["CapsLock", "Mouse4"]);

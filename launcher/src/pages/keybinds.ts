@@ -465,6 +465,9 @@ function renderKeybindsTab(): string {
 
         ${renderBindingSwitch(autoPadLayoutControl.key, autoPadLayoutControl.label, autoPadLayoutControl.description)}
 
+        ${renderBindingSwitch('menuTabKeys', 'GTA V Menu Tabs',
+          'In menus, Q goes to the previous tab and E to the next, as in GTA V.')}
+
         ${renderBindingSwitch('wheelWeaponSwitch', 'Scroll-Wheel Weapon Switch',
           'Scroll wheel cycles weapons on foot and items inside the Weapon Wheel (Map zoom and Menus unaffected).')}
 
@@ -545,6 +548,7 @@ function handleBindingChange(target: HTMLInputElement | HTMLSelectElement): bool
       | 'keyboardDriving'
       | 'nativeActions'
       | 'autoPadLayout'
+      | 'menuTabKeys'
       | 'wheelWeaponSwitch'
     state.bindingsState[key] = (target as HTMLInputElement).checked
     void persistBindings(t('Saved'))

@@ -208,7 +208,7 @@ fn report(
     let runtime = runtime_version(build.as_deref(), launcher_build, version);
     let mut text = format!(
         "VODKA diagnostics\nLauncher {version} (build {launcher_build})\nRuntime {runtime} (build {})\n\
-         OS: {}\nGPU: {}\nVRAM (MiB): {}\nDriver: {}\nLogical cores: {}\n",
+         OS: {}\nGPU: {}\nVRAM (MiB): {}\nDriver: {}\nLogical cores: {}\nBattery: {}\n",
         build.as_deref().unwrap_or(UNKNOWN),
         scrub.line(&hw.os),
         scrub.line(hw.gpu.as_deref().unwrap_or(UNKNOWN)),
@@ -218,6 +218,7 @@ fn report(
             .unwrap_or(UNKNOWN),
         hw.driver.as_deref().unwrap_or(UNKNOWN),
         hw.logical_cores,
+        if hw.battery { "yes" } else { "no" },
     );
     // Never serialize Config or free-form paths. Launch choice strings must
     // pass the same allow-lists as Play. settings::load returns known choices.
@@ -277,6 +278,7 @@ fn report(
             "vsync": opt.vsync, "allowTearing": opt.allow_tearing, "ultrawide": opt.ultrawide,
             "mipBias": opt.mip_bias, "streamBudget": opt.stream_budget, "cardBudget": opt.card_budget,
             "keptMipsMb": opt.kept_mips_mb, "subrenderWorkers": opt.subrender_workers,
+            "menuFps": opt.menu_fps, "backgroundFps": opt.background_fps, "frameQueue": opt.frame_queue, "keepPipelines": opt.keep_pipelines,
         });
         let _ = writeln!(text, "Current launch settings: {launch}");
     } else {

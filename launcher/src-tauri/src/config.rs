@@ -96,6 +96,16 @@ pub struct LaunchOptions {
     pub prepare_mode: String,
     pub perf_overlay: bool,
     pub hide_pipeline_banner: bool,
+    /// Most frames a second in menus, pause and loading; 0 is no extra cap.
+    pub menu_fps: u32,
+    /// Most frames a second while the game is not the focused window.
+    pub background_fps: u32,
+    /// Presented frames the card may still be working on when a game tick
+    /// starts, where Reflex is off; 0 leaves DXGI's own queue.
+    pub frame_queue: u8,
+    /// Graphics pipelines built at startup that stay in RAM instead of
+    /// being rebuilt at first draw: off, base, or all (with quad variants).
+    pub keep_pipelines: String,
     pub auto_minimize: bool,
     pub game_language: String,
     pub ultrawide: bool,
@@ -138,6 +148,10 @@ impl Default for LaunchOptions {
             prepare_mode: "full".into(),
             perf_overlay: false,
             hide_pipeline_banner: false,
+            menu_fps: 60,
+            background_fps: 30,
+            frame_queue: 0,
+            keep_pipelines: "off".into(),
             auto_minimize: true,
             game_language: "auto".into(),
             ultrawide: false,
@@ -177,6 +191,16 @@ impl Default for Theme {
 }
 
 pub(crate) use crate::platform::system_language;
+
+fn keep_pipelines_valid(mode: &str) -> bool {
+    matches!(mode, "off" | "base" | "all")
+}
+
+/// The runtime holds these caps to 30..=240 and reads 0 as off.
+fn quiet_fps_valid(fps: u32) -> bool {
+    matches!(fps, 0 | 30..=240)
+}
+
 fn default_language() -> String {
     "auto".into()
 }
@@ -252,6 +276,20 @@ impl Config {
                 let workers = config.launch.subrender_workers;
                 if workers != 0 && !(5..=8).contains(&workers) {
                     config.launch.subrender_workers = workers.clamp(5, 8);
+                    dirty = true;
+                }
+                for (fps, default) in [(&mut config.launch.menu_fps, 60), (&mut config.launch.background_fps, 30)] {
+                    if !quiet_fps_valid(*fps) {
+                        *fps = default;
+                        dirty = true;
+                    }
+                }
+                if config.launch.frame_queue > 2 {
+                    config.launch.frame_queue = 0;
+                    dirty = true;
+                }
+                if !keep_pipelines_valid(&config.launch.keep_pipelines) {
+                    config.launch.keep_pipelines = "off".into();
                     dirty = true;
                 }
                 if config.launch.rt != "hardware" {
@@ -351,6 +389,15 @@ impl Config {
         ensure!(
             matches!(options.subrender_workers, 0 | 5..=8),
             "Choose Auto to match your CPU or select 5 to 8 rendering threads."
+        );
+        ensure!(
+            quiet_fps_valid(options.menu_fps) && quiet_fps_valid(options.background_fps),
+            "Choose Off or a frame-rate cap from 30 to 240."
+        );
+        ensure!(options.frame_queue <= 2, "Choose Off, 1 or 2 frames.");
+        ensure!(
+            keep_pipelines_valid(&options.keep_pipelines),
+            "Choose Off, Base or All for kept pipelines."
         );
         for (label, value) in [
             ("Stream budget", options.stream_budget),
@@ -650,6 +697,31 @@ mod tests {
         let loaded = Config::load(dir.path()).unwrap();
         assert_eq!(loaded.language, "de");
         assert_eq!(loaded.launch.console, "series-x");
+    }
+
+    #[test]
+    fn kept_pipelines_default_off_and_bad_saved_values_fall_back() {
+        let mut config: Config = serde_json::from_str(r#"{"launch": {}}"#).unwrap();
+        assert_eq!(config.launch.keep_pipelines, "off");
+        for mode in ["off", "base", "all"] {
+            config.launch.keep_pipelines = mode.into();
+            config.validate().unwrap();
+        }
+        config.launch.keep_pipelines = "1".into();
+        assert_eq!(
+            config.validate().unwrap_err().to_string(),
+            "Choose Off, Base or All for kept pipelines."
+        );
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join("launcher-config.json"),
+            r#"{"launch": {"keepPipelines": "everything", "frameQueue": 9, "menuFps": 7}}"#,
+        )
+        .unwrap();
+        let loaded = Config::load(dir.path()).unwrap();
+        assert_eq!(loaded.launch.keep_pipelines, "off");
+        assert_eq!(loaded.launch.frame_queue, 0);
+        assert_eq!(loaded.launch.menu_fps, 60);
     }
 
     #[test]

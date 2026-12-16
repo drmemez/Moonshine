@@ -12,9 +12,10 @@ const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGr
   'matchesPreset', 'graphicsSnapshot', 'settingValue', 'formatChoiceLabel', 'beginPreparation', 'finishPreparation',
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',
-  'requestPlayAfterFocus', 'renderFactsBarInner', 'applyTuning', 'pcTunings', 'currentTuning', 'tuningFor', 'gpuTier', 'cpuTier', 'byName', 'gib']
+  'requestPlayAfterFocus', 'renderFactsBarInner', 'applyTuning', 'pcTunings', 'currentTuning', 'tuningFor', 'gpuTier', 'cpuTier', 'byName', 'gib',
+  'goalSettings']
 const variables = ['TITLE_CASE', 'profiles', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart',
-  'goalLabels', 'goals', 'goalProfiles', 'goalCaps', 'gpuCaps', 'nvidiaTiers', 'amdTiers', 'intelTiers', 'tuningKey']
+  'goalLabels', 'goals', 'goalProfiles', 'goalCaps', 'gpuCaps', 'lowCaps', 'nvidiaTiers', 'amdTiers', 'intelTiers', 'tuningKey']
 const parts = statements.filter(node =>
   (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) ||
   (ts.isVariableStatement(node) && variables.includes(node.declarationList.declarations[0].name.getText())))
@@ -79,7 +80,7 @@ test('a scanned goal applies its preset and cap in one batch and reads back unti
   const s = fixture()
   s.hardware = { gpu: 'NVIDIA GeForce RTX 5080', vramBytes: 16 * 2 ** 30, logicalCores: 32 }
   assert.equal(s.pcTunings().map(item => `${item.goal}:${item.profile}@${item.fps}`).join(' '),
-    'performance:high@120 balanced:high@90 quality:ultra@60')
+    'performance:high@120 balanced:high@90 quality:ultra@60 quiet:high@60 competitive:medium@120 cinematic:ultra@60')
   assert.equal(s.currentTuning(), undefined)
   s.applyTuning('balanced')
   const [config, batch] = s.writes.splice(0)
@@ -108,7 +109,7 @@ test('when two goals come to the same settings the picked one is shown, and a pi
   s.localStorage = { getItem: key => stored[key] ?? null, setItem: (key, value) => { stored[key] = String(value) } }
   s.hardware = { gpu: 'NVIDIA GeForce GTX 1660', vramBytes: 6 * 2 ** 30, logicalCores: 8 }
   assert.equal(s.pcTunings().map(item => `${item.goal}:${item.profile}@${item.fps}`).join(' '),
-    'performance:low@60 balanced:low@60 quality:medium@60')
+    'performance:low@60 balanced:low@60 quality:medium@60 quiet:low@40 competitive:low@60 cinematic:medium@30')
   s.applyTuning('balanced')
   assert.equal(s.currentTuning().goal, 'balanced')
   s.applyTuning('performance')
@@ -118,6 +119,35 @@ test('when two goals come to the same settings the picked one is shown, and a pi
   s.applyTuning('quality')
   assert.equal(s.writes.at(-1).frame_rate, undefined)
   assert.equal(s.currentTuning().goal, 'quality')
+})
+
+test('battery shows only on a PC with one, and competitive and cinematic set their own extras', () => {
+  for (const nvidia of [true, false]) {
+    const s = fixture(nvidia)
+    const stored = {}
+    s.localStorage = { getItem: key => stored[key] ?? null, setItem: (key, value) => { stored[key] = String(value) } }
+    s.hardware = { gpu: 'NVIDIA GeForce RTX 4070 Laptop GPU', vramBytes: 8 * 2 ** 30, logicalCores: 16 }
+    assert.ok(!s.pcTunings().some(item => item.goal === 'battery'))
+    s.hardware.battery = true
+    assert.equal(s.pcTunings().find(item => item.goal === 'battery').fps, '30')
+    s.applyTuning('battery')
+    assert.equal(s.writes.splice(0).at(-1).frame_rate, '30')
+    assert.equal(s.currentTuning().goal, 'battery')
+    s.applyTuning('competitive')
+    const competitive = s.writes.splice(0).at(-1)
+    assert.equal(competitive.reflex, nvidia ? 'boost' : undefined)
+    assert.equal(competitive.motion_blur, 'off')
+    assert.equal(competitive.frame_generation, 'off')
+    assert.equal(s.currentTuning().goal, 'competitive')
+    s.applyTuning('cinematic')
+    const cinematic = s.writes.splice(0).at(-1)
+    assert.equal(cinematic.motion_blur, 'on')
+    assert.equal(cinematic.depth_of_field, 'on')
+    assert.equal(cinematic.reflex, nvidia ? 'on' : undefined)
+    assert.equal(s.currentTuning().goal, 'cinematic')
+    s.values.motion_blur = 'off'
+    assert.equal(s.currentTuning(), undefined)
+  }
 })
 
 test('individual changes clear the preset and the Settings shortcut remains limited to upscaling', () => {

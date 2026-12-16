@@ -114,6 +114,7 @@ fn linux_facts_skip_connectors_and_exclude_unrelated_device_fields() {
         logical_cores: 4,
         os: "linux".into(),
         driver: None,
+        battery: false,
     };
     describe(&mut hw, root, "");
     assert!(hw.gpu.is_none());
@@ -148,6 +149,7 @@ fn probe() -> (Hardware, usize) {
         vram_bytes: None,
         logical_cores: std::thread::available_parallelism().map_or(1, usize::from),
         os: std::env::consts::OS.to_owned(),
+        battery: has_battery(Path::new("/")),
     };
     let root = Path::new("/");
     let mut count = describe(&mut hardware, root, "");
@@ -182,6 +184,37 @@ fn probe() -> (Hardware, usize) {
     (hardware, count)
 }
 
+/// A system battery: a power supply of type Battery that is not a
+/// peripheral's (a mouse or a pad reports `scope` Device).
+fn has_battery(root: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(root.join("sys/class/power_supply")) else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        let read = |name: &str| fs::read_to_string(entry.path().join(name)).unwrap_or_default();
+        read("type").trim() == "Battery" && read("scope").trim() != "Device"
+    })
+}
+
+#[test]
+fn a_battery_is_the_system_s_own_not_a_peripheral_s() {
+    let t = tempfile::tempdir().unwrap();
+    assert!(!has_battery(t.path()));
+    let supply = |name: &str, kind: &str, scope: Option<&str>| {
+        let d = t.path().join("sys/class/power_supply").join(name);
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("type"), format!("{kind}\n")).unwrap();
+        if let Some(scope) = scope {
+            fs::write(d.join("scope"), format!("{scope}\n")).unwrap();
+        }
+    };
+    supply("AC", "Mains", None);
+    supply("hidpp_battery_0", "Battery", Some("Device"));
+    assert!(!has_battery(t.path()));
+    supply("BAT1", "Battery", None);
+    assert!(has_battery(t.path()));
+}
+
 #[cfg(target_os = "linux")]
 pub(super) fn cached() -> &'static (Hardware, usize) {
     static CACHE: std::sync::OnceLock<(Hardware, usize)> = std::sync::OnceLock::new();
@@ -210,6 +243,7 @@ fn vram_is_correlated_by_pci_address() {
         logical_cores: 1,
         os: String::new(),
         driver: None,
+        battery: false,
     };
     assert_eq!(
         describe(

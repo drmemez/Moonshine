@@ -83,6 +83,10 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_SUBRENDER_WORKERS",
     "LARP_LAZY_PIPELINES",
     "LARP_PERF_OVERLAY",
+    "LARP_MENU_FPS",
+    "LARP_BACKGROUND_FPS",
+    "LARP_FRAME_QUEUE",
+    "LARP_KEEP_GRAPHICS_PIPELINES",
     "LARP_HIDE_PIPELINE_BANNER",
     "LARP_GAME_LANGUAGE",
     "LARP_ULTRAWIDE",
@@ -418,7 +422,15 @@ pub(super) fn build(
         .env(
             "LARP_PERF_OVERLAY",
             if launch.perf_overlay { "1" } else { "0" },
-        );
+        )
+        .env("LARP_MENU_FPS", launch.menu_fps.to_string())
+        .env("LARP_BACKGROUND_FPS", launch.background_fps.to_string());
+    if launch.frame_queue > 0 {
+        child.env("LARP_FRAME_QUEUE", launch.frame_queue.to_string());
+    }
+    if launch.keep_pipelines != "off" {
+        child.env("LARP_KEEP_GRAPHICS_PIPELINES", &launch.keep_pipelines);
+    }
     if launch.hide_pipeline_banner {
         child.env("LARP_HIDE_PIPELINE_BANNER", "1");
     }

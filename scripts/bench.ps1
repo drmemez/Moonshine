@@ -172,11 +172,25 @@ function Get-ProcessStats([string]$run) {
     }
 }
 
+# What the guard for caps above 60 did, from the game's log lines.
+function Get-GuardNote([string]$run) {
+    $path = Join-Path $run 'game.log'
+    if (-not (Test-Path -LiteralPath $path)) { return 'not known (no game log)' }
+    $ahead = @(Select-String -LiteralPath $path -SimpleMatch 'the engine clock ran ahead of the wall clock').Count
+    $held = Select-String -LiteralPath $path -SimpleMatch 'held at 60 until the cap changes' | Select-Object -First 1
+    $off = Select-String -LiteralPath $path -SimpleMatch 'LARP_HIGH_RATE_GUARD=0' -Quiet
+    if ($held) { return "held the cap at 60 (log: $($held.Line.Substring(0, [Math]::Min(27, $held.Line.Length))))" }
+    if ($off) { return "off for this run; the game clock ran ahead in $ahead one-second windows" }
+    if ($ahead -gt 0) { return "never held the cap; the game clock ran ahead in $ahead one-second windows" }
+    return 'never held the cap'
+}
+
 function Write-Summary([string]$run) {
     $frames = Get-FrameStats $run
     $gpu = Get-GpuStats $run
     $cpu = Get-CpuStats $run
     $proc = Get-ProcessStats $run
+    $guard = Get-GuardNote $run
 
     # Which part of the PC set the pace: the cap, the GPU (busy 95% or more of the time), or else the CPU side.
     $bound = if ($frames.cap_limited_share -ge 0.5) { 'cap (the frame limiter waited on most frames)' }
@@ -192,6 +206,7 @@ function Write-Summary([string]$run) {
         cpu = $cpu
         process = $proc
         limited_by = $bound
+        guard_above_60 = $guard
         fps_per_gpu_watt = $perWatt
     }
     $summary | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $run 'summary.json') -Encoding UTF8
@@ -215,7 +230,8 @@ function Write-Summary([string]$run) {
         "| Frames waiting on pipelines | $($f.frames_waiting_on_pipelines) |",
         "| Translation prep per frame (median) | $(Format-Number $f.prep_ms_median 2) ms |",
         "| Draws per frame (median) | $(Format-Number $f.draws_median 0) |",
-        "| Limited by | $bound |"
+        "| Limited by | $bound |",
+        "| Guard for caps above 60 | $guard |"
     )
     if ($gpu) {
         $lines += @(

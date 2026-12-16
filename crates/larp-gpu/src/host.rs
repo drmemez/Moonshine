@@ -10627,6 +10627,7 @@ impl Host {
         if last > 0 {
             FINISHED.store(last, Ordering::Release);
             presents_landed(last);
+            crate::framequeue::landed();
         }
         self.log_messages();
         {
@@ -12209,6 +12210,7 @@ impl Host {
         cut_executed.fire();
         crate::cardzones::layers_unread();
         FINISHED.store(this_submission, Ordering::Release);
+        crate::framequeue::landed();
         let gpu = prepared.elapsed();
         let prep_us = (prepared - started).as_micros() as u64;
         let gpu_us = gpu.as_micros() as u64;
@@ -16121,6 +16123,7 @@ impl Meter {
             self.intervals_line();
             crate::submitahead::line(frames);
             crate::reflex::line();
+            crate::framequeue::line();
             #[cfg(feature = "diagnostics")]
             crate::descriptor::makings_line();
             #[cfg(feature = "diagnostics")]
@@ -16559,6 +16562,7 @@ impl Host {
                     0
                 }
             };
+            crate::framequeue::presented(flown);
             #[cfg(feature = "diagnostics")]
             crate::passrec::rows_sent(rows, flown);
             if let Some(panel) = overlay {
