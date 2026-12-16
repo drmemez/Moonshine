@@ -1602,6 +1602,7 @@ export default {
   "Preset": "畫質預設",
   "Press F9 in game for the performance overlay.": "在遊戲中按 F9 顯示效能覆蓋層。",
   "Reflex and MFG-Unlocker on": "已開啟 Reflex 和 MFG-Unlocker",
+  "Reflex on": "已開啟 Reflex",
   "Runtimes verified": "執行環境已驗證",
   "Shaders ready": "著色器已就緒",
   "Shaders · Preparing": "著色器 · 正在預先編譯",
@@ -1616,5 +1617,14 @@ export default {
   "You're up to date": "已是最新版本",
   "Your settings, saves and shader cache are kept.": "設定、存檔和著色器快取都會保留。",
   "{0} {1} + {0} FG 2×": "{0} {1}模式 + {0} 2× 影格生成",
-  "{0} · {1} video memory": "{0} · {1} 顯示記憶體"
+  "{0} {1} · native frames": "{0} {1}模式 · 原生影格",
+  "{0} · {1} video memory": "{0} · {1} 顯示記憶體",
+  "Tuned for this PC": "依此電腦調校",
+  "How should it run?": "希望如何執行?",
+  "{0} GB": "{0} GB",
+  "{0} · {1} FPS cap": "{0} · {1} FPS 上限",
+  "Custom": "自訂",
+  "held at 60 FPS": "固定在 60 FPS",
+  "{0} FPS cap holding": "{0} FPS 上限維持中",
+  "The game ran fast above 60 FPS, so the cap was held at 60 for this session.": "超過 60 FPS 時遊戲執行過快,本次工作階段已固定在 60。"
 } satisfies Record<string, string>

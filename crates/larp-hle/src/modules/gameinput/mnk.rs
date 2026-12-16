@@ -72,7 +72,7 @@ pub(crate) fn is_mouse_button(vk: u8) -> bool {
     matches!(vk, 1 | 2 | 4..=6)
 }
 
-// Keep down edges separately for the 8 ms pad poll and the title's native
+// Keep down edges separately for the pad poll and the title's native
 // vehicle aim update. A release between reads only clears the held bit.
 const PAD_PRESS: u32 = 8;
 const AIM_PRESS: u32 = 16;
@@ -221,8 +221,9 @@ const WHEEL_DELTA: i32 = 120;
 /// A notch presses its key this long, then lets go this long.
 const WHEEL_PULSE_MS: u64 = 70;
 const WHEEL_GAP_MS: u64 = 40;
-/// Notches waiting, at most.
-const WHEEL_QUEUE_MAX: usize = 16;
+/// Notches waiting, at most: each takes 110 ms, and a fast flick past a
+/// few weapons should not keep switching after the wheel stops.
+const WHEEL_QUEUE_MAX: usize = 3;
 
 /// Wheel deltas as presses: each whole notch one short press, one after
 /// another.
@@ -245,6 +246,9 @@ impl Wheel {
         }
         self.rest = self.rest.saturating_add(delta);
         let key = if self.rest > 0 { WHEEL_UP } else { WHEEL_DOWN };
+        if self.rest.abs() >= WHEEL_DELTA {
+            self.queue.retain(|&queued| queued == key);
+        }
         let n = (self.rest / WHEEL_DELTA).unsigned_abs() as usize;
         self.rest %= WHEEL_DELTA;
         for _ in 0..n {
@@ -441,7 +445,7 @@ pub(crate) const CONTROLS: &[ControlMeta] = &[
     ControlMeta { key: "RS", aliases: &[], label: "Look Behind (RS)", about: "Xbox Right Stick click.", default_text: "C, Mouse3" },
     ControlMeta { key: "Focus", aliases: &[], label: "Focus / Special (LS+RS)", about: "1-button LS + RS press simultaneously.", default_text: "CapsLock, Mouse4" },
     ControlMeta { key: "Menu", aliases: &[], label: "Pause / Menu (Start)", about: "Open pause menu.", default_text: "Esc" },
-    ControlMeta { key: "View", aliases: &[], label: "Map / View", about: "Sends the View button to open the map. For Quick Navigation, hold D-Pad Down and press Space to cycle cameras. Press F7 for first-person view.", default_text: "V" },
+    ControlMeta { key: "View", aliases: &[], label: "Map / View", about: "Sends the View button to open the map. For Quick Navigation, hold D-Pad Down and press Space to cycle cameras. Press F7 for first-person view.", default_text: "V, P" },
     ControlMeta { key: "DpadUp", aliases: &[], label: "D-Pad Up (Phone)", about: "D-Pad Up / Cellphone.", default_text: "Up" },
     ControlMeta { key: "DpadDown", aliases: &[], label: "D-Pad Down", about: "Hold for Quick Navigation. Press Space while holding to cycle cameras.", default_text: "Down" },
     ControlMeta { key: "DpadLeft", aliases: &[], label: "D-Pad Left", about: "D-Pad Left / Vehicle Menu.", default_text: "Left" },
@@ -515,7 +519,7 @@ RB = Q, Mouse5
 LS = Ctrl
 RS = C, Mouse3
 Menu = Esc
-View = V
+View = V, P
 DpadUp = Up
 DpadDown = Down
 DpadLeft = Left
@@ -1349,7 +1353,7 @@ fn store() -> Option<&'static LiveStore> {
         .as_ref()
 }
 
-/// Thread-local cached bindings snapshot (never locks `store()` on the 8 ms poll
+/// Thread-local cached bindings snapshot (never locks `store()` on the pad poll
 /// unless the file or in-game controls changed).
 fn load_bindings() -> Option<Arc<Bindings>> {
     let live = store()?;
@@ -4006,7 +4010,9 @@ mod tests {
                 PadState::default(), 0, [0.0; 2], GameplayControls::default(),
             ).buttons;
             assert_eq!(press(key), VIEW);
-            if key != b'V' {
+            if key == b'V' {
+                assert_eq!(press(b'P'), VIEW);
+            } else {
                 assert_eq!(press(b'V'), 0);
             }
         }
@@ -4231,6 +4237,21 @@ mod tests {
                 assert_eq!(press(&keys[..1]), RIGHT);
             }
         }
+    }
+
+    #[test]
+    fn a_fast_flick_queues_a_few_notches_and_a_turn_back_drops_them() {
+        let mut wheel = Wheel::default();
+        wheel.scroll(10 * WHEEL_DELTA);
+        assert_eq!(wheel.queue.len(), WHEEL_QUEUE_MAX);
+        assert_eq!(wheel.poll(0), Some(WHEEL_UP));
+        wheel.scroll(-WHEEL_DELTA);
+        assert_eq!(wheel.queue.iter().copied().collect::<Vec<_>>(), [WHEEL_DOWN]);
+        // The press under way finishes; the next is the new direction.
+        assert_eq!(wheel.poll(WHEEL_PULSE_MS - 1), Some(WHEEL_UP));
+        assert_eq!(wheel.poll(WHEEL_PULSE_MS), None);
+        assert_eq!(wheel.poll(WHEEL_PULSE_MS + WHEEL_GAP_MS), Some(WHEEL_DOWN));
+        assert_eq!(wheel.poll(10_000), None);
     }
 
     #[test]

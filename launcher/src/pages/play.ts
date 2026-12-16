@@ -1,6 +1,7 @@
 import { backendText } from '../backend-text'
 import { icons, segmentedTitleControls } from '../controls'
-import { updateFrameMetrics } from '../frameMetrics'
+import { setNotice } from '../feedback'
+import { updateFrameMetrics, updateHighRate } from '../frameMetrics'
 import { graphicsPresets, matchesPreset, presetOverrides } from '../graphics-presets'
 import { getLanguage, t } from '../i18n'
 import {
@@ -29,6 +30,7 @@ import { esc } from '../ui'
 import { type Page, views } from '../views'
 import { renderFitHint } from '../vram-fit'
 import { firstRunSubtitle, renderFirstRunSetup, showFirstRun, updateFirstRunActions } from './first-run'
+import { refreshSetupTuning, renderTuningRow } from './tuning'
 
 function resetLiveMetrics(kind: ProcessKind): void {
   state.telemetry = { startedAt: Date.now(), fps: null, frameMs: null }
@@ -43,6 +45,12 @@ function ingestLogMetrics(line: LogLine): void {
   const text = line.text
   if (state.process?.active && state.process.kind === 'play') {
     updateFrameMetrics(state.telemetry, text)
+    if (updateHighRate(state.telemetry, text)) {
+      views.updateTopbarLiveChip()
+      if (state.telemetry.highRate === 'held') {
+        setNotice(t('The game ran fast above 60 FPS, so the cap was held at 60 for this session.'))
+      }
+    }
   }
   if (state.process?.active && state.process.kind === 'shaders' && state.shaderStats.ingest(text)) updateShaderDrawer()
 }
@@ -211,6 +219,7 @@ function renderQuickGraphicsInner(): string {
   const gen = settingValue('frame_generator')
   const generatorDisabled = getFieldDimState('frame_generator').disabled
   const preset = renderPresetRow()
+  const tuning = renderTuningRow()
   const pins = state.config.linux?.pins
   const pinned = t('Pinned in Settings → Game & Launcher')
   const overrides = presetOverrides().length
@@ -228,6 +237,7 @@ function renderQuickGraphicsInner(): string {
       ${note}
     </div>`
   return `${renderFitHint()}<div class="quick-grid">
+    ${row(t('Tuned for this PC'), tuning.hint, tuning.control)}
     ${row(t('Preset'), preset.hint, preset.control, overrides)}
     ${row(t('Console profile'), t('Series S uses less video memory. Series X shows more detail.'),
       renderSegmentedHtml('option', 'console', state.config.launch.console, [
@@ -249,6 +259,7 @@ function renderQuickGraphicsInner(): string {
 function updateQuickGraphics(): void {
   const host = el('quick-graphics-body')
   if (host) replaceContent(host, renderQuickGraphicsInner())
+  refreshSetupTuning()
   views.updateChrome()
 }
 

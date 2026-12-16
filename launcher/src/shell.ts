@@ -1,6 +1,6 @@
 import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
-import { applyGraphicsPreset } from './graphics-presets'
+import { applyGraphicsPreset, applyTuning } from './graphics-presets'
 import { handleFitAction } from './vram-fit'
 import { setPlayWhenDone } from './preparation'
 import { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, showPreviousVersions, showUpdate, updateLocksClose, updateMenu } from './updates'
@@ -542,6 +542,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     case 'graphics-preset':
       applyGraphicsPreset(triggerBtn?.dataset.profile ?? '')
+      break
+    case 'pc-tuning':
+      applyTuning(triggerBtn?.dataset.goal ?? '')
       break
     case 'apply-best-preset':
       applyBestPreset()

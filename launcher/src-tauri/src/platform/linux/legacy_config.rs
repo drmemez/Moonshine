@@ -49,7 +49,7 @@ fn parse_legacy_settings(bytes: &[u8], mut config: Config) -> Result<Config> {
         }
     }
     for (key, allowed) in [
-        ("frame_rate", &["Inherit", "20", "30", "40", "60"][..]),
+        ("frame_rate", &["Inherit", "20", "30", "40", "60", "90", "120"][..]),
         ("display_mode", &["Inherit", "Borderless", "Windowed"]),
         ("upscaler", &["Inherit", "Off", "FSR", "DLSS", "XeSS"]),
         (

@@ -12,8 +12,9 @@ const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGr
   'matchesPreset', 'graphicsSnapshot', 'settingValue', 'formatChoiceLabel', 'beginPreparation', 'finishPreparation',
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',
-  'requestPlayAfterFocus', 'renderFactsBarInner']
-const variables = ['TITLE_CASE', 'profiles', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart']
+  'requestPlayAfterFocus', 'renderFactsBarInner', 'applyTuning', 'pcTunings', 'currentTuning', 'tuningFor', 'gpuTier', 'cpuTier', 'byName', 'gib']
+const variables = ['TITLE_CASE', 'profiles', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart',
+  'goalLabels', 'goals', 'goalProfiles', 'goalCaps', 'gpuCaps', 'nvidiaTiers', 'amdTiers', 'intelTiers', 'tuningKey']
 const parts = statements.filter(node =>
   (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) ||
   (ts.isVariableStatement(node) && variables.includes(node.declarationList.declarations[0].name.getText())))
@@ -44,28 +45,29 @@ test('presets use one batch, preserve resolution and cap, and describe actual GP
   for (const nvidia of [true, false]) {
     const s = fixture(nvidia)
     for (const [id, mode, draw, density] of [
-      ['performance', 'performance', '80%', '65%'], ['balanced', 'quality', '100%', '100%'],
-      ['quality', 'native', '125%', '100%'],
+      ['low', 'performance', '80%', '65%'], ['medium', 'quality', '100%', '75%'],
+      ['high', 'quality', '100%', '100%'], ['ultra', 'native', '125%', '100%'],
     ]) {
       s.applyGraphicsPreset(id)
       const [config, batch] = s.writes.splice(0)
       assert.equal(config, 'config')
       assert.equal(s.writes.length, 0)
-      assert.equal(batch.frame_generation, '2x')
-      assert.equal(batch.frame_generator, nvidia ? 'dlss' : 'fsr')
-      assert.equal(batch.upscaler, batch.frame_generator)
+      assert.equal(batch.frame_generation, 'off')
+      assert.equal(batch.frame_generator, undefined)
+      assert.equal(batch.upscaler, nvidia ? 'dlss' : 'fsr')
       assert.equal(batch.upscaler_mode, mode)
       assert.equal(batch.draw_scale, draw)
       assert.equal(batch.crowd_density, density)
       assert.equal(batch.traffic_density, density)
       assert.equal(batch.reflex, nvidia ? 'on' : undefined)
-      assert.equal(s.config.launch.useMfgUnlocker, nvidia ? true : undefined)
-      assert.equal(s.config.launch.console, id === 'quality' ? 'series-x' : 'series-s')
+      assert.equal(s.config.launch.useMfgUnlocker, undefined)
+      assert.equal(s.config.launch.console, ['high', 'ultra'].includes(id) ? 'series-x' : 'series-s')
       assert.equal(s.config.launch.resolution, '1920x1080')
       assert.equal(s.values.frame_rate, '40')
       const selected = s.graphicsPresets().find(s.matchesPreset)
       assert.equal(selected.id, id)
-      assert.match(selected.description, nvidia ? /DLSS FG 2×/ : /FSR FG 2×/)
+      assert.match(selected.description, nvidia ? /DLSS .* · native frames/ : /FSR .* · native frames/)
+      assert.doesNotMatch(selected.description, /FG|2×/)
       assert.ok(selected.description.includes(draw) && selected.description.includes(density))
       assert.doesNotMatch(selected.description, /Gi?B/)
       if (!nvidia) assert.doesNotMatch(selected.description, /Reflex|DLAA|MFG/)
@@ -73,21 +75,66 @@ test('presets use one batch, preserve resolution and cap, and describe actual GP
   }
 })
 
+test('a scanned goal applies its preset and cap in one batch and reads back until something changes', () => {
+  const s = fixture()
+  s.hardware = { gpu: 'NVIDIA GeForce RTX 5080', vramBytes: 16 * 2 ** 30, logicalCores: 32 }
+  assert.equal(s.pcTunings().map(item => `${item.goal}:${item.profile}@${item.fps}`).join(' '),
+    'performance:high@120 balanced:high@90 quality:ultra@60')
+  assert.equal(s.currentTuning(), undefined)
+  s.applyTuning('balanced')
+  const [config, batch] = s.writes.splice(0)
+  assert.equal(config, 'config')
+  assert.equal(batch.frame_rate, '90')
+  assert.equal(batch.frame_generation, 'off')
+  assert.equal(s.config.launch.console, 'series-x')
+  assert.equal(s.currentTuning().goal, 'balanced')
+  assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'high')
+  s.applyTuning('performance')
+  assert.equal(s.writes.splice(0).at(-1).frame_rate, '120')
+  assert.equal(s.currentTuning().goal, 'performance')
+  s.values.frame_rate = '60'
+  assert.equal(s.currentTuning(), undefined)
+  s.applyTuning('nonsense')
+  assert.deepEqual(s.writes, [])
+  s.hardwarePending = true
+  assert.equal(s.currentTuning(), undefined)
+  s.applyTuning('quality')
+  assert.deepEqual(s.writes, [])
+})
+
+test('when two goals come to the same settings the picked one is shown, and a pinned cap still matches', () => {
+  const s = fixture()
+  const stored = {}
+  s.localStorage = { getItem: key => stored[key] ?? null, setItem: (key, value) => { stored[key] = String(value) } }
+  s.hardware = { gpu: 'NVIDIA GeForce GTX 1660', vramBytes: 6 * 2 ** 30, logicalCores: 8 }
+  assert.equal(s.pcTunings().map(item => `${item.goal}:${item.profile}@${item.fps}`).join(' '),
+    'performance:low@60 balanced:low@60 quality:medium@60')
+  s.applyTuning('balanced')
+  assert.equal(s.currentTuning().goal, 'balanced')
+  s.applyTuning('performance')
+  assert.equal(s.currentTuning().goal, 'performance')
+  s.config.linux = { pins: { frame_rate: '30' } }
+  s.writes.splice(0)
+  s.applyTuning('quality')
+  assert.equal(s.writes.at(-1).frame_rate, undefined)
+  assert.equal(s.currentTuning().goal, 'quality')
+})
+
 test('individual changes clear the preset and the Settings shortcut remains limited to upscaling', () => {
   const s = fixture()
   s.hardwarePending = true
-  s.applyGraphicsPreset('quality')
+  s.applyGraphicsPreset('ultra')
   assert.deepEqual(s.writes, [])
   s.hardwarePending = false
-  s.applyGraphicsPreset('balanced')
+  s.applyGraphicsPreset('medium')
   for (const [target, key, value] of [[s.config.launch, 'resolution', 'default'], [s.config.launch, 'console', 'series-x'],
-    [s.values, 'frame_rate', '60'], [s.values, 'upscaler', 'fsr'], [s.values, 'motion_blur', 'off'], [s.values, 'taa', '0']]) {
+    [s.values, 'frame_rate', '60'], [s.values, 'upscaler', 'fsr'], [s.values, 'motion_blur', 'on'], [s.values, 'taa', '0']]) {
     const previous = target[key]
     target[key] = value
     assert.equal(s.graphicsPresets().find(s.matchesPreset), undefined, key)
     if (previous == null) delete target[key]
     else target[key] = previous
-    assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'balanced')
+    assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'medium')
   }
   s.applyBestPreset()
   assert.deepEqual(s.writes.at(-1), {
@@ -260,9 +307,9 @@ test('N05 presets describe, write and match the effective values with pinned fra
     const flush = s.flushSettingWrites
     s.flushSettingWrites = label => { feedback.push(label); flush() }
     s.applyBestPreset()
-    s.applyGraphicsPreset('balanced')
+    s.applyGraphicsPreset('medium')
     const selected = s.graphicsPresets().find(s.matchesPreset)
-    assert.equal(selected.id, 'balanced')
+    assert.equal(selected.id, 'medium')
     for (const text of [selected.description, ...feedback]) {
       assert.doesNotMatch(text, /2[×x]/)
       assert.match(text, /Unchanged by preset · Frame generation: Off/)

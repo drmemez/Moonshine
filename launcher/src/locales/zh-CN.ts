@@ -1562,6 +1562,7 @@ export default {
   "Preset": "预设",
   "Press F9 in game for the performance overlay.": "在游戏中按 F9 打开性能监控面板。",
   "Reflex and MFG-Unlocker on": "已开启 Reflex 和 MFG-Unlocker",
+  "Reflex on": "已开启 Reflex",
   "Runtimes verified": "运行库已校验",
   "Shaders ready": "着色器已就绪",
   "Shaders · Preparing": "着色器 · 正在准备",
@@ -1576,5 +1577,14 @@ export default {
   "You're up to date": "已是最新版本",
   "Your settings, saves and shader cache are kept.": "设置、存档和着色器缓存都会保留。",
   "{0} {1} + {0} FG 2×": "{0} {1}模式 + {0} 2× 帧生成",
-  "{0} · {1} video memory": "{0} · {1} 显存"
+  "{0} {1} · native frames": "{0} {1}模式 · 原生帧",
+  "{0} · {1} video memory": "{0} · {1} 显存",
+  "Tuned for this PC": "按此电脑调校",
+  "How should it run?": "希望如何运行?",
+  "{0} GB": "{0} GB",
+  "{0} · {1} FPS cap": "{0} · {1} FPS 上限",
+  "Custom": "自定义",
+  "held at 60 FPS": "固定在 60 FPS",
+  "{0} FPS cap holding": "{0} FPS 上限保持中",
+  "The game ran fast above 60 FPS, so the cap was held at 60 for this session.": "超过 60 FPS 时游戏运行过快,本次会话已固定在 60。"
 } satisfies Record<string, string>

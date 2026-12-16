@@ -1365,6 +1365,7 @@ export default {
   "Preset": "إعداد مسبق",
   "Press F9 in game for the performance overlay.": "اضغط F9 داخل اللعبة لعرض مؤشرات الأداء.",
   "Reflex and MFG-Unlocker on": "تم تفعيل Reflex وMFG-Unlocker",
+  "Reflex on": "تم تفعيل Reflex",
   "Runtimes verified": "تم التحقق من مكونات التشغيل",
   "Shaders ready": "المظللات جاهزة",
   "Shaders · Preparing": "المظللات · جارٍ التجهيز",
@@ -1379,5 +1380,14 @@ export default {
   "You're up to date": "لديك أحدث إصدار",
   "Your settings, saves and shader cache are kept.": "سيُحتفظ بإعداداتك وملفات الحفظ وذاكرة التخزين المؤقت للمظللات.",
   "{0} {1} + {0} FG 2×": "{0} {1} + توليد الإطارات بتقنية {0} 2×",
-  "{0} · {1} video memory": "{0} · ذاكرة الفيديو: {1}"
+  "{0} {1} · native frames": "{0} {1} · إطارات أصلية",
+  "{0} · {1} video memory": "{0} · ذاكرة الفيديو: {1}",
+  "Tuned for this PC": "مضبوط لهذا الحاسوب",
+  "How should it run?": "كيف تريد تشغيله؟",
+  "{0} GB": "{0} غيغابايت",
+  "{0} · {1} FPS cap": "{0} · حد {1} إطارًا في الثانية",
+  "Custom": "مخصص",
+  "held at 60 FPS": "مثبّت على 60 إطارًا",
+  "{0} FPS cap holding": "حد {0} إطارًا ثابت",
+  "The game ran fast above 60 FPS, so the cap was held at 60 for this session.": "تسارعت اللعبة فوق 60 إطارًا في الثانية، لذا ثُبّت الحد على 60 لهذه الجلسة."
 } satisfies Record<string, string>

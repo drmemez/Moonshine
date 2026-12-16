@@ -39,9 +39,9 @@ use super::{
     RIGHT, RIGHT_SHOULDER, RIGHT_STICK, Rumbler, Source, UP, VIEW, X, Y, host, lock,
 };
 
-/// The thread's period. XInput is read at each poll (`super::POLL`, 8 ms);
-/// a snapshot is at most this much older than SDL's state when a poll
-/// reads it.
+/// The thread's period. XInput is read at each poll (4 ms, or 8 ms beside
+/// a raw PlayStation pad); a snapshot is at most this much older than
+/// SDL's state when a poll reads it.
 const TICK: Duration = Duration::from_millis(1);
 /// How long the hub's start waits for SDL to start before it gives up on it.
 const START_WAIT: Duration = Duration::from_secs(10);

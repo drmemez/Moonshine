@@ -34,14 +34,14 @@ const PREFERRED: usize = 0x1_4000_0000;
 const LOOK_PULL: usize = 0x00e4_e3d0;
 const LOOK_PULL_PROLOGUE: [u8; 8] = [0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53];
 /// The engine's millisecond clock (u32), as `look_pull` reads it.
-const ENGINE_TIME_MS: usize = 0x0abb_ef40;
-const UI_FRONTEND_ACTIVE: usize = 0x0984_8c01;
-const USER_PAUSE: usize = 0x0abb_e2e0;
-const MENU_PAUSE: usize = 0x0abb_e2e1;
-const SYS_PAUSE: usize = 0x0744_6278;
+pub(crate) const ENGINE_TIME_MS: usize = 0x0abb_ef40;
+pub(crate) const UI_FRONTEND_ACTIVE: usize = 0x0984_8c01;
+pub(crate) const USER_PAUSE: usize = 0x0abb_e2e0;
+pub(crate) const MENU_PAUSE: usize = 0x0abb_e2e1;
+pub(crate) const SYS_PAUSE: usize = 0x0744_6278;
 const EXTRA_PAUSE: usize = 0x0745_3ed0;
 const UI_MODAL_MGR: usize = 0x09e2_4df8;
-const LOCAL_PLAYER: usize = 0x0ab5_6e38;
+pub(crate) const LOCAL_PLAYER: usize = 0x0ab5_6e38;
 const UI_HUD_MGR: usize = 0x0999_abd8;
 const HUD_STD_STATE_VFN: usize = 0x04df_8430;
 /// `joaat` hashes of HUD components.

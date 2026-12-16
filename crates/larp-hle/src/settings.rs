@@ -314,7 +314,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
 /// The frame cap the title runs at, for the performance advisor's
 /// `FPS cap` limiter (`frame_rate`: ours, else the title's own; 0 none).
 fn note_frame_cap(fps: Option<f64>) {
-    larp_gpu::overlay::advisor::note_frame_cap(fps.map(|v| v.round() as u32));
+    larp_gpu::overlay::advisor::note_frame_cap(fps.map(|v| larp_gpu::frame::effective_cap(v.round() as u32)));
 }
 
 /// Gives the layer the value of one of its own options that takes effect

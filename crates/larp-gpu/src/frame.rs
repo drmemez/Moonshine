@@ -77,6 +77,7 @@ struct FrameClock {
     configured_fps: Option<u32>,
     live: Option<(Duration, u64)>,
     mip_sample: Option<mip_limits::Sample>,
+    high: HighRate,
 }
 
 static CLOCK: Mutex<FrameClock> = Mutex::new(FrameClock {
@@ -84,12 +85,99 @@ static CLOCK: Mutex<FrameClock> = Mutex::new(FrameClock {
     configured_fps: None,
     live: None,
     mip_sample: None,
+    high: HighRate::NEW,
 });
 static FRAME: AtomicU64 = AtomicU64::new(0);
 
+/// The most the console offers. Above it the layer paces the cap itself
+/// when the title asks the device for the console's 60 Hz.
+const CONSOLE_MOST_FPS: u32 = 60;
+/// Game time over wall time above which a second counts as running ahead.
+/// Slow motion and hitches only ever lower it.
+const AHEAD_RATIO: f64 = 1.1;
+/// Seconds in a row running ahead before a cap above 60 is held at 60.
+const AHEAD_SECONDS: u8 = 3;
+const HIGH_RATE_WINDOW: Duration = Duration::from_secs(1);
+
+/// The title's clock now, in milliseconds: its engine time, and the step
+/// its timer last took (0 where the build's address is not known).
+#[derive(Debug, Clone, Copy)]
+pub struct EngineTime {
+    pub ms: u32,
+    pub step_ms: u32,
+}
+
+/// `None` while paused or in the front end. Set by `larp_hle::gameclock`
+/// for the builds it knows.
+static ENGINE_CLOCK: std::sync::OnceLock<fn() -> Option<EngineTime>> = std::sync::OnceLock::new();
+
+/// Lets caps above 60 run: without an engine clock to check them against
+/// they are held at 60.
+pub fn set_engine_clock(read: fn() -> Option<EngineTime>) {
+    let _ = ENGINE_CLOCK.set(read);
+}
+
+/// Whether the title's game clock runs (not paused, not in the front
+/// end); `None` without an engine clock for this build.
+pub fn in_play() -> Option<bool> {
+    ENGINE_CLOCK.get().map(|read| read().is_some())
+}
+
+/// `LARP_HIGH_RATE_GUARD=0`: never hold a cap above 60 back, only report
+/// what the check sees (for telling a wrong hold from a real one).
+fn guard_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = !matches!(std::env::var("LARP_HIGH_RATE_GUARD").as_deref(), Ok("0" | "off"));
+        if !on {
+            tracing::warn!("frame rate: LARP_HIGH_RATE_GUARD=0, caps above 60 run even if the game clock runs ahead");
+        }
+        on
+    })
+}
+
+/// The check of a cap above 60 against the title's clock: if the title
+/// kept a 60 Hz least step, each faster frame would move the game a whole
+/// sixtieth and it would run fast.
+#[derive(Default)]
+struct HighRate {
+    /// When the current window began, the engine time then, and the
+    /// frames begun in it and the timer steps they took.
+    window: Option<(Instant, u32)>,
+    frames: u32,
+    steps_ms: u64,
+    ahead: u8,
+    kept_time: u8,
+    held: bool,
+}
+
+impl HighRate {
+    const NEW: Self = Self { window: None, frames: 0, steps_ms: 0, ahead: 0, kept_time: 0, held: false };
+}
+
+fn interval_for(fps: u32) -> Duration {
+    Duration::from_micros((1_000_000u64 + u64::from(fps) / 2) / u64::from(fps))
+}
+
+/// The cap the frame clock paces for a configured `fps`: above 60 only
+/// with an engine clock to check it against and while it is not held.
+pub fn effective_cap(fps: u32) -> u32 {
+    if fps <= CONSOLE_MOST_FPS {
+        return fps;
+    }
+    let clock = clock();
+    if ENGINE_CLOCK.get().is_none() || (clock.configured_fps == Some(fps) && clock.high.held) {
+        CONSOLE_MOST_FPS
+    } else {
+        fps
+    }
+}
+
 /// Remember the effective setting at boot without starting the title's clock.
 pub fn configure_fps(fps: Option<u32>) {
-    clock().configured_fps = fps;
+    let mut clock = clock();
+    clock.configured_fps = fps;
+    clock.high = HighRate::NEW;
 }
 
 /// Apply a live F10 cap immediately, including the title's commit window.
@@ -105,13 +193,16 @@ pub fn restore_title_fps(fps: Option<u32>) {
 
 impl FrameClock {
     fn apply(&mut self, configured: Option<u32>, title: Option<u32>, frame: u64) {
+        if configured != self.configured_fps {
+            self.high = HighRate::NEW;
+        }
         self.configured_fps = configured;
         let Some(fps) = configured.or(title).filter(|&f| f > 0) else {
             self.live = None;
             return;
         };
-        let us = (1_000_000u64 + u64::from(fps) / 2) / u64::from(fps);
-        let interval = Duration::from_micros(us);
+        let fps = if fps > CONSOLE_MOST_FPS && self.high_rate().is_none() { CONSOLE_MOST_FPS } else { fps };
+        let interval = interval_for(fps);
         // The title reads the previous value just before committing the
         // changed settings block. Absorb stale requests for four frames (#219).
         self.live = Some((interval, frame.saturating_add(4)));
@@ -129,12 +220,105 @@ impl FrameClock {
         if let Some((interval, until)) = self.live && frame <= until {
             return interval;
         }
+        // Under a cap above 60 the title can still ask for the console's 60 Hz.
+        if matches!(asked_us, 16_666..=16_667)
+            && let Some(fps) = self.high_rate()
+        {
+            return interval_for(fps);
+        }
         // Adapted from @Anon0ne's #1073. Series S can request 60 Hz for a
         // configured 40 FPS at boot and on later display commits (#1023).
         match asked_us {
             16_667 if self.configured_fps == Some(40) => Duration::from_micros(25_000),
             0 => SIXTIETH,
+            // Never faster than the console once a high cap is held back.
+            us if self.high.held && us < 16_666 => SIXTIETH,
             us => Duration::from_micros(u64::from(us)),
+        }
+    }
+
+    /// The configured cap when it is above 60 and may run there: there is
+    /// an engine clock to check it with and the check has not held it.
+    fn high_rate(&self) -> Option<u32> {
+        self.configured_fps
+            .filter(|&fps| fps > CONSOLE_MOST_FPS && !self.high.held && ENGINE_CLOCK.get().is_some())
+    }
+
+    /// Once a frame while a cap above 60 runs: a second at a time, how far
+    /// the engine clock moved against the wall clock. Seconds the clock
+    /// stood (loading) or jumped (a skip in time) are left out.
+    fn check_high_rate(&mut self, now: Instant) {
+        let Some(fps) = self.high_rate() else {
+            self.high.window = None;
+            self.high.ahead = 0;
+            return;
+        };
+        let Some(time) = ENGINE_CLOCK.get().and_then(|read| read()) else {
+            self.high.window = None;
+            self.high.ahead = 0;
+            return;
+        };
+        let Some((since, since_ms)) = self.high.window else {
+            self.high.window = Some((now, time.ms));
+            self.high.frames = 0;
+            self.high.steps_ms = 0;
+            return;
+        };
+        self.high.frames += 1;
+        self.high.steps_ms += u64::from(time.step_ms);
+        let wall = now.saturating_duration_since(since);
+        if wall < HIGH_RATE_WINDOW {
+            return;
+        }
+        let (frames, steps_ms) = (self.high.frames.max(1), self.high.steps_ms);
+        self.high.window = Some((now, time.ms));
+        self.high.frames = 0;
+        self.high.steps_ms = 0;
+        let wall_ms = wall.as_secs_f64() * 1000.0;
+        let game_ms = time.ms.wrapping_sub(since_ms);
+        let ratio = f64::from(game_ms) / wall_ms;
+        if game_ms == 0 || ratio > 4.0 {
+            self.high.ahead = 0;
+            return;
+        }
+        let frame_ms = wall_ms / f64::from(frames);
+        let step_ms = steps_ms as f64 / f64::from(frames);
+        if ratio <= AHEAD_RATIO {
+            self.high.ahead = 0;
+            if self.high.kept_time < 5 {
+                self.high.kept_time += 1;
+                if self.high.kept_time == 5 {
+                    tracing::info!(
+                        fps,
+                        ratio = format_args!("{ratio:.3}"),
+                        frame_ms = format_args!("{frame_ms:.2}"),
+                        title_step_ms = format_args!("{step_ms:.2}"),
+                        "frame rate: the engine clock keeps time above 60"
+                    );
+                }
+            }
+            return;
+        }
+        self.high.ahead = self.high.ahead.saturating_add(1);
+        tracing::info!(
+            fps,
+            ratio = format_args!("{ratio:.3}"),
+            frame_ms = format_args!("{frame_ms:.2}"),
+            title_step_ms = format_args!("{step_ms:.2}"),
+            seconds = self.high.ahead,
+            "frame rate: the engine clock ran ahead of the wall clock"
+        );
+        if self.high.ahead >= AHEAD_SECONDS && guard_on() {
+            self.high.held = true;
+            self.high.window = None;
+            self.live = None;
+            self.restart(SIXTIETH);
+            crate::overlay::advisor::note_frame_cap(Some(CONSOLE_MOST_FPS));
+            tracing::warn!(
+                fps,
+                ratio = format_args!("{ratio:.3}"),
+                "frame rate: the game ran fast at this cap (its clock keeps a 60 Hz step here), held at 60 until the cap changes"
+            );
         }
     }
 }
@@ -294,6 +478,7 @@ pub(crate) extern "system" fn wait(
         let frame = FRAME.fetch_add(1, Ordering::Relaxed) + 1;
         // The title's frame as it begins one: the origin event's new token.
         larp_tracy::frame_mark_named!("title frame (origin event)");
+        clock().check_high_rate(Instant::now());
         crate::host::tick();
         crate::cardmem::pressure_tick(frame);
         mip_limits::frame();
@@ -419,5 +604,82 @@ mod tests {
         clock.apply(None, Some(40), 304);
         assert_eq!(clock.effective_interval_us(16_667, 304), Duration::from_millis(25));
         assert_eq!(clock.effective_interval_us(16_667, 309), SIXTIETH);
+    }
+
+    // One engine clock for the whole test binary (it is set once); only the
+    // guard test moves it.
+    static ENGINE_MS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+    static PAUSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    fn test_engine_clock() -> Option<EngineTime> {
+        (!PAUSED.load(Ordering::Relaxed)).then(|| EngineTime { ms: ENGINE_MS.load(Ordering::Relaxed), step_ms: 8 })
+    }
+
+    #[test]
+    fn caps_above_60_replace_the_console_interval_until_held() {
+        set_engine_clock(test_engine_clock);
+        let mut clock = FrameClock { configured_fps: Some(120), ..Default::default() };
+        assert_eq!(clock.effective_interval_us(16_667, 100), Duration::from_micros(8_333));
+        assert_eq!(clock.effective_interval_us(16_666, 100), Duration::from_micros(8_333));
+        assert_eq!(clock.effective_interval_us(33_333, 100), Duration::from_micros(33_333));
+        clock.configured_fps = Some(90);
+        assert_eq!(clock.effective_interval_us(16_667, 100), Duration::from_micros(11_111));
+        clock.high.held = true;
+        assert_eq!(clock.effective_interval_us(16_667, 100), SIXTIETH);
+        assert_eq!(clock.effective_interval_us(8_333, 100), SIXTIETH);
+        assert_eq!(clock.effective_interval_us(33_333, 100), Duration::from_micros(33_333));
+    }
+
+    #[test]
+    fn a_live_cap_above_60_paces_it_and_a_new_cap_clears_a_hold() {
+        set_engine_clock(test_engine_clock);
+        let mut clock = FrameClock::default();
+        clock.apply(Some(120), None, 10);
+        assert_eq!(clock.timer.as_ref().unwrap().interval, Duration::from_micros(8_333));
+        clock.high.held = true;
+        clock.apply(Some(120), None, 20);
+        assert_eq!(clock.timer.as_ref().unwrap().interval, SIXTIETH);
+        clock.apply(Some(90), None, 30);
+        assert!(!clock.high.held);
+        assert_eq!(clock.timer.as_ref().unwrap().interval, Duration::from_micros(11_111));
+    }
+
+    #[test]
+    fn the_cap_is_held_at_60_after_three_seconds_of_game_time_running_ahead() {
+        set_engine_clock(test_engine_clock);
+        let mut clock = FrameClock { configured_fps: Some(120), ..Default::default() };
+        let start = Instant::now();
+        let mut ms = 10_000;
+        let mut second = |clock: &mut FrameClock, n: u64, game_ms: u32| {
+            ms += game_ms;
+            ENGINE_MS.store(ms, Ordering::Relaxed);
+            clock.check_high_rate(start + Duration::from_secs(n));
+        };
+        second(&mut clock, 0, 0);
+        // In step, then in slow motion: never held.
+        for n in 1..=6 {
+            second(&mut clock, n, if n < 4 { 1_000 } else { 400 });
+        }
+        assert!(!clock.high.held);
+        // Twice as fast for two seconds, then a second in step: the run restarts.
+        second(&mut clock, 7, 2_000);
+        second(&mut clock, 8, 2_000);
+        second(&mut clock, 9, 1_000);
+        assert!(!clock.high.held);
+        // Two fast seconds, a pause, then one more: not three in a row.
+        second(&mut clock, 10, 2_000);
+        second(&mut clock, 11, 2_000);
+        PAUSED.store(true, Ordering::Relaxed);
+        second(&mut clock, 12, 0);
+        PAUSED.store(false, Ordering::Relaxed);
+        second(&mut clock, 13, 0);
+        second(&mut clock, 14, 2_000);
+        assert!(!clock.high.held);
+        for n in 15..=16 {
+            second(&mut clock, n, 2_000);
+            assert_eq!(clock.high.held, n == 16, "second {n}");
+        }
+        assert_eq!(clock.timer.as_ref().unwrap().interval, SIXTIETH);
+        assert_eq!(clock.effective_interval_us(16_667, 1_000), SIXTIETH);
     }
 }

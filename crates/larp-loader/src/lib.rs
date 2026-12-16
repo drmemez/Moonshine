@@ -26,6 +26,8 @@ mod console_insn;
 mod crash;
 mod parachute_guard;
 mod detour;
+#[doc(hidden)]
+pub mod high_pages;
 pub mod ps5_rumble;
 pub mod vehicle_notch;
 mod hooks;

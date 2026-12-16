@@ -15863,6 +15863,16 @@ impl Meter {
         if let Some(before) = self.presented.replace(now) {
             let dt_us = (now - before).as_micros().min(u128::from(u32::MAX)) as u32;
             self.intervals.push(dt_us);
+            if crate::framelog::on() {
+                crate::framelog::push(crate::framelog::Row {
+                    at: now,
+                    frame_us: dt_us,
+                    waits_us: h_us,
+                    draws: frame_draws,
+                    making: crate::pipeline::making(),
+                    in_play: crate::frame::in_play(),
+                });
+            }
             if thresh > 0 && u64::from(dt_us) >= thresh && !crate::pipeline::startup_active() {
                 // Samples overlap across workers and nested waits. They
                 // cannot be summed or subtracted from wall-clock time.

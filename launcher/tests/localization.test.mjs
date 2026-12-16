@@ -795,7 +795,7 @@ test('Map / View stays rebindable and explains the camera shortcuts in every lan
   assert.equal(view.pad, 'View')
   assert.match(view.description, /View button.*open the map.*Quick Navigation.*D-Pad Down.*Space.*F7.*first-person/)
   const runtime = read('../../crates/larp-hle/src/modules/gameinput/mnk.rs').replaceAll('\r\n', '\n')
-  for (const [row, binding] of [[view, 'V'], [down, 'Down']]) {
+  for (const [row, binding] of [[view, 'V, P'], [down, 'Down']]) {
     const meta = runtime.split('\n').find(line => line.includes('ControlMeta { key: "' + row.key + '"'))
     assert.ok(meta.includes(row.label) && meta.includes(row.description) && meta.includes('default_text: "' + binding + '"'))
     assert.ok(runtime.includes('\n' + row.key + ' = ' + binding + '\n'))

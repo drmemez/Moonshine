@@ -1365,6 +1365,7 @@ export default {
   "Preset": "Profilo",
   "Press F9 in game for the performance overlay.": "Premi F9 in gioco per visualizzare l’overlay delle prestazioni.",
   "Reflex and MFG-Unlocker on": "Reflex e MFG-Unlocker attivi",
+  "Reflex on": "Reflex attivo",
   "Runtimes verified": "Runtime verificati",
   "Shaders ready": "Shader pronti",
   "Shaders · Preparing": "Shader · Preparazione in corso",
@@ -1379,5 +1380,14 @@ export default {
   "You're up to date": "Hai già l’ultima versione",
   "Your settings, saves and shader cache are kept.": "Le impostazioni, i salvataggi e la cache degli shader verranno mantenuti.",
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} FG (2×)",
-  "{0} · {1} video memory": "{0} · {1} di memoria video"
+  "{0} {1} · native frames": "{0} {1} · fotogrammi nativi",
+  "{0} · {1} video memory": "{0} · {1} di memoria video",
+  "Tuned for this PC": "Ottimizzato per questo PC",
+  "How should it run?": "Come deve girare?",
+  "{0} GB": "{0} GB",
+  "{0} · {1} FPS cap": "{0} · limite {1} FPS",
+  "Custom": "Personalizzato",
+  "held at 60 FPS": "fermo a 60 FPS",
+  "{0} FPS cap holding": "limite {0} FPS stabile",
+  "The game ran fast above 60 FPS, so the cap was held at 60 for this session.": "Il gioco andava troppo veloce sopra i 60 FPS, quindi il limite resta a 60 per questa sessione."
 } satisfies Record<string, string>

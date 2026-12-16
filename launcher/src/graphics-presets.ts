@@ -1,5 +1,6 @@
 import { advancedEngineFields, graphicsTabFields, postfxFields, upscalingTabFields, worldFields } from './controls'
 import { t } from './i18n'
+import { goals, tuningFor, type Goal } from './pc-tier'
 import { flushSettingWrites, saveConfig } from './persistence'
 import { formatChoiceLabel, isNvidiaGpu, settingValue } from './render'
 import { state } from './state'
@@ -11,10 +12,13 @@ type GraphicsPreset = {
   settings: Values
 }
 
+// Every preset renders native frames: no frame generation. The FPS cap
+// stays the player's own choice beside them.
 const profiles = [
-  { id: 'performance', label: 'Performance', console: 'series-s', mode: 'performance', texture: '1 level down', draw: '80%', density: '65%', blur: 'off' },
-  { id: 'balanced', label: 'Balanced', console: 'series-s', mode: 'quality', texture: 'full', draw: '100%', density: '100%', blur: 'default' },
-  { id: 'quality', label: 'Quality', console: 'series-x', mode: 'native', texture: 'full', draw: '125%', density: '100%', blur: 'default' },
+  { id: 'low', label: 'Low', console: 'series-s', mode: 'performance', texture: '1 level down', draw: '80%', density: '65%', blur: 'off' },
+  { id: 'medium', label: 'Medium', console: 'series-s', mode: 'quality', texture: 'full', draw: '100%', density: '75%', blur: 'off' },
+  { id: 'high', label: 'High', console: 'series-x', mode: 'quality', texture: 'full', draw: '100%', density: '100%', blur: 'default' },
+  { id: 'ultra', label: 'Ultra', console: 'series-x', mode: 'native', texture: 'full', draw: '125%', density: '100%', blur: 'default' },
 ]
 
 function presetOverrides(): [string, string][] {
@@ -24,21 +28,22 @@ function presetOverrides(): [string, string][] {
     .flatMap(key => pins[key] ? [[key, pins[key]]] : [])
 }
 
-function upscalingPreset(nvidia: boolean, mode: string): GraphicsPreset {
+function upscalingPreset(nvidia: boolean, mode: string, generated = true): GraphicsPreset {
   const provider = nvidia ? 'dlss' : 'fsr'
-  const settings: Values = {
-    upscaler: provider, upscaler_mode: mode, frame_generator: provider, frame_generation: '2x',
-  }
+  const settings: Values = generated
+    ? { upscaler: provider, upscaler_mode: mode, frame_generator: provider, frame_generation: '2x' }
+    : { upscaler: provider, upscaler_mode: mode, frame_generation: 'off' }
   // Compute the writable subset once. Matching, preview and apply must agree.
   for (const [key] of presetOverrides()) delete settings[key]
+  // On, not Boost: Boost holds the GPU at full clocks under any cap.
   if (nvidia) settings.reflex = 'on'
-  return { launch: nvidia ? { useMfgUnlocker: true } : {}, settings }
+  return { launch: nvidia && generated ? { useMfgUnlocker: true } : {}, settings }
 }
 
 function graphicsPresets() {
   const nvidia = isNvidiaGpu()
   return profiles.map(profile => {
-    const { launch, settings } = upscalingPreset(nvidia, profile.mode)
+    const { launch, settings } = upscalingPreset(nvidia, profile.mode, false)
     launch.console = profile.console
     Object.assign(settings, {
       texture_detail: profile.texture, draw_scale: profile.draw, crowd_density: profile.density,
@@ -48,8 +53,8 @@ function graphicsPresets() {
     const description = [
       profile.console === 'series-s' ? 'Series S' : 'Series X',
       ...(presetOverrides().length
-        ? [upscalingPresetLabel(nvidia, profile.mode)]
-        : [t('{0} {1} + {0} FG 2×', nvidia ? 'DLSS' : 'FSR', mode), ...(nvidia ? [t('Reflex and MFG-Unlocker on')] : [])]),
+        ? [upscalingPresetLabel(nvidia, profile.mode, false)]
+        : [t('{0} {1} · native frames', nvidia ? 'DLSS' : 'FSR', mode), ...(nvidia ? [t('Reflex on')] : [])]),
       t('Textures {0}', formatChoiceLabel(profile.texture)),
       t('Draw distance {0}', profile.draw), t('Crowds and traffic {0}', profile.density),
       t('Motion blur and depth of field {0}', formatChoiceLabel(profile.blur)),
@@ -90,28 +95,63 @@ function applyPreset({ launch, settings }: GraphicsPreset, label?: string): void
   void flushSettingWrites(label)
 }
 
-function applyGraphicsPreset(id: string): void {
+function applyGraphicsPreset(id: string, fps?: string): void {
   const preset = graphicsPresets().find(item => item.id === id)
   if (!preset || state.hardwarePending) return
-  applyPreset(preset, presetOverrides().length ? preset.description : t(preset.label))
+  const label = presetOverrides().length ? preset.description : t(preset.label)
+  if (fps && !state.config.linux?.pins?.frame_rate) {
+    applyPreset({ launch: preset.launch, settings: { ...preset.settings, frame_rate: fps } }, t('{0} · {1} FPS cap', label, fps))
+  } else applyPreset(preset, label)
   snapshot = graphicsSnapshot()
   try { localStorage.setItem(snapshotKey, snapshot) } catch { /* session only */ }
   views.refreshSettingsViewPreservingFocus()
 }
 
-function upscalingPresetLabel(nvidia: boolean, mode = 'quality'): string {
+function upscalingPresetLabel(nvidia: boolean, mode = 'quality', generated = true): string {
   const overrides = presetOverrides()
   if (overrides.length) {
-    const { settings } = upscalingPreset(nvidia, mode)
+    const { settings } = upscalingPreset(nvidia, mode, generated)
     const applied = ['upscaler', 'upscaler_mode', 'frame_generator', 'frame_generation']
       .filter(key => key in settings)
       .map(key => t('{0}: {1}', t(state.definitions.get(key)?.label ?? key), formatChoiceLabel(settings[key])))
-    if (nvidia) applied.push(t('Reflex and MFG-Unlocker on'))
+    if (nvidia) applied.push(t(generated ? 'Reflex and MFG-Unlocker on' : 'Reflex on'))
     const excluded = overrides.map(([key, value]) =>
       t('{0}: {1}', t(state.definitions.get(key)?.label ?? key), formatChoiceLabel(value)))
     return [...applied, t('Unchanged by preset · {0}', excluded.join(', '))].join(' · ')
   }
   return nvidia ? t('DLSS Quality + DLSS FG 2× + Reflex + MFG-Unlocker') : t('FSR Quality + FSR FG 2×')
+}
+
+const goalLabels: Record<Goal, string> = { performance: 'Performance', balanced: 'Balanced', quality: 'Quality' }
+
+// A goal is a preset plus the FPS cap the scanned hardware can hold with it.
+function pcTunings() {
+  const presets = graphicsPresets()
+  return goals.map(goal => {
+    const tuning = tuningFor(state.hardware, goal)
+    const preset = presets.find(item => item.id === tuning.profile)!
+    return { goal, label: goalLabels[goal], ...tuning, preset, summary: t('{0} · {1} FPS cap', t(preset.label), tuning.fps) }
+  })
+}
+
+// On a modest PC two goals can come to the same settings: the one picked
+// is the one shown.
+const tuningKey = 'vodka.pcTuning'
+
+function currentTuning() {
+  if (state.hardwarePending) return undefined
+  const pinned = !!state.config.linux?.pins?.frame_rate
+  const matching = pcTunings().filter(item => matchesPreset(item.preset) && (pinned || settingValue('frame_rate') === item.fps))
+  let picked: string | null = null
+  try { picked = localStorage.getItem(tuningKey) } catch { /* session only */ }
+  return matching.find(item => item.goal === picked) ?? matching[0]
+}
+
+function applyTuning(goal: string): void {
+  const tuning = pcTunings().find(item => item.goal === goal)
+  if (!tuning || state.hardwarePending) return
+  applyGraphicsPreset(tuning.profile, tuning.fps)
+  try { localStorage.setItem(tuningKey, goal) } catch { /* session only */ }
 }
 
 // The Settings shortcut changes only upscaling and frame generation.
@@ -122,4 +162,7 @@ function applyBestPreset(): void {
   views.refreshSettingsViewPreservingFocus()
 }
 
-export { applyBestPreset, applyGraphicsPreset, applyPreset, graphicsPresets, matchesPreset, presetOverrides, upscalingPresetLabel }
+export {
+  applyBestPreset, applyGraphicsPreset, applyPreset, applyTuning, currentTuning, graphicsPresets, matchesPreset, pcTunings,
+  presetOverrides, upscalingPresetLabel,
+}

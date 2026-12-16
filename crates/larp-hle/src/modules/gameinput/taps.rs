@@ -1,5 +1,5 @@
 //! Keep every sampled digital KB/M press for the title, however its reads
-//! fall: the poll samples every 8 ms, the title reads a pad's current
+//! fall: the poll samples every 4-8 ms, the title reads a pad's current
 //! reading once a frame, and a busy scene stalls it for hundreds of ms.
 //! A press and release between two reads still reaches one read with the
 //! button down; two presses reach three reads as down, up, down. A press

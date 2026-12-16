@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { updateFrameMetrics } from '../src/frameMetrics.ts'
+import { updateFrameMetrics, updateHighRate } from '../src/frameMetrics.ts'
 
 const session = () => ({ startedAt: 0, fps: null, frameMs: null })
 const report = (n, us) =>
@@ -31,4 +31,18 @@ test('a cap or invalid count cannot change either reading', () => {
     assert.equal(updateFrameMetrics(stats, line), false)
   }
   assert.deepEqual(stats, session())
+})
+
+test('a cap above 60 reports holding, held at 60, and holding again after a new cap', () => {
+  const stats = session()
+  assert.equal(updateHighRate(stats, 'INFO larp_gpu::frame: frame rate: the engine clock ran ahead of the wall clock ratio=1.3'), false)
+  assert.equal(stats.highRate, undefined)
+  assert.equal(updateHighRate(stats, 'INFO larp_gpu::frame: frame rate: the engine clock keeps time above 60 ratio=1.0 frame_ms=8.3'), true)
+  assert.equal(stats.highRate, 'kept')
+  assert.equal(updateHighRate(stats, 'INFO larp_gpu::frame: frame rate: the engine clock keeps time above 60 ratio=1.0'), false)
+  assert.equal(updateHighRate(stats, 'WARN larp_gpu::frame: frame rate: the game ran fast at this cap (its clock keeps a 60 Hz step here), held at 60 until the cap changes'), true)
+  assert.equal(stats.highRate, 'held')
+  assert.equal(updateHighRate(stats, 'INFO frame rate: the engine clock keeps time above 60'), true)
+  assert.equal(stats.highRate, 'kept')
+  assert.equal(updateHighRate(session(), 'WARN larp_hle::gameclock: frame rate: no engine clock for this build, caps above 60 are held at 60'), true)
 })

@@ -11,6 +11,7 @@ import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
 import { refineFailureNotice } from './logs'
+import { renderSetupTuning } from './tuning'
 import { importSaveSource, refreshSaveSources } from './saves'
 import { saveDate, slotCount } from './saves/confirm'
 import './first-run.css'
@@ -227,6 +228,7 @@ export function renderFirstRunSetup(): string {
       ${shaderStep()}
     </ol>
     ${state.boot?.platform?.runnerChoices.length ? renderRunnerSetup() : ''}
+    ${renderSetupTuning()}
     ${pcNote()}
   </section>`
 }

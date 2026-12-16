@@ -3,7 +3,7 @@ import { firstRunPlayHint, firstRunReady } from './pages/first-run'
 import { t } from './i18n'
 import { updateShaderDrawer } from './pages/play'
 import { playWhenDone, shadersReady } from './preparation'
-import { el, formatDuration, isBusyProcess, tx } from './render'
+import { el, formatDuration, isBusyProcess, settingValue, tx } from './render'
 import { state } from './state'
 import { esc } from './ui'
 
@@ -44,7 +44,9 @@ function statusText(): string {
     if (state.process.kind === 'profile') return t('NV Profile…')
     if (state.process.kind === 'shaders') return ''
     const start = state.telemetry.startedAt
-    return t('Running · {0}', start ? formatDuration(Date.now() - start) : '00:00')
+    const running = t('Running · {0}', start ? formatDuration(Date.now() - start) : '00:00')
+    const rate = state.telemetry.highRate
+    return rate ? running + ' · ' + (rate === 'held' ? t('held at 60 FPS') : t('{0} FPS cap holding', settingValue('frame_rate'))) : running
   }
   if (state.starting) return t('Starting…')
   if (state.runtimeBusy) {

@@ -1302,6 +1302,7 @@ export default {
   "Prepare shaders only": "シェーダーの準備のみ",
   "Preset": "プリセット",
   "Reflex and MFG-Unlocker on": "Reflex と MFG-Unlocker がオン",
+  "Reflex on": "Reflex がオン",
   "Runtimes verified": "ランタイム検証済み",
   "Shaders ready": "シェーダー準備完了",
   "Shaders · Preparing": "シェーダー · 準備中",
@@ -1316,6 +1317,7 @@ export default {
   "You're up to date": "最新の状態です",
   "Your settings, saves and shader cache are kept.": "設定、セーブデータ、シェーダーキャッシュは保持されます。",
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} FG 2×",
+  "{0} {1} · native frames": "{0} {1} · ネイティブフレーム",
   "{0} · {1} video memory": "{0} · ビデオメモリ {1}",
   "30-Second Hang Watchdog (0x80000003): First-time shader/pipeline compile took over 30s. Simply click Play again — compiled shaders are already saved!": "30 秒ハング監視 (0x80000003): 初回のシェーダー / パイプラインのコンパイルに 30 秒以上かかりました。もう一度「プレイ」をクリックするだけで大丈夫です。コンパイル済みのシェーダーはすでに保存されています。",
   "30-Second Hang Watchdog (0xC0000005): A game frame or shader/pipeline compile stalled for over 30s. Click Play again — compiled shaders are already saved. If it happens mid-game, close heavy background apps and check crashes.log.": "30 秒ハング監視 (0xC0000005): ゲームのフレームまたはシェーダー / パイプラインのコンパイルが 30 秒以上止まりました。もう一度「プレイ」をクリックしてください。コンパイル済みのシェーダーはすでに保存されています。プレイ中に発生する場合は、バックグラウンドの重いアプリを閉じて crashes.log を確認してください。",
@@ -1541,5 +1543,12 @@ export default {
   "{0}. VODKA is tuned and tested on NVIDIA only.": "{0}。VODKA は NVIDIA でのみ調整とテストを行っています。",
   "{0}. VODKA is tuned and tested on NVIDIA only; AMD cards often crash in the shader compiler. LarpCity has a separate AMD build.": "{0}。VODKA は NVIDIA でのみ調整とテストを行っています。AMD のカードはシェーダーコンパイラーでクラッシュすることがよくあります。LarpCity には AMD 向けの別ビルドがあります。",
   "{0}/{1} runtimes verified": "{0}/{1} ランタイム検証済み",
-  "Press F9 in game for the performance overlay.": "ゲーム中に F9 を押すとパフォーマンスオーバーレイを表示します。"
+  "Press F9 in game for the performance overlay.": "ゲーム中に F9 を押すとパフォーマンスオーバーレイを表示します。",
+  "Tuned for this PC": "この PC 向けの調整",
+  "How should it run?": "どのように動かしますか?",
+  "{0} GB": "{0} GB",
+  "{0} · {1} FPS cap": "{0} · {1} FPS 上限",
+  "held at 60 FPS": "60 FPS に固定",
+  "{0} FPS cap holding": "{0} FPS 上限を維持",
+  "The game ran fast above 60 FPS, so the cap was held at 60 for this session.": "60 FPS を超えるとゲームの進行が速くなったため、このセッションでは上限を 60 に固定しました。"
 } satisfies Record<string, string>

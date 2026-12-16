@@ -44,6 +44,9 @@ const PULSE: Duration = Duration::from_millis(80);
 /// A wheel notch on a menu: pressed this long, then let go this long.
 const WHEEL_PULSE: Duration = Duration::from_millis(70);
 const WHEEL_GAP: Duration = Duration::from_millis(40);
+/// Steps waiting, at most: enough for a quick spin down a list, few
+/// enough that the selection stops soon after the wheel does.
+const MENU_WHEEL_MOST: i32 = 8;
 
 /// One drag step since the map last took one: where the cursor was and is
 /// (normalized to the client area), and by how many pixels it moved.
@@ -390,7 +393,10 @@ pub(super) fn window_message(mode: UiMode, hwnd: *mut std::ffi::c_void, message:
                 ui.wheel_rest += delta;
                 let notches = ui.wheel_rest / 120;
                 ui.wheel_rest %= 120;
-                ui.wheel_steps = (ui.wheel_steps + notches).clamp(-16, 16);
+                // A turn the other way starts over instead of first
+                // working off the steps still queued.
+                let kept = if notches != 0 && (notches < 0) != (ui.wheel_steps < 0) { 0 } else { ui.wheel_steps };
+                ui.wheel_steps = (kept + notches).clamp(-MENU_WHEEL_MOST, MENU_WHEEL_MOST);
             }
         }
         _ => return false,

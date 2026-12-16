@@ -1,0 +1,72 @@
+import type { Hardware } from './types'
+
+export type Goal = 'performance' | 'balanced' | 'quality'
+export type Profile = 'low' | 'medium' | 'high' | 'ultra'
+export interface Tuning { profile: Profile; fps: string }
+
+export const goals: readonly Goal[] = ['performance', 'balanced', 'quality']
+
+// Rough raster classes, newest first within each. Anything not listed falls
+// back to its video memory. 3 enthusiast, 2 high end, 1 mainstream, 0 entry.
+const nvidiaTiers: [RegExp, number][] = [
+  [/rtx\s*50(90|80)|rtx\s*5070\s*ti|rtx\s*40(90|80)/, 3],
+  [/rtx\s*5070|rtx\s*4070|rtx\s*30(90|80)/, 2],
+  [/rtx\s*50(60|50)|rtx\s*40(60|50)|rtx\s*30(70|60)|rtx\s*20(80|70)/, 1],
+]
+const amdTiers: [RegExp, number][] = [
+  [/rx\s*9070\s*xt|rx\s*7900\s*xt/, 3],
+  [/rx\s*9070|rx\s*7900|rx\s*7800|rx\s*69[05]0|rx\s*6800/, 2],
+  [/rx\s*9060|rx\s*7700|rx\s*7600|rx\s*67[05]0|rx\s*66[05]0/, 1],
+]
+const intelTiers: [RegExp, number][] = [
+  [/arc.*\bb[57]\d0|arc.*\ba7[57]0/, 1],
+]
+
+function byName(gpu: string): number | undefined {
+  const name = gpu.toLowerCase().replace(/\0+$/, '')
+  for (const [pattern, tier] of [...nvidiaTiers, ...amdTiers, ...intelTiers]) {
+    if (pattern.test(name)) return tier
+  }
+}
+
+export function gib(hw: Hardware | undefined): number {
+  return (hw?.vramBytes ?? 0) / 2 ** 30
+}
+
+export function gpuTier(hw: Hardware | undefined): number {
+  const memory = gib(hw)
+  const named = hw?.gpu ? byName(hw.gpu) : undefined
+  let tier = named ?? (memory >= 16 ? 2 : memory >= 10 ? 1 : 0)
+  // Laptop parts of the same name run well below the desktop ones.
+  if (named !== undefined && /laptop|mobile|max-q/i.test(hw?.gpu ?? '')) tier -= 1
+  // Too little memory for the Series X data set, whatever the chip.
+  if (memory > 0 && memory < 7.5) tier = Math.min(tier, 0)
+  else if (memory > 0 && memory < 9.5) tier = Math.min(tier, 1)
+  return Math.max(0, Math.min(3, tier))
+}
+
+// The city is bound by the threads translating the console's GPU work, so
+// thread count sets how high a cap is worth asking for.
+export function cpuTier(hw: Hardware | undefined): number {
+  const threads = hw?.logicalCores ?? 0
+  return threads >= 16 ? 2 : threads >= 12 ? 1 : 0
+}
+
+const goalProfiles: Record<Goal, Profile[]> = {
+  performance: ['low', 'low', 'medium', 'high'],
+  balanced: ['low', 'medium', 'high', 'high'],
+  quality: ['medium', 'high', 'ultra', 'ultra'],
+}
+const goalCaps: Record<Goal, number[]> = {
+  performance: [60, 90, 120],
+  balanced: [60, 60, 90],
+  quality: [60, 60, 60],
+}
+const gpuCaps = [60, 90, 120, 120]
+
+export function tuningFor(hw: Hardware | undefined, goal: Goal): Tuning {
+  const gpu = gpuTier(hw)
+  const fps = Math.min(goalCaps[goal][cpuTier(hw)], gpuCaps[gpu])
+  return { profile: goalProfiles[goal][gpu], fps: String(fps) }
+}
+

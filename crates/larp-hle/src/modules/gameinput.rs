@@ -88,9 +88,29 @@ const PAD: usize = 0;
 const KEYBOARD: usize = 1;
 const DEVICES: usize = 2;
 
-/// Readings kept per device for next/previous lookups.
-const HISTORY: usize = 32;
+/// Readings kept per device for next/previous lookups: about a quarter
+/// second of a moving stick at the fast poll.
+const HISTORY: usize = 64;
+/// The rumble thread's period, and the poll's while a raw PlayStation pad
+/// is read beside the host's pads: its duplicate check waits two polls
+/// (16 ms) for a remapper's translation.
 const POLL: Duration = Duration::from_millis(8);
+/// The poll's period otherwise: the title reads the newest poll, so this
+/// is the most a press or a stick waits for it.
+const FAST_POLL: Duration = Duration::from_millis(4);
+
+/// Above normal, like the raw mouse thread: under a full CPU a late poll
+/// is a late press.
+fn raise_poll_priority() {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL};
+        // SAFETY: the pseudo handle names the calling thread.
+        unsafe {
+            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+        }
+    }
+}
 
 /// The keyboard's stand-in gamepad (virtual key, button); README lists it.
 /// Sticks: W/A/S/D left, I/J/K/L right; triggers Z and C.
@@ -775,8 +795,9 @@ impl HostOverlap {
     }
 }
 
-/// Wait two polls (normally 16 ms) for a host translation of a new
-/// button or trigger press. A rejected edge cannot reappear until release.
+/// Wait two polls (16 ms: the poll slows to [`POLL`] for this) for a host
+/// translation of a new button or trigger press. A rejected edge cannot
+/// reappear until release.
 /// Accepted holds track the live value. Sticks never enter this filter.
 #[derive(Default)]
 struct HidPresses {
@@ -1790,8 +1811,18 @@ impl Hub {
         std::thread::spawn(move || {
             larp_tracy::thread_name("gameinput: poll");
             super::placement::title_thread();
+            raise_poll_priority();
+            // Fixed deadlines: sleeping after the work would add its time,
+            // and the timer's late wakes, to every period.
+            let mut next = Instant::now();
             loop {
-                std::thread::sleep(POLL);
+                next += if auto.id.is_some() { POLL } else { FAST_POLL };
+                let now = Instant::now();
+                match next.checked_duration_since(now) {
+                    Some(wait) => std::thread::sleep(wait),
+                    // A stalled poll starts the schedule again rather than catching up.
+                    None => next = now,
+                }
                 hub.poll(&mut auto, &mut reports);
             }
         });

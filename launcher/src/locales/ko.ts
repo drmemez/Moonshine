@@ -1578,6 +1578,7 @@ export default {
   "Preset": "프리셋",
   "Press F9 in game for the performance overlay.": "게임에서 F9를 눌러 성능 오버레이를 표시하세요.",
   "Reflex and MFG-Unlocker on": "Reflex 및 MFG-Unlocker 켜짐",
+  "Reflex on": "Reflex 켜짐",
   "Runtimes verified": "런타임 검증 완료",
   "Shaders ready": "셰이더 준비 완료",
   "Shaders · Preparing": "셰이더 · 준비 중",
@@ -1592,5 +1593,14 @@ export default {
   "You're up to date": "최신 버전입니다",
   "Your settings, saves and shader cache are kept.": "설정, 저장 데이터, 셰이더 캐시는 유지됩니다.",
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× 프레임 생성",
-  "{0} · {1} video memory": "{0} · 비디오 메모리 {1}"
+  "{0} {1} · native frames": "{0} {1} · 네이티브 프레임",
+  "{0} · {1} video memory": "{0} · 비디오 메모리 {1}",
+  "Tuned for this PC": "이 PC에 맞춤",
+  "How should it run?": "어떻게 실행할까요?",
+  "{0} GB": "{0}GB",
+  "{0} · {1} FPS cap": "{0} · {1} FPS 제한",
+  "Custom": "사용자 지정",
+  "held at 60 FPS": "60 FPS로 고정",
+  "{0} FPS cap holding": "{0} FPS 제한 유지 중",
+  "The game ran fast above 60 FPS, so the cap was held at 60 for this session.": "60 FPS를 넘자 게임 속도가 빨라져 이번 세션에서는 제한을 60으로 고정했습니다."
 } satisfies Record<string, string>

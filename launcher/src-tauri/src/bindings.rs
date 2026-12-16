@@ -143,7 +143,7 @@ impl Default for Bindings {
             ("LS", &["Ctrl"][..]),
             ("RS", &["C", "Mouse3"][..]),
             ("Menu", &["Esc"][..]),
-            ("View", &["V"][..]),
+            ("View", &["V", "P"][..]),
             ("DpadUp", &["Up"][..]),
             ("DpadDown", &["Down"][..]),
             ("DpadLeft", &["Left"][..]),
@@ -918,6 +918,7 @@ mod tests {
         assert!(text.contains("WheelWeaponSwitch = 1"));
         assert!(text.contains("Sprint = none"));
         assert!(text.contains("A = Shift, Enter"));
+        assert!(text.contains("View = V, P"));
         assert!(text.contains("Enabled = 1"));
         let parsed = parse(&text).expect("default ini should parse cleanly");
         assert_eq!(parsed, def);

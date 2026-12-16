@@ -733,6 +733,7 @@ unsafe extern "C" fn input_update(_regs: *mut Regs) {
 
         let subscribed = KBM_SUBSCRIBED.load(Ordering::Acquire);
         let due_scan = FORCE_RESCAN.swap(false, Ordering::AcqRel) || frame % SCAN_CADENCE == 0;
+        let mut dump = None;
 
         // SAFETY: acquires the control system's own lock around control/source-map reads & patches.
         unsafe {
@@ -751,6 +752,10 @@ unsafe extern "C" fn input_update(_regs: *mut Regs) {
             }
             if due_scan {
                 log_new_right_stick_controls(base as u64, &mut st.seen_right_stick_hashes);
+                if crate::control_dump::on() {
+                    let mode = mode_label(world, paused || mnk::menu_open(), world_seat, context);
+                    dump = Some((mode, read_for_dump(base as u64)));
+                }
             }
             if context as u8 != STICK_CONTEXT.swap(context as u8, Ordering::Release) {
                 let matched_hash = matched_ctl.and_then(|ctl| {
@@ -802,6 +807,9 @@ unsafe extern "C" fn input_update(_regs: *mut Regs) {
             }
             drop(st);
             unlock(base + SYSTEM_LOCK);
+        }
+        if let Some((mode, (table, active))) = dump {
+            crate::control_dump::record(mode, table, &active);
         }
 
         if subscribed {
@@ -1182,6 +1190,121 @@ unsafe fn scan_minigame_active_in_map(
         (StickContext::Idle, None)
     };
     MinigameScan { stick, trigger_pair: script_lt && script_rt, drill_marker }
+}
+
+/// One active mapping as the control dump records it.
+pub(crate) struct ActiveMapping {
+    pub source: u32,
+    /// The other source of a two-button chord.
+    pub chord: Option<u32>,
+    pub ctl: u16,
+    pub hash: Option<u32>,
+    pub enabled: bool,
+}
+
+fn mode_label(world: bool, menu: bool, seat: Seat, context: StickContext) -> &'static str {
+    if !world {
+        return "front end";
+    }
+    if menu {
+        return "menu or paused";
+    }
+    let minigame = matches!(context, StickContext::Minigame | StickContext::Inferred | StickContext::Radio);
+    match (seat, minigame) {
+        (Seat::None, false) => "on foot",
+        (Seat::None, true) => "on foot, minigame",
+        (Seat::Driver, false) => "driver",
+        (Seat::Driver, true) => "driver, minigame",
+        (Seat::BoatDriver, _) => "boat",
+        (Seat::AircraftPilot, _) => "aircraft",
+        (Seat::Passenger, _) => "passenger",
+    }
+}
+
+/// The control table, when the dump has not seen this one yet, and every active mapping.
+/// Called with the control system locked.
+unsafe fn read_for_dump(base: u64) -> (Option<(u64, Vec<(u32, bool)>)>, Vec<ActiveMapping>) {
+    let (count, cptr) = unsafe { controls_header(base) }.unwrap_or((0, 0));
+    let table = (cptr != 0 && crate::control_dump::wants_table(cptr, count)).then(|| {
+        let rows = (0..count)
+            .map(|i| unsafe {
+                let flags = ((cptr + (i * CONTROL_SIZE) as u64 + CONTROL_FLAGS_OFFSET) as *const u8).read();
+                (control_hash(cptr, i), flags & CONTROL_ENABLED_BIT != 0)
+            })
+            .collect();
+        (cptr, rows)
+    });
+    let hdr = (base as usize + SOURCES_CAP) as *const u8;
+    let groups = (unsafe { hdr.cast::<u32>().read_unaligned() } & 0x0fff_ffff) as usize;
+    let gptr = unsafe { hdr.add(8).cast::<u64>().read_unaligned() };
+    (table, unsafe { active_mappings_in_map(base, groups, gptr, count, cptr) })
+}
+
+/// Every active mapping (`+0x41 == 1`) in the source map, in map order.
+unsafe fn active_mappings_in_map(base: u64, groups: usize, gptr: u64, count: usize, cptr: u64) -> Vec<ActiveMapping> {
+    let mut out = Vec::new();
+    if groups == 0 || groups >= 4096 || !ptr_ok(gptr) {
+        return out;
+    }
+    for g in 0..groups {
+        let blk = gptr + (g * 0x790) as u64;
+        for j in 0..16u64 {
+            let ctrl = unsafe { ((blk + j) as *const u8).read() };
+            if ctrl >= 0x80 {
+                continue;
+            }
+            let rec = blk + 0x10 + j * 0x78;
+            let key = unsafe { (rec as *const u32).read_unaligned() };
+            for (cnt_off, ptr_off) in [(0x0cu64, 0x10u64), (0x1cu64, 0x20u64)] {
+                let n = unsafe { ((rec + cnt_off) as *const u32).read_unaligned() } as usize;
+                let p = unsafe { ((rec + ptr_off) as *const u64).read_unaligned() };
+                if n == 0 || n > 256 || !ptr_ok(p) {
+                    continue;
+                }
+                for q in 0..n {
+                    let m = unsafe { ((p + (q * 8) as u64) as *const u64).read_unaligned() };
+                    if !ptr_ok(m) || unsafe { ((m + 0x41) as *const u8).read() } != 1 {
+                        continue;
+                    }
+                    let ctl = unsafe { ((m + 0x18) as *const u16).read_unaligned() };
+                    let known = cptr != 0 && usize::from(ctl) < count;
+                    out.push(ActiveMapping {
+                        source: key,
+                        chord: unsafe { mapping_chord(base, m, key) },
+                        ctl,
+                        hash: known.then(|| unsafe { control_hash(cptr, usize::from(ctl)) }),
+                        enabled: unsafe { control_enabled(cptr, count, ctl) },
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The second source paired with `source` in a mapping's set, for the classes
+/// whose set layout is known.
+unsafe fn mapping_chord(base: u64, m: u64, source: u32) -> Option<u32> {
+    let class = unsafe { (m as *const u64).read_unaligned() }.wrapping_sub(base);
+    if !matches!(class, CLASS_PLAIN | CLASS_STEPS | CLASS_THRESHOLD) {
+        return None;
+    }
+    let set = unsafe { ((m + 0x10) as *const u64).read_unaligned() };
+    if !ptr_ok(set) {
+        return None;
+    }
+    let count = unsafe { ((set + 4) as *const u32).read_unaligned() } as usize;
+    let entries = unsafe { ((set + 8) as *const u64).read_unaligned() };
+    let capacity = unsafe { (set as *const u32).read_unaligned() } as usize;
+    if count == 0 || count > 32 || count > capacity || !ptr_ok(entries) {
+        return None;
+    }
+    (0..count).find_map(|entry| {
+        let addr = entries + (entry * 12) as u64;
+        let first = unsafe { (addr as *const u32).read_unaligned() };
+        let second = unsafe { ((addr + 4) as *const u32).read_unaligned() };
+        (first == source && second != NO_SOURCE).then_some(second)
+    })
 }
 
 /// Logs each distinct active (`+0x41 == 1`) control hash bound to `RIGHT_X`/`RIGHT_Y`
@@ -2093,6 +2216,62 @@ mod tests {
     }
 
     #[test]
+    fn the_control_dump_reads_every_active_mapping_with_its_control() {
+        #[repr(C, align(8))]
+        struct FakeMapping {
+            bytes: [u8; 0x60],
+        }
+        #[repr(C, align(8))]
+        struct FakeGroup {
+            bytes: [u8; 0x790],
+        }
+        #[derive(Clone)]
+        #[repr(C, align(8))]
+        struct FakeControl {
+            bytes: [u8; CONTROL_SIZE],
+        }
+
+        let mut controls = vec![FakeControl { bytes: [0; CONTROL_SIZE] }; 4];
+        controls[2].bytes[0x128..0x12c].copy_from_slice(&HASH_JUMP.to_le_bytes());
+        controls[2].bytes[CONTROL_FLAGS_OFFSET as usize] = CONTROL_ENABLED_BIT;
+        controls[3].bytes[0x128..0x12c].copy_from_slice(&HASH_DIVE.to_le_bytes());
+        let cptr = controls.as_ptr() as u64;
+
+        let fake = |ctl: u16, active: bool| {
+            let mut m = FakeMapping { bytes: [0; 0x60] };
+            m.bytes[0x18..0x1a].copy_from_slice(&ctl.to_le_bytes());
+            m.bytes[0x41] = u8::from(active);
+            m
+        };
+        let jump = fake(2, true);
+        let idle = fake(1, false);
+        let disabled = fake(3, true);
+        let unknown = fake(9, true);
+        let list: [u64; 4] = [&jump, &idle, &disabled, &unknown].map(|m| std::ptr::addr_of!(*m) as u64);
+
+        let mut group = FakeGroup { bytes: [0xff; 0x790] };
+        group.bytes[0] = 0x01;
+        let rec = 0x10;
+        group.bytes[rec..rec + 4].copy_from_slice(&0x3007u32.to_le_bytes());
+        group.bytes[rec + 0x0c..rec + 0x10].copy_from_slice(&4u32.to_le_bytes());
+        group.bytes[rec + 0x10..rec + 0x18].copy_from_slice(&(list.as_ptr() as u64).to_le_bytes());
+        group.bytes[rec + 0x1c..rec + 0x20].copy_from_slice(&0u32.to_le_bytes());
+        let gptr = std::ptr::addr_of!(group) as u64;
+
+        let rows = unsafe { active_mappings_in_map(0, 1, gptr, controls.len(), cptr) };
+        let seen: Vec<_> = rows.iter().map(|m| (m.source, m.chord, m.ctl, m.hash, m.enabled)).collect();
+        assert_eq!(
+            seen,
+            [
+                (0x3007, None, 2, Some(HASH_JUMP), true),
+                (0x3007, None, 3, Some(HASH_DIVE), false),
+                (0x3007, None, 9, None, true),
+            ]
+        );
+        assert!(unsafe { active_mappings_in_map(0, 0, gptr, controls.len(), cptr) }.is_empty());
+    }
+
+    #[test]
     fn active_context_reader_detects_lockpick_mapping() {
         #[repr(C, align(8))]
         struct FakeMapping {
@@ -2226,7 +2405,8 @@ mod tests {
         // Only the two headers and the gap between them need backing storage.
         const MAP: usize = SOURCES_CAP - CONTROLS_COUNT;
         let scan = |count: u32, lt_enabled: bool, rt_active: bool, keys: [u32; 2]| {
-            let mut headers = [0u8; MAP + 16];
+            let mut page = larp_loader::high_pages::HighPages::new(MAP + 16);
+            let headers = page.bytes();
             let mut controls = Aligned([[0u8; CONTROL_SIZE]; 2]);
             let mut mappings = Aligned([[0u8; 0x60]; 2]);
             let mut entries = [0u64; 2];

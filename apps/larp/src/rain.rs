@@ -1171,7 +1171,8 @@ mod tests {
 
         // Back just the span between the first and last fixed RVAs. Keep the
         // installed SITE and process-wide settings untouched during tests.
-        let mut image = vec![0u64; (INTERP - RAIN_FX_OVERRIDE) / 8 + 1];
+        let mut pages = larp_loader::high_pages::HighPages::new(INTERP - RAIN_FX_OVERRIDE + 8);
+        let image = pages.words();
         let site = Site {
             base: image.as_mut_ptr() as usize - RAIN_FX_OVERRIDE,
             globals: WeatherGlobals {

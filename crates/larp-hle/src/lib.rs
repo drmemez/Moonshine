@@ -11,7 +11,9 @@
 //! Resolution order for every import: an implementation in [`modules`],
 //! then the host if [`HostPolicy`] allows that DLL, then `Missing`.
 
+mod control_dump;
 pub mod firstperson;
+pub mod gameclock;
 mod host;
 pub mod modules;
 pub mod mouselook;

@@ -219,6 +219,7 @@ export interface LiveTelemetry {
   fps: number | null
   frameMs: number | null
   hasIntervalTotal?: boolean
+  highRate?: 'kept' | 'held'
 }
 
 export interface Bindings {

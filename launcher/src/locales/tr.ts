@@ -1365,6 +1365,7 @@ export default {
   "Preset": "Ön ayar",
   "Press F9 in game for the performance overlay.": "Performans göstergesi için oyunda F9'a basın.",
   "Reflex and MFG-Unlocker on": "Reflex ve MFG-Unlocker açık",
+  "Reflex on": "Reflex açık",
   "Runtimes verified": "Bileşenler doğrulandı",
   "Shaders ready": "Shader'lar hazır",
   "Shaders · Preparing": "Shader'lar · Hazırlanıyor",
@@ -1379,5 +1380,14 @@ export default {
   "You're up to date": "En son sürümü kullanıyorsunuz",
   "Your settings, saves and shader cache are kept.": "Ayarlarınız, oyun kayıtlarınız ve shader önbelleği korunur.",
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× kare oluşturma",
-  "{0} · {1} video memory": "{0} · Ekran kartı belleği: {1}"
+  "{0} {1} · native frames": "{0} {1} · yerel kareler",
+  "{0} · {1} video memory": "{0} · Ekran kartı belleği: {1}",
+  "Tuned for this PC": "Bu PC'ye göre ayarlı",
+  "How should it run?": "Nasıl çalışsın?",
+  "{0} GB": "{0} GB",
+  "{0} · {1} FPS cap": "{0} · {1} FPS sınırı",
+  "Custom": "Özel",
+  "held at 60 FPS": "60 FPS'de tutuldu",
+  "{0} FPS cap holding": "{0} FPS sınırı korunuyor",
+  "The game ran fast above 60 FPS, so the cap was held at 60 for this session.": "Oyun 60 FPS'nin üstünde hızlandı, bu yüzden bu oturumda sınır 60'ta tutuldu."
 } satisfies Record<string, string>

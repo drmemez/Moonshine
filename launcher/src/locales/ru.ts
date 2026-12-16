@@ -1617,6 +1617,7 @@ export default {
   "Preset": "Профиль",
   "Press F9 in game for the performance overlay.": "Нажмите F9 в игре, чтобы открыть панель производительности.",
   "Reflex and MFG-Unlocker on": "Reflex и MFG-Unlocker включены",
+  "Reflex on": "Reflex включён",
   "Runtimes verified": "Компоненты проверены",
   "Shaders ready": "Шейдеры готовы",
   "Shaders · Preparing": "Шейдеры · Подготовка",
@@ -1631,5 +1632,14 @@ export default {
   "You're up to date": "У вас последняя версия",
   "Your settings, saves and shader cache are kept.": "Настройки, сохранения и кэш шейдеров останутся на месте.",
   "{0} {1} + {0} FG 2×": "{0} «{1}» + генерация кадров {0} 2×",
-  "{0} · {1} video memory": "{0} · видеопамять: {1}"
+  "{0} {1} · native frames": "{0} «{1}» · нативные кадры",
+  "{0} · {1} video memory": "{0} · видеопамять: {1}",
+  "Tuned for this PC": "Настроено под этот ПК",
+  "How should it run?": "Как запускать?",
+  "{0} GB": "{0} ГБ",
+  "{0} · {1} FPS cap": "{0} · ограничение {1} FPS",
+  "Custom": "Свои настройки",
+  "held at 60 FPS": "удерживается на 60 FPS",
+  "{0} FPS cap holding": "ограничение {0} FPS держится",
+  "The game ran fast above 60 FPS, so the cap was held at 60 for this session.": "Выше 60 FPS игра шла слишком быстро, поэтому в этом сеансе ограничение удерживается на 60."
 } satisfies Record<string, string>

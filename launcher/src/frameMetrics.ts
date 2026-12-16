@@ -26,3 +26,13 @@ export function updateFrameMetrics(stats: LiveTelemetry, text: string): boolean 
   stats.frameMs = ms
   return true
 }
+
+// The runtime checks a cap above 60 against the game's own clock: it either
+// keeps time there or the cap is held at 60 until it is changed in F10.
+export function updateHighRate(stats: LiveTelemetry, text: string): boolean {
+  const state = /\bframe rate: (the game ran fast at this cap|no engine clock for this build)\b/.test(text) ? 'held'
+    : /\bframe rate: the engine clock keeps time above 60\b/.test(text) ? 'kept' : undefined
+  if (!state || stats.highRate === state) return false
+  stats.highRate = state
+  return true
+}
