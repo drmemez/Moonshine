@@ -8,6 +8,8 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [1.0.0-beta.2] - 2026-12-16
+
 ### Added
 
 - Clicking a tab header in the game's menus steps to that tab. The game
@@ -105,5 +107,6 @@ First Moonshine release, forked from VODKA 0.7.6.
 
 - Upstream's donation, chat and mirror links, and its update checks.
 
-[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.1...HEAD
+[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.2...HEAD
+[1.0.0-beta.2]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.1...v1.0.0-beta.2
 [1.0.0-beta.1]: https://github.com/drmemez/Moonshine/releases/tag/v1.0.0-beta.1

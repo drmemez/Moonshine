@@ -1,6 +1,6 @@
 # PROGRESS
 
-Moonshine 1.0.0-beta.1, John's private build. Read this first at the start of every session, then `docs/dev/MISSION.md` (the brief).
+Moonshine 1.0.0-beta.2, John's private build. Read this first at the start of every session, then `docs/dev/MISSION.md` (the brief).
 
 - Repository: github.com/drmemez/Moonshine (private), branch `main`. Commits and pushes as John only. Remote `upstream` is VODKA (skuza-oss/vodka), push disabled; `git log vodka-v0.7.6-baseline..` lists everything changed since the fork.
 - Version and history: `CHANGELOG.md` (Keep a Changelog); VODKA's own history is in `docs/vodka-changelog.md`.
@@ -103,12 +103,15 @@ Each item is one commit on the branch.
 46. F9 shows the card's temperature and power (NVML, NVIDIA only, read only while shown); Graphics > Overlay detail picks Compact or Full (5e5461b, b4a0356).
 47. "by MemeZ" under the name; the bottom bar shows the profile and cap in force, the last session's figures and the crash-free count of the last 20 sessions, which starts with the first session on this build (eefb269).
 48. v1.0.0-beta.1 tagged and published as a GitHub pre-release with the portable ZIP and checksums; GitHub adds the source archives.
+49. A click on a menu's tab headers steps LB or RB to that tab instead of pressing A: `menutabs.rs` finds a row of like-sized widgets in the menu's top part and takes the one drawn unlike the others as selected; `LARP_MENU_TAB_CLICK=0` turns it off, `LARP_MENU_DUMP=<folder>` writes a menu's widgets on each click (ced1f3d). Needs John's in-game check.
+50. MemeZ as publisher of the installer and both programs (2154981). NSIS 3.13 installed; v1.0.0-beta.2 (a3834ca) published as a pre-release with `Moonshine-Setup.exe`, the ZIP and checksums. The setup was checked with a silent install and uninstall: 195 files plus the uninstaller, Installed apps entry, shortcuts, all removed again.
+51. The old VODKA 0.7.6 install (`%LOCALAPPDATA%\VODKA`), its shortcuts, its uninstall entry (exported to `backups\vodka-0.7.6-*.reg`) and its launcher files in `%APPDATA%\app.skuza.vodka` moved to the Recycle Bin, with the empty `Downloads\MemeZLoader`. `app.skuza.vodka\data` and `\cache` stay: the portable config uses them.
 
 ## In progress
 
 - Frame rate in the open world: measure where the card's time goes (TESTPLAN run 4, `bench.ps1 -CardTimes`), then cut the largest share.
-- The setup file for v1.0.0-beta.1: `Moonshine-Setup.exe` needs NSIS, which waits on John's OK to install it; then `build-release.ps1 -SkipBuild` from the tagged commit and an upload to the same release.
-- After John's next test: the fresh first start on a clean PC state (TESTPLAN, last section).
+- Menu tab clicks: confirm in game; if a menu's row is missed, read the `menu-*.txt` John sends and fit `menutabs.rs` to it.
+- After John's next test: the fresh first start on a clean PC state (TESTPLAN, last section). An installed copy keeps its config, saves and cache in `%APPDATA%\com.memez.moonshine`, apart from the portable copy's, and offers to import saves from `app.skuza.vodka\data`.
 
 ## Next five tasks
 

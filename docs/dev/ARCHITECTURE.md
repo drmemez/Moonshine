@@ -10,7 +10,7 @@ relative to the repository root and line numbers are as of this branch. Items ma
 
 | Crate / app | Role |
 |---|---|
-| `apps/larp` | `vodka.exe`. CLI (`main.rs`), the run sequence (`run.rs`), title-code hooks (`hooks.rs`, `subrender.rs`, `pieces.rs`, `mips.rs`, `copyback.rs`, `heap_events.rs`, `weather.rs`, `rain.rs`), native mod loader (`mods.rs`), offline shader tools (`translate/`). |
+| `apps/larp` | `moonshine-runtime.exe`. CLI (`main.rs`), the run sequence (`run.rs`), title-code hooks (`hooks.rs`, `subrender.rs`, `pieces.rs`, `mips.rs`, `copyback.rs`, `heap_events.rs`, `weather.rs`, `rain.rs`), native mod loader (`mods.rs`), offline shader tools (`translate/`). |
 | `crates/larp-loader` | Prepares and maps the title's PE images, binds imports, TLS fix-up, starts the entry point, thread notices, code patching primitives (`detour.rs`, `callhook.rs`, `after.rs`, `relocate.rs`, `replay.rs`), Zen 2 instruction emulation (`console_insn.rs`), crash reporting (`crash.rs`). |
 | `crates/larp-pe` | PE32+ parsing (`ImageInfo`: sections, imports, delay imports, TLS, relocations). |
 | `crates/larp-hle` | Replacements for the console's system libraries (`modules/`), the import resolver and host pass-through policy, plus game-specific runtime features (settings menu, mouse look, native actions, vehicle camera, population). |
@@ -22,7 +22,7 @@ relative to the repository root and line numbers are as of this branch. Items ma
 | `crates/larp-core` | Paths/config (`config.rs`), logging, env switch parsing, the "no game data in the repo" policy. |
 | `crates/larp-ultrawide` | Vendored VI-Ultrawide v0.1.9: in-memory any-resolution/aspect patches. |
 | `crates/larp-pipeline`, `crates/larp-tracy` | Content-addressed conversion cache; Tracy profiler zones. |
-| `launcher/` | Tauri launcher (`src-tauri` Rust backend, `src` TypeScript UI). Starts `vodka.exe` as a child process. |
+| `launcher/` | Tauri launcher (`src-tauri` Rust backend, `src` TypeScript UI). Starts `moonshine-runtime.exe` as a child process. |
 
 The title executable is `game_scarlett_master.exe` (`launcher/src-tauri/src/config.rs:11`),
 title id `7952987A` (`launcher/src-tauri/src/settings.rs:151`). The only build with tables
@@ -48,7 +48,7 @@ the preferred base `0x140000000`.
   and title arguments after `--`.
 - With `--execute`, `mods::start_ultrawide()` and `mods::load_mods()` run before
   anything is mapped (`main.rs:356-358`). `load_mods` `LoadLibraryW`s every `.dll`/`.asi`
-  in `mods\` beside `vodka.exe` and in `LARP_MODS_DIR` (`apps/larp/src/mods.rs`).
+  in `mods\` beside `moonshine-runtime.exe` and in `LARP_MODS_DIR` (`apps/larp/src/mods.rs`).
 
 ### 1.2 The run sequence (`apps/larp/src/run.rs`, `run()` at line 10), in order
 
@@ -179,11 +179,11 @@ reaching nothing), `xpackage` (installed, all chunks ready), `display`, `xgamesa
 ### 1.6 Title process identity
 
 - `GetModuleHandle(NULL)` and `GetModuleFileName(NULL)` return the title image and its
-  original path, not `vodka.exe` or the cache copy (`kernel.rs:17-80`).
+  original path, not `moonshine-runtime.exe` or the cache copy (`kernel.rs:17-80`).
 - `__p___argc/__p___argv` return `[exe, title args...]` (`kernel.rs:436` `set_title_args`).
   The launcher passes `-skipToIIS` there when "Skip Intro" is on.
 - **Uncertain:** `GetCommandLineW/A` are not overridden (host pass-through), so a title
-  reading them sees `vodka.exe run ... --execute ...`. The `--` doc comment (`main.rs:222`)
+  reading them sees `moonshine-runtime.exe run ... --execute ...`. The `--` doc comment (`main.rs:222`)
   says the title reads the whole command line; which API it uses is not visible here.
 - `GetUserDefaultLocaleName` is overridden by `LARP_GAME_LANGUAGE` (`kernel.rs:541`).
 
@@ -204,7 +204,7 @@ exposes the index for other hooks (`subrender.rs`). TLS callbacks are detached i
 `max(SizeOfStackReserve, 1 MiB)`, runs `placement::title_thread` first, `attach()`es each
 title DLL (TLS callbacks + `DllMain(PROCESS_ATTACH)`), runs the exe's TLS callbacks, then
 calls the original entry point. Because the mapped copies have no entry point, Windows sends them no thread notices.
-`threads.rs` registers its own TLS callback in `vodka.exe` (`.CRT$XLAV`, line 241) and
+`threads.rs` registers its own TLS callback in `moonshine-runtime.exe` (`.CRT$XLAV`, line 241) and
 forwards `DLL_THREAD_ATTACH/DETACH` to every attached title image, honouring
 `DisableThreadLibraryCalls`. At process exit (`atexit(detach_all)`) it ends all other
 threads, sends `DLL_PROCESS_DETACH` in reverse order, with a 5 s watchdog
@@ -494,7 +494,7 @@ coprocessors the mixer feeds from.
 ### 5.1 Paths
 
 `larp-core/src/config.rs`: `LARP_GAME_DIR`, `LARP_CACHE_DIR`, `LARP_DATA_DIR`; defaults are
-`data/` and `cache/` beside `vodka.exe` when those folders exist (portable), else
+`data/` and `cache/` beside `moonshine-runtime.exe` when those folders exist (portable), else
 `%LOCALAPPDATA%\larp\{data,cache}`. Every write location is checked to be outside the
 source tree (`policy.rs`). With title id `7952987A`, saves are e.g. under
 `%LOCALAPPDATA%\larp\data\7952987A\saves\`.
@@ -604,24 +604,25 @@ the pipeline cache key. Other files: `ultrawide\uw-options.ini` (VI-Ultrawide), 
 
 - `launcher-config.json` (`launcher/src-tauri/src/config.rs`: `Paths`, `LaunchOptions`,
   `Theme`) lives in the launcher base directory: beside the launcher if it holds a
-  `launcher-config.json` or `vodka-portable.txt`; a legacy `F:/UserData/larp-launcher` if it
-  has a config there; otherwise Tauri's `app_config_dir` for `app.skuza.vodka`
-  (`platform/windows/paths.rs:118`; on Windows normally `%APPDATA%\app.skuza.vodka`).
+  `launcher-config.json` or `moonshine-portable.txt`; a legacy `F:/UserData/larp-launcher` if it
+  has a config there; otherwise Tauri's `app_config_dir` for `com.memez.moonshine`
+  (`platform/windows/paths.rs`, `base_dir`; on Windows normally `%APPDATA%\com.memez.moonshine`).
+  A new configuration puts `data` and `cache` in that same folder.
 - Launch (`process/environment.rs` `build`, 149; `platform/windows/launch.rs`): spawns
-  `vodka.exe` with `CREATE_NO_WINDOW`, stdout/stderr piped. It first
+  `moonshine-runtime.exe` with `CREATE_NO_WINDOW`, stdout/stderr piped. It first
   removes every launcher-managed `LARP_*` variable (`MANAGED_LARP_ENV_KEYS`, 64) from the
   child environment, then sets them from the config (`LARP_LOG=info`, paths,
   `LARP_MNK_BINDINGS`, `LARP_RESOLUTION`, `LARP_SUBRENDER_WORKERS`, DualSense, mods, upscaler
   runtimes, etc.). Unmanaged `LARP_*` variables set by the user pass through.
-- Command line: `vodka.exe run <game>\game_scarlett_master.exe --execute --console <model>
+- Command line: `moonshine-runtime.exe run <game>\game_scarlett_master.exe --execute --console <model>
   [--stream-budget MB] [--card-budget MB] -- [-skipToIIS]`.
 - Graphics options are written to `settings.ini` by the launcher; the shader preparation
-  flow runs `vodka.exe prepare-shaders <game dir>` (or `translate`).
+  flow runs `moonshine-runtime.exe prepare-shaders <game dir>` (or `translate`).
 
 ## 8. Graphics
 
 `d3d12_xs.dll` is replaced by `larp-gpu`: `D3D12XboxCreateDevice` (`modules/d3d12x.rs`)
-creates a console-shaped device on desktop D3D12 (Agility SDK exported from `vodka.exe`,
+creates a console-shaped device on desktop D3D12 (Agility SDK exported from `moonshine-runtime.exe`,
 `apps/larp/src/agility.rs`), console shaders are translated to DXIL by `larp-shader` and
 cached, many title graphics functions are detoured to feed the layer (section 1.11), and
 frame pacing, card memory budgeting and upscaler/frame-generation substitution live there.
@@ -631,7 +632,7 @@ See `docs/dev/GRAPHICS.md`.
 
 ### 9.1 Loader layer (every run)
 
-- The title is not a process image: it is a patched DLL copy loaded into `vodka.exe`, with
+- The title is not a process image: it is a patched DLL copy loaded into `moonshine-runtime.exe`, with
   imports bound by our resolver instead of the Windows loader (`larp-loader`).
 - `gs:[0x58]` TLS loads rewritten into calls to thunks (53,246 sites).
 - Thread attach/detach notices forwarded by our TLS callback; process detach driven by our
