@@ -1114,6 +1114,7 @@ thread_local! {
     static MAP_CAM_CALLS: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
 }
 
+use crate::menutabs;
 use crate::modules::gameinput::menumouse::{self as mm, UiMode};
 
 /// What the mouse is for now: the map, a menu, or the world (also with F10
@@ -1646,6 +1647,114 @@ unsafe fn hovered_list_item(
     }
 }
 
+/// Widgets looked at, at most, for a tab row under the cursor.
+const TAB_WALK_MOST: usize = 4000;
+
+/// The visible children of a widget.
+unsafe fn visible_children(w: u64) -> Vec<u64> {
+    // SAFETY: a live widget; the child count and array at `+0x16c`, `+0x170`.
+    unsafe {
+        let count = ((w + 0x16c) as *const i32).read_unaligned();
+        let children = ((w + 0x170) as *const u64).read_unaligned();
+        if !(1..=512).contains(&count) || !ptr_ok(children) {
+            return Vec::new();
+        }
+        (0..count as usize)
+            .map(|i| ((children + (i * 8) as u64) as *const u64).read_unaligned())
+            .filter(|&c| widget_visible(c))
+            .collect()
+    }
+}
+
+/// What of a widget is drawn: its visible children (high byte) and its
+/// visible parts three levels down (low bytes).
+unsafe fn widget_look(w: u64) -> u32 {
+    unsafe fn parts(w: u64, depth: usize) -> u32 {
+        if depth == 0 {
+            return 0;
+        }
+        // SAFETY: as the caller's.
+        unsafe { visible_children(w).into_iter().map(|c| 1 + parts(c, depth - 1)).sum::<u32>().min(0xff_ffff) }
+    }
+    // SAFETY: a live widget.
+    unsafe { ((visible_children(w).len().min(0xff) as u32) << 24) | parts(w, 3) }
+}
+
+/// The row of tabs under the cursor in `w`'s tree, outermost first.
+unsafe fn tab_row_under(
+    base: usize,
+    w: u64,
+    menu: [f32; 4],
+    px: f32,
+    py: f32,
+    depth: usize,
+    budget: &mut usize,
+) -> Option<menutabs::TabRow> {
+    if depth > 10 || *budget == 0 {
+        return None;
+    }
+    *budget -= 1;
+    // SAFETY: live widgets, checked as reached; the prologues checked.
+    unsafe {
+        let kids = visible_children(w);
+        if (2..=12).contains(&kids.len()) {
+            let tabs: Option<Vec<menutabs::Tab>> = kids
+                .iter()
+                .map(|&c| widget_bounds(base, c).map(|rect| menutabs::Tab { rect, look: widget_look(c) }))
+                .collect();
+            if let Some(mut tabs) = tabs
+                && let Some(row) = menutabs::tab_row(&mut tabs, menu, px, py)
+            {
+                return Some(row);
+            }
+        }
+        kids.into_iter().find_map(|c| tab_row_under(base, c, menu, px, py, depth + 1, budget))
+    }
+}
+
+/// `LARP_MENU_DUMP=<folder>`: each left click on a menu writes the menu's
+/// visible widgets (`menu-<n>.txt`: kind, bounds, children, look), so its
+/// layout can be read without a debugger. Off unless the variable is set.
+fn menu_dump_dir() -> Option<&'static std::path::Path> {
+    static DIR: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| std::env::var_os("LARP_MENU_DUMP").filter(|v| !v.is_empty()).map(Into::into)).as_deref()
+}
+
+unsafe fn dump_menus(base: usize, menus: &[(u64, [f32; 4])], cursor: [f32; 2], dir: &std::path::Path) {
+    use std::fmt::Write as _;
+    static WRITTEN: AtomicU32 = AtomicU32::new(0);
+    const MOST_LINES: usize = 6000;
+    unsafe fn walk(base: usize, w: u64, depth: usize, out: &mut String, lines: &mut usize) {
+        if depth > 14 || *lines >= MOST_LINES {
+            return;
+        }
+        *lines += 1;
+        // SAFETY: a live, visible widget.
+        unsafe {
+            let kind = (w as *const u64).read_unaligned().wrapping_sub(base as u64);
+            let kids = visible_children(w);
+            let bounds = widget_bounds(base, w).map_or_else(|| "-".to_owned(), |[x, y, bw, bh]| format!("{x:.1},{y:.1} {bw:.1}x{bh:.1}"));
+            let _ = writeln!(out, "{:indent$}{kind:#x} {bounds} kids={} look={:#x}", "", kids.len(), widget_look(w), indent = depth * 2);
+            for c in kids {
+                walk(base, c, depth + 1, out, lines);
+            }
+        }
+    }
+    let n = WRITTEN.fetch_add(1, Ordering::Relaxed);
+    let mut out = format!("cursor {:.4},{:.4}\n", cursor[0], cursor[1]);
+    let mut lines = 0;
+    for &(top, bounds) in menus {
+        let _ = writeln!(out, "menu {:?}", bounds);
+        // SAFETY: a live top widget of a screen.
+        unsafe { walk(base, top, 1, &mut out, &mut lines) };
+    }
+    let path = dir.join(format!("menu-{n:03}.txt"));
+    match std::fs::create_dir_all(dir).and_then(|()| std::fs::write(&path, out)) {
+        Ok(()) => tracing::info!(path = %path.display(), lines, "menu mouse: the menu's widgets written"),
+        Err(e) => tracing::warn!(path = %path.display(), "menu mouse: the menu's widgets not written: {e}"),
+    }
+}
+
 /// Walks a focus controller's (`mgr == false`) or a sibling focus
 /// manager's tree for what is under the cursor; their layouts differ by a
 /// few offsets.
@@ -1710,12 +1819,20 @@ unsafe fn walk_focus(
 }
 
 /// The title's screens take their focus (`0x1422bf310`, `ecx` the count,
-/// `rdx` the screens): first, what the cursor moved onto is selected.
+/// `rdx` the screens): first, what the cursor moved onto is selected. Where
+/// nothing it can select is under the cursor, a row of tabs may be: a click
+/// there steps the tabs instead of pressing A (`menumouse`).
 unsafe extern "C" fn ui_screens_before(regs: *mut Regs) {
     if ui_mode() != UiMode::Menu {
         return;
     }
-    let Some([nx, ny]) = mm::take_hover_if_moved() else { return };
+    let (seq, moved) = mm::take_hover();
+    let recheck = mm::tab_recheck_due();
+    let dump = mm::take_dump_request().then(menu_dump_dir).flatten();
+    if moved.is_none() && !recheck && dump.is_none() {
+        return;
+    }
+    let [nx, ny] = moved.unwrap_or_else(mm::cursor_norm);
     let base = BASE.load(Ordering::Acquire);
     // SAFETY: `callhook`'s saved registers.
     let regs = unsafe { &*regs };
@@ -1729,6 +1846,7 @@ unsafe extern "C" fn ui_screens_before(regs: *mut Regs) {
         // function called had its prologue checked at install.
         unsafe {
             let mut best = None;
+            let mut menus: Vec<(u64, [f32; 4])> = Vec::new();
             for i in 0..count {
                 let wrapper = ((screens + (i * 8) as u64) as *const u64).read_unaligned();
                 if !ptr_ok(wrapper) {
@@ -1745,11 +1863,33 @@ unsafe extern "C" fn ui_screens_before(regs: *mut Regs) {
                 if !widget_visible(root_w) {
                     continue;
                 }
-                let (px, py) = match widget_bounds(base, top_root_widget(root_w)) {
+                let top = top_root_widget(root_w);
+                let top_bounds = widget_bounds(base, top);
+                let (px, py) = match top_bounds {
                     Some([rx, ry, rw, rh]) => (rx + nx * rw, ry + ny * rh),
                     None => (nx, ny),
                 };
+                if let Some(bounds) = top_bounds
+                    && !menus.iter().any(|&(seen, _)| seen == top)
+                {
+                    menus.push((top, bounds));
+                }
                 walk_focus(base, kind == 1, obj, obj, px, py, 0, &mut best);
+            }
+            let tabs = if best.is_some() {
+                None
+            } else {
+                let mut budget = TAB_WALK_MOST;
+                menus.iter().find_map(|&(top, menu @ [rx, ry, rw, rh])| {
+                    tab_row_under(base, top, menu, rx + nx * rw, ry + ny * rh, 0, &mut budget)
+                })
+            };
+            mm::set_tab_row(tabs, seq);
+            if let Some(dir) = dump {
+                dump_menus(base, &menus, [nx, ny], dir);
+            }
+            if moved.is_none() {
+                return;
             }
             let Some((_, hover)) = best else { return };
             let set_target = |mgr: bool, root: u64, widget: u64| {

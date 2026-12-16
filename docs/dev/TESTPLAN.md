@@ -34,7 +34,7 @@ Label: `smoke`.
 4. Play, load your save, walk around for a minute. Press F9 for the performance overlay.
 5. Press Esc for the pause menu.
    - The prompts for switching tabs now read Q and E (they read Tab and Q before). Q goes back a tab, E forward.
-   - Clicking a tab doesn't switch to it yet; that needs the tab buttons found in the game's menu code. Use Q and E.
+   - Click a tab header two or three tabs away: the menu should step to it (it presses RB or LB for you, one step at a time) and nothing else on the page should be chosen. Click the tab already open: nothing should happen. If a click does nothing, or lands on the wrong tab, note which menu and tab. Then, for one run, set `LARP_MENU_DUMP` to a folder (for example `C:\Users\jglot\Downloads\Moonshine\recordings\menus`) before starting Moonshine, click that tab once, and send the newest `menu-*.txt` from the folder.
    - On a row with a slider or a list of choices (brightness, a volume, subtitles), hold the left button and drag sideways: it should step with the mouse. Shift with the wheel, or tilting the wheel, steps it too.
    - Scroll a long list with the wheel. It should feel about three times quicker than in the last test.
 6. Press P for the map. Drag it, scroll to zoom.

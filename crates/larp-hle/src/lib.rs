@@ -15,6 +15,7 @@ mod control_dump;
 pub mod firstperson;
 pub mod gameclock;
 mod host;
+mod menutabs;
 pub mod modules;
 pub mod mouselook;
 pub mod native_actions;

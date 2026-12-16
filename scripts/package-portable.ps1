@@ -44,7 +44,8 @@ if ($running) { throw "Moonshine in '$Out' is running. Close it first." }
 
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 Copy-Item -LiteralPath $runtime -Destination (Join-Path $Out 'moonshine-runtime.exe') -Force
-Copy-Item -LiteralPath ([IO.Path]::ChangeExtension($runtime, 'pdb')) -Destination (Join-Path $Out 'moonshine-runtime.pdb') -Force
+# Cargo names the symbols after the crate's binary with an underscore.
+Copy-Item -LiteralPath (Join-Path (Split-Path $runtime) 'moonshine_runtime.pdb') -Destination (Join-Path $Out 'moonshine-runtime.pdb') -Force
 Copy-Item -LiteralPath $app -Destination (Join-Path $Out 'Moonshine.exe') -Force
 Copy-Item -LiteralPath (Join-Path $repo 'scripts\bench.ps1') -Destination $Out -Force
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination $Out -Force
@@ -67,7 +68,7 @@ foreach ($name in 'SDL3.dll', 'sdl3-license.txt') {
 }
 
 # Files an older build left behind.
-foreach ($name in 'vodka.exe', 'vodka.pdb', 'vodka-launcher.exe', 'larp.exe', 'larp.pdb', 'larp-launcher.exe') {
+foreach ($name in 'vodka.exe', 'vodka.pdb', 'vodka-launcher.exe', 'larp.exe', 'larp.pdb', 'larp-launcher.exe', '.vodka-install.lock') {
     $old = Join-Path $Out $name
     if (Test-Path -LiteralPath $old -PathType Leaf) { Remove-Item -LiteralPath $old -Force }
 }

@@ -8,6 +8,20 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+### Added
+
+- Clicking a tab header in the game's menus steps to that tab. The game
+  switches tabs only with LB and RB, so Moonshine finds the row of tabs
+  under the cursor and presses them for you, and the click no longer
+  presses A on the row that was selected. `LARP_MENU_TAB_CLICK=0` turns it
+  off, and `LARP_MENU_DUMP=<folder>` writes a menu's layout on each click.
+
+### Changed
+
+- The installer, Installed apps and both programs' file properties name
+  MemeZ as the publisher, and the installer's first page no longer speaks
+  of a launcher.
+
 ## [1.0.0-beta.1] - 2026-12-16
 
 First Moonshine release, forked from VODKA 0.7.6.

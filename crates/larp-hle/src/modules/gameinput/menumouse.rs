@@ -8,7 +8,8 @@
 //! left or right: sliders and option lists. On the map the cursor is the map's
 //! own: dragging with the left (or middle) button pans it 1:1, the wheel
 //! zooms about the cursor, a left click (no drag) is A (a waypoint), right
-//! click B, a middle click X.
+//! click B, a middle click X. A click on a menu's tab headers steps LB or RB
+//! to that tab (`crate::menutabs`), and presses no A.
 //!
 //! The window's thread feeds it (`window_message`), the poll takes the pad
 //! it makes (`pad`), the title's map and menu threads take the cursor, drag
@@ -61,6 +62,16 @@ const MENU_WHEEL_MOST: i32 = 8;
 const MENU_DRAG_STEP: f32 = 1.0 / 80.0;
 /// Steps a drag can have waiting: a slider dragged end to end.
 const MENU_DRAG_MOST: i32 = 64;
+/// A tab step: LB or RB held at most this long, then let go at most this
+/// long, ending sooner once the title has shown [`TAB_GAP_FRAMES`] frames
+/// (and [`TAB_GAP_LEAST`]) without it, so a tab's change has been drawn
+/// before the next press.
+const TAB_PULSE: Duration = Duration::from_millis(80);
+const TAB_GAP: Duration = Duration::from_millis(160);
+const TAB_GAP_FRAMES: u64 = 6;
+const TAB_GAP_LEAST: Duration = Duration::from_millis(40);
+/// Frames the menus look at the tabs again after the last step, for the next click.
+const TAB_SETTLE_FRAMES: u64 = 12;
 
 /// The title's own frames so far.
 fn title_frames() -> u64 {
@@ -70,8 +81,12 @@ fn title_frames() -> u64 {
 /// Whether a press or a gap that began at `since`, `frame` the title's
 /// frame count then, has lasted long enough at `now`.
 fn lasted(now: Instant, since: Instant, frame: u64, most: Duration) -> bool {
+    lasted_frames(now, since, frame, most, WHOLE_FRAMES, LEAST)
+}
+
+fn lasted_frames(now: Instant, since: Instant, frame: u64, most: Duration, frames: u64, least: Duration) -> bool {
     let held = now.duration_since(since);
-    held >= most || (held >= LEAST && title_frames().wrapping_sub(frame) >= WHOLE_FRAMES)
+    held >= most || (held >= least && title_frames().wrapping_sub(frame) >= frames)
 }
 
 /// Presses of one of two opposite buttons, one per step, each held and then
@@ -100,15 +115,33 @@ impl Steps {
 
     /// The button pressed now, `Some(true)` for the positive one.
     fn poll(&mut self, now: Instant) -> Option<bool> {
+        self.poll_with(now, |since, frame| lasted(now, since, frame, WHEEL_PULSE), |since, frame| {
+            lasted(now, since, frame, WHEEL_GAP)
+        })
+    }
+
+    /// As [`Steps::poll`], for tabs: a longer gap, so each change is drawn.
+    fn poll_tab(&mut self, now: Instant) -> Option<bool> {
+        self.poll_with(now, |since, frame| lasted(now, since, frame, TAB_PULSE), |since, frame| {
+            lasted_frames(now, since, frame, TAB_GAP, TAB_GAP_FRAMES, TAB_GAP_LEAST)
+        })
+    }
+
+    fn poll_with(
+        &mut self,
+        now: Instant,
+        pressed_enough: impl Fn(Instant, u64) -> bool,
+        gap_enough: impl Fn(Instant, u64) -> bool,
+    ) -> Option<bool> {
         if let Some((_, since, frame)) = self.now
-            && lasted(now, since, frame, WHEEL_PULSE)
+            && pressed_enough(since, frame)
         {
             self.now = None;
             self.gap = Some((now, title_frames()));
         }
         if self.now.is_none()
             && self.waiting != 0
-            && self.gap.is_none_or(|(since, frame)| lasted(now, since, frame, WHEEL_GAP))
+            && self.gap.is_none_or(|(since, frame)| gap_enough(since, frame))
         {
             let positive = self.waiting > 0;
             self.waiting -= if positive { 1 } else { -1 };
@@ -116,6 +149,11 @@ impl Steps {
             self.gap = None;
         }
         self.now.map(|(positive, ..)| positive)
+    }
+
+    /// No step waiting and none pressed.
+    fn idle(&self) -> bool {
+        self.waiting == 0 && self.now.is_none()
     }
 }
 
@@ -136,6 +174,17 @@ static HOVER_TAKEN: AtomicU64 = AtomicU64::new(0);
 static MAP_CURSOR_ACTIVE: AtomicBool = AtomicBool::new(false);
 static ZOOM_WHEEL: AtomicI32 = AtomicI32::new(0);
 static DRAG: Mutex<Option<DragStep>> = Mutex::new(None);
+/// The row of tabs under the cursor as the menus last saw it: the low half
+/// the steps from the selected tab to the one under the cursor (or
+/// [`NO_TABS`], or [`TABS_UNKNOWN`] when no tab is known to be selected), the
+/// high half the cursor's move it was seen at.
+static TAB_UNDER: AtomicU64 = AtomicU64::new(NO_TABS as u32 as u64);
+const NO_TABS: i32 = i32::MIN;
+const TABS_UNKNOWN: i32 = i32::MIN + 1;
+/// The menus look at the tabs every frame up to this frame of the title,
+/// cursor moved or not: while tab steps are pressed, and a moment after.
+static TAB_RECHECK_UNTIL: AtomicU64 = AtomicU64::new(0);
+static DUMP_WANTED: AtomicBool = AtomicBool::new(false);
 
 fn lock<T>(m: &'static Mutex<T>) -> MutexGuard<'static, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -146,10 +195,50 @@ pub fn cursor_norm() -> [f32; 2] {
     [f32::from_bits(CURSOR_X.load(Ordering::Relaxed)), f32::from_bits(CURSOR_Y.load(Ordering::Relaxed))]
 }
 
-/// The cursor, if it moved since a menu last took it.
-pub fn take_hover_if_moved() -> Option<[f32; 2]> {
+/// The cursor's move now, and the cursor if it moved since a menu last took it.
+pub fn take_hover() -> (u64, Option<[f32; 2]>) {
     let seq = HOVER_SEQ.load(Ordering::Acquire);
-    (HOVER_TAKEN.swap(seq, Ordering::AcqRel) != seq).then(cursor_norm)
+    (seq, (HOVER_TAKEN.swap(seq, Ordering::AcqRel) != seq).then(cursor_norm))
+}
+
+/// Whether the menus should look at the tabs again this frame.
+pub fn tab_recheck_due() -> bool {
+    title_frames() <= TAB_RECHECK_UNTIL.load(Ordering::Acquire)
+}
+
+/// Whether a click asked for the menu's widgets to be written.
+pub fn take_dump_request() -> bool {
+    DUMP_WANTED.swap(false, Ordering::AcqRel)
+}
+
+/// What the menus found under the cursor at its move `seq`: a row of tabs or not.
+pub(crate) fn set_tab_row(row: Option<crate::menutabs::TabRow>, seq: u64) {
+    let steps = row.map_or(NO_TABS, |row| row.steps().unwrap_or(TABS_UNKNOWN));
+    TAB_UNDER.store(((seq as u32 as u64) << 32) | u64::from(steps as u32), Ordering::Release);
+}
+
+/// A click now: `None` off the tabs, `Some(None)` on tabs with none known
+/// to be selected, else the steps to the tab under the cursor. Only what was
+/// seen at the cursor's present place counts.
+fn tab_under_cursor() -> Option<Option<i32>> {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !*ON.get_or_init(|| std::env::var("LARP_MENU_TAB_CLICK").map_or(true, |v| v.trim() != "0")) {
+        return None;
+    }
+    let packed = TAB_UNDER.load(Ordering::Acquire);
+    if (packed >> 32) as u32 != HOVER_SEQ.load(Ordering::Acquire) as u32 {
+        return None;
+    }
+    match packed as u32 as i32 {
+        NO_TABS => None,
+        TABS_UNKNOWN => Some(None),
+        steps => Some(Some(steps)),
+    }
+}
+
+fn forget_tabs() {
+    TAB_UNDER.store(NO_TABS as u32 as u64, Ordering::Release);
+    TAB_RECHECK_UNTIL.store(0, Ordering::Release);
 }
 
 /// The map's cursor follows the mouse (it moved, clicked or scrolled on the map).
@@ -256,6 +345,11 @@ struct Ui {
     /// A drag across the row the left button went down on: the steps it
     /// has asked for so far. The selection stays on that row while it lasts.
     adjusting: Option<i32>,
+    /// The left button went down on a row of tabs: no A while it is held.
+    on_tabs: bool,
+    /// LB and RB presses to a clicked tab: right (RB) is positive.
+    tabs: Steps,
+    tabs_busy: bool,
 }
 
 static UI: Mutex<Ui> = Mutex::new(Ui {
@@ -272,6 +366,9 @@ static UI: Mutex<Ui> = Mutex::new(Ui {
     side: Steps { waiting: 0, now: None, gap: None },
     side_wheel_rest: 0,
     adjusting: None,
+    on_tabs: false,
+    tabs: Steps { waiting: 0, now: None, gap: None },
+    tabs_busy: false,
 });
 
 impl Ui {
@@ -283,6 +380,7 @@ impl Ui {
         if self.mode != UiMode::Map && !held(1) {
             self.lmb = Held::default();
             self.adjusting = None;
+            self.on_tabs = false;
         }
         if !held(2) {
             self.rmb = false;
@@ -334,7 +432,7 @@ impl Ui {
     /// or down, the row it went down on steps left or right with it.
     /// Returns whether the drag is adjusting that row.
     fn drag_across(&mut self, at: (i32, i32), norm: [f32; 2]) -> bool {
-        if !self.lmb.down {
+        if !self.lmb.down || self.on_tabs {
             return false;
         }
         let wanted = ((norm[0] - self.lmb.origin_norm[0]) / MENU_DRAG_STEP) as i32;
@@ -353,6 +451,27 @@ impl Ui {
         true
     }
 
+    /// A left click on a menu: on a row of tabs, the steps to the tab under
+    /// the cursor (while none are still being pressed); elsewhere A.
+    fn menu_click(&mut self, tabs: Option<Option<i32>>) {
+        let Some(steps) = tabs else {
+            self.pulse(A);
+            return;
+        };
+        self.on_tabs = true;
+        match steps {
+            Some(steps) if steps != 0 && self.tabs.idle() => {
+                tracing::info!(steps, "menu mouse: a click on a tab; the shoulder buttons step to it");
+                self.tabs.add(steps);
+                self.tabs_busy = true;
+                TAB_UNDER.store(NO_TABS as u32 as u64, Ordering::Release);
+                TAB_RECHECK_UNTIL.store(u64::MAX, Ordering::Release);
+            }
+            Some(_) => {}
+            None => tracing::debug!("menu mouse: a click on a row of tabs with none known to be selected"),
+        }
+    }
+
     /// Wheel notches from `delta`, with what is left of a notch kept in `rest`.
     fn notches(rest: &mut i32, delta: i32) -> i32 {
         *rest += delta;
@@ -367,6 +486,7 @@ impl Ui {
         if self.mode != mode {
             *self = Ui { mode, ..Default::default() };
             clear_map_inputs();
+            forget_tabs();
             if mode != UiMode::Map {
                 set_map_cursor_active(false);
             }
@@ -379,6 +499,12 @@ fn client(hwnd: *mut std::ffi::c_void) -> Option<(i32, i32)> {
     // SAFETY: a plain query on a window of this process.
     (unsafe { wm::GetClientRect(hwnd, &mut rect) } != 0 && rect.right > 0 && rect.bottom > 0)
         .then_some((rect.right, rect.bottom))
+}
+
+/// `LARP_MENU_DUMP` is set: menu clicks write the menu's widgets (`mouselook`).
+fn menu_dump_wanted() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("LARP_MENU_DUMP").is_some_and(|v| !v.is_empty()))
 }
 
 fn norm_at(x: i32, y: i32, size: (i32, i32)) -> [f32; 2] {
@@ -458,11 +584,15 @@ pub(super) fn window_message(mode: UiMode, hwnd: *mut std::ffi::c_void, message:
         wm::WM_LBUTTONDOWN => {
             place(norm);
             ui.lmb.press(at, norm);
+            ui.on_tabs = false;
             if map {
                 ui.last_xy = Some(at);
                 set_map_cursor_active(true);
             } else {
-                ui.pulse(A);
+                if menu_dump_wanted() {
+                    DUMP_WANTED.store(true, Ordering::Release);
+                }
+                ui.menu_click(tab_under_cursor());
             }
         }
         wm::WM_LBUTTONUP => {
@@ -470,6 +600,7 @@ pub(super) fn window_message(mode: UiMode, hwnd: *mut std::ffi::c_void, message:
                 ui.pulse(A);
             }
             ui.adjusting = None;
+            ui.on_tabs = false;
         }
         wm::WM_MBUTTONDOWN if map => {
             place(norm);
@@ -537,7 +668,7 @@ pub(super) fn pad(mode: UiMode, buttons_held: u32) -> PadState {
     let now = Instant::now();
     ui.pulses.retain(|&(_, since, frame)| !lasted(now, since, frame, PULSE));
     let mut buttons = ui.pulses.iter().fold(0, |v, (b, ..)| v | b);
-    if mode == UiMode::Menu && ui.lmb.down && ui.adjusting.is_none() {
+    if mode == UiMode::Menu && ui.lmb.down && ui.adjusting.is_none() && !ui.on_tabs {
         buttons |= A;
     }
     if ui.rmb {
@@ -554,6 +685,14 @@ pub(super) fn pad(mode: UiMode, buttons_held: u32) -> PadState {
         && let Some(right) = ui.side.poll(now)
     {
         buttons |= if right { RIGHT } else { LEFT };
+    }
+    if mode == UiMode::Menu {
+        if let Some(right) = ui.tabs.poll_tab(now) {
+            buttons |= if right { RIGHT_SHOULDER } else { LEFT_SHOULDER };
+        } else if ui.tabs_busy && ui.tabs.idle() {
+            ui.tabs_busy = false;
+            TAB_RECHECK_UNTIL.store(title_frames() + TAB_SETTLE_FRAMES, Ordering::Release);
+        }
     }
     let mut pad = PadState { buttons, ..Default::default() };
     if let Some(up) = ui.wheel.poll(now) {
@@ -677,6 +816,52 @@ mod tests {
         drag.add(40);
         drag.add(40);
         assert_eq!(drag.waiting, MENU_DRAG_MOST);
+    }
+
+    #[test]
+    fn a_click_on_a_tab_steps_the_shoulders_and_presses_no_a() {
+        use crate::menutabs::TabRow;
+        // Off the tabs: A, as before.
+        let mut ui = Ui { mode: UiMode::Menu, ..Default::default() };
+        ui.lmb.press((100, 100), [0.5; 2]);
+        ui.menu_click(None);
+        assert!(!ui.on_tabs);
+        assert_eq!(ui.pulses.len(), 1);
+        // Two tabs right of the selected one: RB twice, no A while held, no drag.
+        let mut ui = Ui { mode: UiMode::Menu, ..Default::default() };
+        ui.lmb.press((100, 100), [0.5; 2]);
+        ui.menu_click(Some(Some(2)));
+        assert!(ui.on_tabs && ui.tabs_busy);
+        assert!(ui.pulses.is_empty());
+        assert_eq!(ui.tabs.waiting, 2);
+        assert!(!ui.drag_across((300, 102), [0.6, 0.5]));
+        // Another click before those are pressed waits its turn: nothing added.
+        ui.menu_click(Some(Some(-1)));
+        assert_eq!(ui.tabs.waiting, 2);
+        let start = Instant::now();
+        assert_eq!(ui.tabs.poll_tab(start), Some(true));
+        assert_eq!(ui.tabs.poll_tab(start + TAB_PULSE), None);
+        assert_eq!(ui.tabs.poll_tab(start + TAB_PULSE + TAB_GAP), Some(true));
+        assert_eq!(ui.tabs.poll_tab(start + 2 * TAB_PULSE + TAB_GAP), None);
+        assert!(ui.tabs.idle());
+        // On the selected tab, or on tabs with none known selected: nothing at all.
+        for steps in [Some(0), None] {
+            let mut ui = Ui { mode: UiMode::Menu, ..Default::default() };
+            ui.menu_click(Some(steps));
+            assert!(ui.on_tabs && ui.pulses.is_empty() && ui.tabs.idle());
+        }
+
+        // What the menus saw counts only at the cursor's present place.
+        let seq = HOVER_SEQ.load(Ordering::Acquire);
+        set_tab_row(Some(TabRow { count: 4, clicked: 3, selected: Some(1) }), seq);
+        assert_eq!(tab_under_cursor(), Some(Some(2)));
+        set_tab_row(Some(TabRow { count: 4, clicked: 3, selected: None }), seq);
+        assert_eq!(tab_under_cursor(), Some(None));
+        set_tab_row(None, seq);
+        assert_eq!(tab_under_cursor(), None);
+        set_tab_row(Some(TabRow { count: 4, clicked: 0, selected: Some(1) }), seq.wrapping_sub(1));
+        assert_eq!(tab_under_cursor(), None);
+        forget_tabs();
     }
 
     #[test]

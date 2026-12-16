@@ -138,7 +138,7 @@ In the game's menus:
 
 | Action | Mouse and keyboard |
 |---|---|
-| Previous or next tab | Q or E |
+| Previous or next tab | Q or E, or click the tab |
 | Select a row | Move the mouse over it |
 | Change a slider or a list of choices | Drag sideways with the left button, Shift + wheel, or tilt the wheel |
 | Scroll a list | Wheel |
@@ -154,6 +154,7 @@ In the game's menus:
 | "Enhanced barriers" error | Update your graphics driver. |
 | A PlayStation controller does nothing | Install SDL3 under Runtimes and choose SDL as PlayStation input. |
 | The app reports WebView2 missing | Install Microsoft's Evergreen WebView2 Runtime. |
+| Clicking a menu tab does nothing | Use Q and E. To help fix it, start the game with `LARP_MENU_DUMP` set to a folder: each click on a menu writes the menu's layout there. `LARP_MENU_TAB_CLICK=0` turns tab clicks off. |
 
 ## Build from source
 

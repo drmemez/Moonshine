@@ -74,6 +74,7 @@ fn resources() {
          BEGIN\n\
          BLOCK \"040904B0\"\n\
          BEGIN\n\
+         VALUE \"CompanyName\", \"MemeZ\"\n\
          VALUE \"FileDescription\", \"Moonshine\"\n\
          VALUE \"ProductName\", \"Moonshine\"\n\
          VALUE \"FileVersion\", \"{version}\"\n\

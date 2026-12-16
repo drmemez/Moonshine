@@ -101,11 +101,13 @@ Each item is one commit on the branch.
 44. The session report's GPU power and temperature, NVIDIA only (ad18aa2); the pagefile fix saves the old setting first (2445a50).
 45. Moonshine: name, eclipse wordmark, Moonshine theme (night blue, corona gold), Bahnschrift display type, Play's corona; old defaults move to it once (a4c1a16, 09bc47a, D23).
 46. F9 shows the card's temperature and power (NVML, NVIDIA only, read only while shown); Graphics > Overlay detail picks Compact or Full (5e5461b, b4a0356).
+47. "by MemeZ" under the name; the bottom bar shows the profile and cap in force, the last session's figures and the crash-free count of the last 20 sessions, which starts with the first session on this build (eefb269).
+48. v1.0.0-beta.1 tagged and published as a GitHub pre-release with the portable ZIP and checksums; GitHub adds the source archives.
 
 ## In progress
 
 - Frame rate in the open world: measure where the card's time goes (TESTPLAN run 4, `bench.ps1 -CardTimes`), then cut the largest share.
-- Release v1.0.0-beta.1 with the setup file, the portable ZIP and checksums.
+- The setup file for v1.0.0-beta.1: `Moonshine-Setup.exe` needs NSIS, which waits on John's OK to install it; then `build-release.ps1 -SkipBuild` from the tagged commit and an upload to the same release.
 - After John's next test: the fresh first start on a clean PC state (TESTPLAN, last section).
 
 ## Next five tasks
