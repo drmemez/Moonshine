@@ -1,5 +1,5 @@
 //! The process's CPU time by who owns the thread, for the frame log
-//! (`framelog.rs`) and OVERHEAD.md: the title's threads (its own, and the
+//! (`framelog.rs`) and bench.ps1: the title's threads (its own, and the
 //! layer's threads that run title code), the layer's frame threads
 //! (`host::frame_thread`), and the rest: the layer's other threads
 //! (pipeline builds, writers, watchers), the card driver's and the host's.

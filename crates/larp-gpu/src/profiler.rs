@@ -1,6 +1,6 @@
 //! `LARP_PROFILE=<file>`: where the CPU time of the threads `cpu.rs` notes
 //! goes, by code address: the title's threads and the layer's frame
-//! threads. For OVERHEAD.md and for profiling the translation (P3) with a
+//! threads. For bench.ps1 and for profiling the translation (P3) with a
 //! release build; `scripts/profile-report.py` turns the addresses into
 //! modules and functions.
 //!

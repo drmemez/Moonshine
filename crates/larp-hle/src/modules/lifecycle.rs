@@ -59,6 +59,10 @@ pub extern "system" fn UnregisterAppStateChangeNotification(registration: usize)
 /// The window procedure a title window had before ours.
 const TITLE_PROC: PCWSTR = w!("larp.wndproc");
 
+/// The console build names its window after its internal project.
+const GAME_NAME: PCWSTR = w!("GTA VI");
+const GAME_NAME_A: PCSTR = c"GTA VI".as_ptr().cast();
+
 pub extern "system" fn CreateWindowExW(
     ex_style: u32,
     class: PCWSTR,
@@ -74,7 +78,8 @@ pub extern "system" fn CreateWindowExW(
     param: *const c_void,
 ) -> HWND {
     let (x, y, width, height) = fit(parent, x, y, width, height);
-    // SAFETY: the title's own arguments, forwarded (the size fitted).
+    let name = if parent.is_null() { GAME_NAME } else { name };
+    // SAFETY: the title's own arguments, forwarded (the size fitted, a top-level window renamed).
     let hwnd = unsafe {
         wm::CreateWindowExW(
             ex_style, class, name, style, x, y, width, height, parent, menu, instance, param,
@@ -103,7 +108,8 @@ pub extern "system" fn CreateWindowExA(
     param: *const c_void,
 ) -> HWND {
     let (x, y, width, height) = fit(parent, x, y, width, height);
-    // SAFETY: the title's own arguments, forwarded (the size fitted).
+    let name = if parent.is_null() { GAME_NAME_A } else { name };
+    // SAFETY: the title's own arguments, forwarded (the size fitted, a top-level window renamed).
     let hwnd = unsafe {
         wm::CreateWindowExA(
             ex_style, class, name, style, x, y, width, height, parent, menu, instance, param,

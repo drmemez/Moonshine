@@ -8,6 +8,11 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+### Changed
+
+- The game window is named GTA VI. It carried the console build's project name
+  with frame statistics appended; F9 shows those.
+
 ## [1.0.0-beta.5] - 2026-12-16
 
 ### Added

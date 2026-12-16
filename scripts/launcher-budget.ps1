@@ -2,7 +2,7 @@
 
 <#
 .SYNOPSIS
-Measures the launcher against the UI budget in memez/DESIGN.md: start time, idle CPU, GPU and memory.
+Measures the launcher against its UI budget: start time, idle CPU, GPU and memory.
 .DESCRIPTION
 Starts the launcher, waits for its window and for its start-up work to finish, then measures the
 launcher and its WebView2 processes while shown, and again while minimized, which is how the
