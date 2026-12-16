@@ -8,6 +8,8 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [1.0.0-beta.5] - 2026-12-16
+
 ### Added
 
 - Moonshine updates itself. It looks for a newer release on GitHub when it
@@ -214,7 +216,8 @@ First Moonshine release, forked from VODKA 0.7.6.
 
 - Upstream's donation, chat and mirror links, and its update checks.
 
-[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.4...HEAD
+[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.5...HEAD
+[1.0.0-beta.5]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.4...v1.0.0-beta.5
 [1.0.0-beta.4]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.3...v1.0.0-beta.4
 [1.0.0-beta.3]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.2...v1.0.0-beta.3
 [1.0.0-beta.2]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.1...v1.0.0-beta.2

@@ -1,6 +1,6 @@
 # PROGRESS
 
-Moonshine 1.0.0-beta.4, John's private build. Read this first at the start of every session, then `docs/dev/MISSION.md` (the brief).
+Moonshine 1.0.0-beta.5, John's private build. Read this first at the start of every session, then `docs/dev/MISSION.md` (the brief).
 
 - Repository: github.com/drmemez/Moonshine (private), branch `main`. Commits and pushes as John only. Remote `upstream` is VODKA (skuza-oss/vodka), push disabled; `git log vodka-v0.7.6-baseline..` lists everything changed since the fork.
 - Version and history: `CHANGELOG.md` (Keep a Changelog); VODKA's own history is in `docs/vodka-changelog.md`.
