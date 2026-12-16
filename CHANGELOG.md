@@ -8,6 +8,24 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+### Added
+
+- Moonshine updates itself. It looks for a newer release on GitHub when it
+  opens, verifies the download, backs up saves, installs it and restarts.
+  Settings › App has the switch, Check for updates and Other versions. A full
+  release always goes before a beta, and only a beta is offered the next beta.
+- Running the setup file again finds the installed copy and updates it where it
+  is, reinstalls it or uninstalls it. A second copy can no longer be installed.
+- Uninstalling asks whether to keep saves and settings or remove everything:
+  saves, settings, prepared shaders, logs, runtimes and mods. Linked folders
+  are unlinked, never emptied.
+
+### Changed
+
+- Setup and the uninstaller ask to close Moonshine when it is running, and
+  Setup only installs into a folder of its own.
+- Betas are published as pre-releases on GitHub.
+
 ### Fixed
 
 - A fresh install had no step for the runtimes, so preparing shaders ended in

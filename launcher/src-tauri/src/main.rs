@@ -722,6 +722,8 @@ fn setup_launcher(app: &AppHandle) -> Result<()> {
     app.manage(Launcher::new(base));
     instance::enter(app)?;
     if platform::UPDATES { updater::cleanup_old_launcher(); }
+    #[cfg(windows)]
+    updater::sync_installed_version();
     let play = std::env::args_os().nth(1).is_some_and(|arg| arg == quick_play::ARG);
     quick_play::start(app, play)
 }

@@ -291,6 +291,9 @@ pub struct Config {
     pub language: String,
     #[serde(rename = "rememberWindowState")]
     pub remember_window_state: bool,
+    /// Check GitHub at startup and install a newer release on the spot.
+    #[serde(rename = "autoUpdate")]
+    pub auto_update: bool,
     /// Saved as true once an earlier default theme had its chance to give way,
     /// so an Ember picked later is kept.
     #[serde(rename = "themeMigrated")]
@@ -314,6 +317,7 @@ impl Default for Config {
             appearance: Appearance::default(),
             language: default_language(),
             remember_window_state: true,
+            auto_update: true,
             theme_migrated: false,
             moonshine_theme: false,
             moonlight_theme: false,

@@ -75,19 +75,6 @@ test('manual releases exclude updater calls and Agility even with a stale catalo
   assert.deepEqual(runtimePlan(catalog, undefined, {}).recommended, catalog)
 })
 
-test('a private build offers no upstream release and calls no updater', async () => {
-  const s = fixture()
-  s.boot.platform.updateMode = 'private'
-  assert.match(s.updateMenu(), /Moonshine releases page/)
-  assert.match(s.updateMenu(), /data-link="releases"/)
-  assert.doesNotMatch(s.updateMenu(), /check-update|previous-versions|\.zip|\.tar\.gz/)
-  await s.checkForUpdates(false)
-  await s.checkForUpdates(true)
-  await s.showPreviousVersions()
-  await s.installUpdate('0.7.0')
-  assert.deepEqual(s.calls, [])
-})
-
 test('dry check, denied consent, confirmed install and failed recheck stay distinct', async () => {
   const s = fixture()
   s.checkSetup = async c => s.calls.push(['dry', c])

@@ -111,7 +111,7 @@ export interface LinuxOptions {
 }
 
 export interface PlatformFacts {
-  updateMode: 'automatic' | 'manual' | 'private'
+  updateMode: 'automatic' | 'manual'
   archive: string
   profile: boolean
   agility: boolean
@@ -136,6 +136,7 @@ export interface PlatformFacts {
 export interface Config {
   linux?: LinuxOptions
   rememberWindowState: boolean
+  autoUpdate?: boolean
   themeMigrated?: boolean
   paths: Paths
   launch: LaunchOptions

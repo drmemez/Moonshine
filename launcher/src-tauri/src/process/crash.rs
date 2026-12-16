@@ -158,12 +158,7 @@ pub(super) fn classify(
         .iter()
         .find(|rule| rule.1(&evidence))
         .expect("fallback rule");
-    // A private build takes no upstream release, so there is no update to check for.
-    let mut next_steps: Vec<_> = steps
-        .iter()
-        .copied()
-        .filter(|&step| !(crate::platform::PRIVATE && step == UPDATE))
-        .collect();
+    let mut next_steps: Vec<_> = steps.to_vec();
     if next_steps.is_empty() {
         next_steps.push(LOGS);
     }
@@ -280,22 +275,6 @@ mod tests {
             assert_eq!(crash.id, expected);
             assert_eq!(crash.faulting_module, None);
             assert!(!crash.next_steps.join(" ").contains("driver"));
-        }
-    }
-
-    #[test]
-    fn a_private_build_never_sends_the_player_to_look_for_an_update() {
-        let diagnostics = Diagnostics {
-            panic: Some("panicked at boom".into()),
-            ..Default::default()
-        };
-        let panic = classify(Some(101), &diagnostics, "", None, None);
-        assert_eq!(panic.id, "panic");
-        assert_eq!(panic.next_steps, [LOGS, REPORT]);
-        for code in [0xc000_0409, 0xe06d_7363, 0x8000_0003, ACCESS, 1] {
-            let crash = card(code, &[], None);
-            assert!(!crash.next_steps.contains(&UPDATE), "{}", crash.id);
-            assert!(crash.next_steps.len() >= 2, "{}", crash.id);
         }
     }
 

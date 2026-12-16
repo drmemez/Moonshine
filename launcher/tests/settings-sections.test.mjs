@@ -40,7 +40,7 @@ test('each editable launcher, title, path and binding setting has exactly one se
     ...[...launchFields, ...pathFields, ...definitions].map(f => f.key).filter(key => !launchFields.some(f => f.inGame === key)),
     ...actions, ...Object.keys(bindingDefaults),
     'layout', 'density', 'bannerArt', 'openOn', 'theme', 'palette', 'language', 'uiScale', 'motion', 'padNav', 'version', 'importSaves', 'driverProfile',
-    'rememberWindowState', 'desktopShortcut', 'settingsFile', 'savedProfiles',
+    'rememberWindowState', 'autoUpdate', 'desktopShortcut', 'settingsFile', 'savedProfiles',
   ]
   const keys = sections.flatMap(s => s.keys)
   assert.equal(keys.length, new Set(keys).size)
@@ -221,6 +221,9 @@ test('Changed combines live edits, optional paths, bindings and raw settings wit
   assert.deepEqual(changed(), ['bvh_quality', 'console', 'draw_scale', 'language', 'theme', 'uiScale'])
   state.config.rememberWindowState = false
   assert.deepEqual(changed(), ['bvh_quality', 'console', 'draw_scale', 'language', 'rememberWindowState', 'theme', 'uiScale'])
+  state.config.autoUpdate = false
+  assert.ok(changed().includes('autoUpdate'))
+  state.config.autoUpdate = true
   state.readMotion = () => 'off'
   assert.deepEqual(changed(), ['bvh_quality', 'console', 'draw_scale', 'language', 'motion', 'rememberWindowState', 'theme', 'uiScale'])
   state.readPadNav = () => 'off'

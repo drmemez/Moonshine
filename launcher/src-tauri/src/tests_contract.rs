@@ -72,6 +72,7 @@ fn empty_config_has_the_windows_wire_defaults() {
         r#"{
         "language": "auto",
         "rememberWindowState": true,
+        "autoUpdate": true,
         "themeMigrated": false,
         "moonshineTheme": false,
         "moonlightTheme": false,

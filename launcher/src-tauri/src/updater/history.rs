@@ -2,20 +2,29 @@
 use super::*;
 use serde::de::DeserializeOwned;
 
-// v0.4.15 introduced the shared launcher/core build stamp.
-const FIRST_PAIRED_BUILD: &str = "0.4.15";
+// Going back further would leave a version that cannot update itself again.
+const FIRST_WITH_UPDATES: &str = "1.0.0-beta.5";
 
-fn stable(tag: &str) -> Option<SemVer> {
+/// A tag this project publishes: `v1.2.3`, or `v1.2.3-beta.4` for a beta.
+fn published(tag: &str) -> Option<SemVer> {
     let version = parse_semver(tag)?;
-    (tag == format!("v{}.{}.{}", version.major, version.minor, version.patch)).then_some(version)
+    let core = format!("v{}.{}.{}", version.major, version.minor, version.patch);
+    if version.pre.is_empty() {
+        return (tag == core).then_some(version);
+    }
+    let number: u32 = version.pre.strip_prefix("beta.")?.parse().ok()?;
+    (tag == format!("{core}-beta.{number}")).then_some(version)
 }
 
-fn rollback_version(tag: &str) -> Result<SemVer> {
-    let version = stable(tag).context("Choose a stable release tag such as v0.6.2")?;
+fn current() -> Result<SemVer> {
+    parse_semver(CURRENT_VERSION).context("Invalid launcher version")
+}
+
+fn rollback_version(tag: &str, current: &SemVer) -> Result<SemVer> {
+    let version = published(tag).context("Choose a release tag such as v1.0.0")?;
     ensure!(
-        version >= parse_semver(FIRST_PAIRED_BUILD).unwrap()
-            && version < parse_semver(CURRENT_VERSION).context("Invalid launcher version")?,
-        "Choose an older Moonshine release from v{FIRST_PAIRED_BUILD} onward"
+        version >= parse_semver(FIRST_WITH_UPDATES).unwrap() && version < *current,
+        "Choose an older Moonshine release from v{FIRST_WITH_UPDATES} onward"
     );
     Ok(version)
 }
@@ -48,6 +57,11 @@ fn fetch<T: DeserializeOwned>(source: Source, suffix: &str) -> Result<T> {
     let response = request
         .send()
         .with_context(|| format!("Checking {name} for releases"))?;
+    // GitHub answers 404, not 403, for a repository the caller may not see.
+    ensure!(
+        response.status() != reqwest::StatusCode::NOT_FOUND,
+        "Moonshine's releases are not public yet"
+    );
     ensure!(
         response.status().is_success(),
         "{name} returned HTTP {}",
@@ -59,9 +73,10 @@ fn fetch<T: DeserializeOwned>(source: Source, suffix: &str) -> Result<T> {
 
 fn info(source: Source, release: GitHubRelease, requested: Option<&str>) -> Result<UpdateInfo> {
     let tag = release.tag_name.as_str();
+    let version = published(tag).context("Unexpected release tag")?;
     ensure!(
-        !release.draft && !release.prerelease && stable(tag).is_some(),
-        "Expected a stable release"
+        !release.draft && release.prerelease != version.pre.is_empty(),
+        "{tag} is not marked correctly as a beta or a release"
     );
     if let Some(expected) = requested {
         ensure!(
@@ -115,26 +130,41 @@ fn info(source: Source, release: GitHubRelease, requested: Option<&str>) -> Resu
     })
 }
 
-pub(super) fn release(source: Source, tag: Option<&str>) -> Result<UpdateInfo> {
-    let suffix = match tag {
-        Some(tag) => {
-            ensure!(stable(tag).is_some(), "Invalid release tag");
-            format!("/tags/{tag}")
-        }
-        None => "/latest".to_owned(),
-    };
-    info(source, fetch(source, &suffix)?, tag)
+fn release(source: Source, tag: &str) -> Result<UpdateInfo> {
+    ensure!(published(tag).is_some(), "Invalid release tag");
+    info(source, fetch(source, &format!("/tags/{tag}"))?, Some(tag))
+}
+
+/// A newer full release always wins, whatever betas exist. Only a beta is offered
+/// the next beta, so nobody on a full release is moved onto one.
+fn newest(source: Source, current: &SemVer, releases: Vec<GitHubRelease>) -> Option<UpdateInfo> {
+    releases
+        .into_iter()
+        .filter_map(|release| {
+            let version = published(&release.tag_name)?;
+            let full = version.pre.is_empty();
+            (full || !current.pre.is_empty())
+                .then(|| info(source, release, None).ok())
+                .flatten()
+                .map(|info| ((full && version > *current, version), info))
+        })
+        .max_by(|(a, _), (b, _)| a.cmp(b))
+        .map(|(_, info)| info)
+}
+
+pub(super) fn latest(source: Source) -> Result<UpdateInfo> {
+    newest(source, &current()?, fetch(source, "?per_page=100")?).context("No release has been published yet")
 }
 
 pub(super) fn rollback(tag: &str) -> Result<UpdateInfo> {
-    rollback_version(tag)?;
-    release(Source::GitHub, Some(tag)).map_err(|github| anyhow!("Could not verify {tag}: {github:#}"))
+    rollback_version(tag, &current()?)?;
+    release(Source::GitHub, tag).map_err(|github| anyhow!("Could not verify {tag}: {github:#}"))
 }
 
-fn eligible(source: Source, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
+fn eligible(source: Source, current: &SemVer, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
     let mut versions = std::collections::BTreeMap::new();
     for release in releases {
-        if let Ok(version) = rollback_version(&release.tag_name)
+        if let Ok(version) = rollback_version(&release.tag_name, current)
             && let Ok(info) = info(source, release, None)
         {
             versions.entry(version).or_insert(info);
@@ -144,7 +174,7 @@ fn eligible(source: Source, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
 }
 
 fn list(source: Source) -> Result<Vec<UpdateInfo>> {
-    Ok(eligible(source, fetch(source, "?per_page=100")?))
+    Ok(eligible(source, &current()?, fetch(source, "?per_page=100")?))
 }
 
 pub fn previous_releases() -> Result<Vec<UpdateInfo>> {
@@ -186,7 +216,7 @@ pub(super) fn launcher_backup(bytes: &[u8]) -> bool {
 }
 
 pub(super) fn verify_pair(tag: &str, core: &[u8], launcher: &[u8]) -> Result<()> {
-    let version = rollback_version(tag)?;
+    let version = published(tag).context("Invalid release tag")?;
     ensure!(
         build_stamp(core)? == build_stamp(launcher)?,
         "Launcher and runner builds do not match"
@@ -221,7 +251,7 @@ mod tests {
             body: None,
             html_url: format!("{}/tag/{tag}", source.page()),
             draft: false,
-            prerelease: false,
+            prerelease: tag.contains("-beta."),
             assets: [ASSET_NAME, CHECKSUMS_NAME]
                 .map(|name| GitHubAsset {
                     name: name.into(),
@@ -234,29 +264,60 @@ mod tests {
 
     #[test]
     fn accepts_only_canonical_paired_older_versions() {
+        let current = parse_semver("1.2.0").unwrap();
         for tag in [
-            "0.5.0",
-            "v0.5",
-            "v00.5.0",
-            "V0.5.0",
-            "v0.5.0 ",
-            "v0.5.0/../",
-            "v0.5.0+local",
-            "v0.5.1-beta",
-            "v0.4.14",
+            "1.1.0",
+            "v1.1",
+            "v01.1.0",
+            "V1.1.0",
+            "v1.1.0 ",
+            "v1.1.0/../",
+            "v1.1.0+local",
+            "v1.1.0-beta",
+            "v1.1.0-beta.02",
+            "v1.1.0-rc.1",
+            "v1.0.0-beta.4",
+            "v0.7.6",
+            "v1.2.0",
             "v999.0.0",
-            &format!("v{CURRENT_VERSION}"),
         ] {
-            assert!(rollback_version(tag).is_err(), "{tag}");
+            assert!(rollback_version(tag, &current).is_err(), "{tag}");
         }
-        assert!(rollback_version("v0.4.15").is_ok());
+        for tag in ["v1.0.0-beta.5", "v1.0.0", "v1.2.0-beta.1"] {
+            assert!(rollback_version(tag, &current).is_ok(), "{tag}");
+        }
+    }
+
+    #[test]
+    fn a_full_release_beats_every_beta_and_only_betas_follow_betas() {
+        let pick = |current: &str, tags: &[&str]| {
+            let releases = tags.iter().map(|tag| fixture(Source::GitHub, tag)).collect();
+            newest(Source::GitHub, &parse_semver(current).unwrap(), releases).map(|i| i.latest_version)
+        };
+        let beta = "1.0.0-beta.5";
+        assert_eq!(pick(beta, &["v1.0.0-beta.9", "v1.0.0-beta.10"]).unwrap(), "1.0.0-beta.10");
+        assert_eq!(pick(beta, &["v1.0.0-beta.6", "v1.0.0"]).unwrap(), "1.0.0");
+        assert_eq!(pick(beta, &["v1.1.0-beta.1", "v1.0.0"]).unwrap(), "1.0.0");
+        assert_eq!(pick("1.0.0", &["v1.1.0-beta.1", "v1.0.0"]).unwrap(), "1.0.0");
+        assert_eq!(pick("1.1.0-beta.1", &["v1.1.0-beta.2", "v1.0.0"]).unwrap(), "1.1.0-beta.2");
+        assert_eq!(pick("1.0.0", &["v1.1.0-beta.1"]), None);
+        assert_eq!(pick(beta, &["v0.7.6-1", "nightly"]), None);
+    }
+
+    #[test]
+    fn a_beta_must_be_marked_as_a_prerelease_and_a_release_must_not() {
+        for tag in ["v1.0.0-beta.6", "v1.0.0"] {
+            let mut release = fixture(Source::GitHub, tag);
+            release.prerelease = !release.prerelease;
+            assert!(info(Source::GitHub, release, None).is_err(), "{tag}");
+        }
     }
 
     #[test]
     fn history_excludes_incomplete_drafts_and_duplicates_and_sorts_numerically() {
         let source = Source::GitHub;
         let mut input: Vec<_> = [
-            "v0.4.15", "v0.5.0", "v0.4.15", "v0.4.10", "v0.5.1", "v0.5.2", "v0.5.3", "v0.5.4",
+            "v1.0.15", "v1.5.0", "v1.0.15", "v0.4.10", "v1.5.1", "v1.5.2", "v1.5.3", "v1.5.4",
         ]
         .map(|tag| fixture(source, tag))
         .into();
@@ -265,11 +326,11 @@ mod tests {
         input[6].assets.pop();
         input[7].assets.remove(0);
         assert_eq!(
-            eligible(source, input)
+            eligible(source, &parse_semver("2.0.0").unwrap(), input)
                 .into_iter()
                 .map(|i| i.latest_version)
                 .collect::<Vec<_>>(),
-            ["0.5.0", "0.4.15"]
+            ["1.5.0", "1.0.15"]
         );
     }
 
@@ -331,7 +392,7 @@ mod tests {
             let history = list(source).unwrap();
             let first = history.first().expect("no eligible versions");
             let tag = format!("v{}", first.latest_version);
-            let exact = release(source, Some(&tag)).unwrap();
+            let exact = release(source, &tag).unwrap();
             assert_eq!(first.asset_url, exact.asset_url);
             assert_eq!(first.checksums_url, exact.checksums_url);
             assert_eq!(first.asset_size, exact.asset_size);

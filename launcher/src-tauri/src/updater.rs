@@ -278,6 +278,48 @@ pub fn cleanup_old_launcher() {
     }
 }
 
+/// The setup program wrote its version to Windows' list of installed apps. After an
+/// update from inside the app that entry still names the old one.
+#[cfg(windows)]
+pub fn sync_installed_version() {
+    use windows::{
+        Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegGetValueW, RegSetKeyValueW},
+        core::{HSTRING, w},
+    };
+    let mut dir = [0u16; 1024];
+    let mut size = size_of_val(&dir) as u32;
+    // SAFETY: size is the capacity of the buffer in bytes, and the names are literals.
+    let found = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Moonshine"),
+            w!("InstallDir"),
+            RRF_RT_REG_SZ,
+            None,
+            Some(dir.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    let installed = PathBuf::from(String::from_utf16_lossy(&dir[..(size as usize / 2).saturating_sub(1)]));
+    let here = std::env::current_exe().ok().and_then(|exe| exe.parent()?.canonicalize().ok());
+    // A copy run from another folder must not relabel the installed one.
+    if found.is_err() || here.is_none() || installed.canonicalize().ok() != here {
+        return;
+    }
+    let version = HSTRING::from(CURRENT_VERSION);
+    // SAFETY: the value is NUL-terminated and its size counts the terminator.
+    let _ = unsafe {
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Moonshine"),
+            w!("DisplayVersion"),
+            REG_SZ.0,
+            Some(version.as_ptr().cast()),
+            (version.len() as u32 + 1) * 2,
+        )
+    };
+}
+
 fn cleanup_backup(path: &Path) {
     if let Ok(meta) = fs::symlink_metadata(path)
         && meta.is_file()
@@ -295,13 +337,9 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(os)
 }
 
-/// The latest release on GitHub.
+/// The release on GitHub this version should move to.
 pub fn check() -> Result<UpdateInfo> {
-    check_source(Source::GitHub).map_err(|github| anyhow!("Could not check for updates: {github:#}"))
-}
-
-fn check_source(source: Source) -> Result<UpdateInfo> {
-    history::release(source, None)
+    history::latest(Source::GitHub).map_err(|github| anyhow!("Could not check for updates: {github:#}"))
 }
 
 fn emit_progress(app: &AppHandle, stage: &str, message: impl Into<String>, bytes: u64, total: Option<u64>) {
@@ -761,7 +799,9 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
         let temp = download_verified_zip(app, &client, info, &install_dir)?;
         let shaders = shader_inventory(temp.reopen()?)?;
         let archive = temp.reopen().context("Reopening downloaded update archive")?;
-        Ok((install::unpack(archive, version)?, shaders))
+        // Without this a mislabelled release would be installed again on every start.
+        let tag = format!("v{}", info.latest_version);
+        Ok((install::unpack(archive, Some(&tag))?, shaders))
     };
     let (package, shaders) = download(&info)?;
 

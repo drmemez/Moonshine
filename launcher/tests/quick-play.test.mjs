@@ -27,7 +27,7 @@ async function open(startupStatus, duringLoad = []) {
     mountShell() {}, wireEvents() {}, selectTab() {}, startTab: () => 'Play', showFirstRun: () => false, applyAppearance() {}, applyThemeToDocument() {}, applyUiScale() {}, applyMotion() {}, startPadNavigation() {}, watchControllers() {},
     renderPane() { mounted = true }, syncWindowMaxState() {}, drawUpdateUi() {},
     refreshReady() {}, refreshSettings() {}, refreshBindings() {}, refreshSession() {}, reviewLastSession() {}, noteSessionEnd() {}, refreshSetup() {},
-    async detectHardware() {}, resetLiveMetrics() {},
+    async detectHardware() {}, async updateAtStartup() {}, resetLiveMetrics() {},
     setNotice(text, error, actions) { notices.push({ text, error, actions }) },
     updateChrome() {
       assert.ok(mounted && listeners.has('update-progress'))

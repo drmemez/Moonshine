@@ -33,9 +33,7 @@ pub(crate) fn host_facts(
     c: &Config,
     mut f: super::Capabilities,
 ) -> super::Capabilities {
-    if !super::PRIVATE {
-        f.update_mode = "manual";
-    }
+    f.update_mode = "manual";
     f.archive = "moonshine-linux-x86_64.tar.gz";
     f.profile = false;
     f.agility = false;

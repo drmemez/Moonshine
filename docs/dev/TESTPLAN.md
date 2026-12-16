@@ -1,6 +1,6 @@
 # TESTPLAN
 
-What John runs, in order, and what to send back. The test uses 1.0.0-beta.4 installed with the setup file from GitHub. `record-session.ps1` runs beside it the whole time; `bench.ps1` records the labelled runs.
+What John runs, in order, and what to send back. The test uses 1.0.0-beta.5 installed with the setup file from GitHub. `record-session.ps1` runs beside it the whole time; `bench.ps1` records the labelled runs.
 
 ## Before the first run
 
@@ -17,8 +17,8 @@ The recorder is already running before this starts, so the setup, shader prepara
 powershell -ExecutionPolicy Bypass -File C:\Users\jglot\Downloads\Moonshine\source\scripts\record-session.ps1
 ```
 
-1. Download `Moonshine-Setup.exe` from the beta.4 release on GitHub and run it. It installs to `%LOCALAPPDATA%\Moonshine` with new settings in `%APPDATA%\com.memez.moonshine`; the portable copy and its settings stay as they are. Windows may warn that the publisher is unknown, because the file is not signed.
-2. Follow the setup steps on Play: game folder, runtimes (one click, from the version after beta.4; in beta.4 use System › Runtimes › Install recommended), saves (your progress is in the VODKA entry, `app.skuza.vodka`), the recommended profile, then Prepare shaders. Note any step that is unclear, and how long the shaders took.
+1. Download `Moonshine-Setup.exe` from the beta.5 release on GitHub and run it. It finds beta.4: choose Uninstall, then Remove everything, for a start like a new PC, and run it again. It installs to `%LOCALAPPDATA%\Moonshine` with new settings in `%APPDATA%\com.memez.moonshine`; the portable copy and its settings stay as they are. Windows may warn that the publisher is unknown, because the file is not signed.
+2. Follow the setup steps on Play: game folder, runtimes (one click), saves (your progress is in the VODKA entry, `app.skuza.vodka`), the recommended profile, then Prepare shaders. Note any step that is unclear, and how long the shaders took.
 3. The look: the Top bar layout opens first. Settings › Appearance › Layout: try Sidebar, Focus and Side panel on Play and on Settings, then keep the one you like. Try Density and Banner art too. "by MemeZ" should be under the name in all of them.
 4. Turn frame generation on from Play once (2×) and off again, to see that the runtime it needs is offered and installs.
 

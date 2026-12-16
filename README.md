@@ -46,7 +46,7 @@ What changed since the fork:
 | Mouse and keyboard | Upstream bindings | GTA V's PC layout on foot, in vehicles and in aircraft; Q and E switch menu tabs and clicking a tab works; drag or tilt the wheel to change sliders; mouse in the F10 menu; optional mouse steering and flying |
 | Session feedback | Logs | A report after every session: time, average FPS, 1% low, late frames and their causes, card power and temperature, and a one-click steadier cap |
 | Desktop app | VODKA's design | A new app with four layouts (Top bar, Sidebar, Focus, Side panel), eight colour themes and your own colours, a plain description on every setting, controller navigation, saved profiles, a settings file that carries your key binds |
-| Network | Update checks, mirror, donation and chat links | None. Moonshine only connects to download a runtime you ask for |
+| Network | Update checks, mirror, donation and chat links | An update check you can turn off, and the runtimes you ask for. Nothing else |
 | Saves | Import from VODKA and LarpCity | Import from 20 ports' save folders, portable copies included |
 | Mods | `.dll` and `.asi` files | A mod's `.zip` keeps its own folders; an install guide on the Mods page |
 | Releases | ZIP | Setup file, portable ZIP, SHA-256 checksums and the matching source for every version |
@@ -236,12 +236,17 @@ run a build from source under Wine or Proton.
 writable folder outside the game's folder. An empty file named `moonshine-portable.txt` beside
 `Moonshine.exe` keeps Moonshine's settings in that folder.
 
-**Updating.** Install the new release over the old one, or extract the new ZIP over the old portable
-folder. Settings, saves, prepared shaders and key binds stay. Shader preparation only redoes what
-changed.
+**Updating.** Moonshine updates itself: when it opens, it looks for a newer release on GitHub, checks
+the download against its SHA-256 checksum, backs up your saves, installs it and restarts. Settings ›
+App turns that off, and has Check for updates and Other versions to do it by hand. A beta moves to the
+next beta or to the full release, whichever the project has reached; a full release is never moved to
+a beta. Running a newer setup file or extracting a newer ZIP over the old folder works too. Settings,
+saves, prepared shaders and key binds stay, and shader preparation only redoes what changed.
 
-**Uninstalling.** Use Installed apps. Saves and settings stay in `%APPDATA%\com.memez.moonshine`
-until you delete that folder.
+**Uninstalling.** Use Installed apps, or run the setup file again: it finds the copy you have, updates
+it in place instead of adding a second one, and offers Uninstall. You then choose between keeping your
+saves and settings for the next install and removing everything: saves and their backups, settings,
+prepared shaders, logs, runtimes and mods. The game's files are never touched.
 
 **Coming from another port?** The first start offers to import your saves from it; see
 [Saves](#saves) for the ports it finds. The other install is left as it is.
@@ -528,8 +533,9 @@ import on another PC. Folders stay as they are on each PC.
 **Are these frame rates from frame generation?** Not unless you turn it on. Profiles and the benchmarks
 here use rendered frames. Frame generation is one click on the Play page if you want it.
 
-**Does Moonshine need the internet?** No. It connects only when you ask it to download a runtime.
-There is no account, no telemetry and no update check.
+**Does Moonshine need the internet?** Only to download the runtimes once. After that it looks for a
+new version on GitHub when it opens, which Settings › App turns off. There is no account and no
+telemetry.
 
 **Will it push my hardware?** It runs the card like any PC game would, and its defaults lean quiet:
 Reflex On instead of Boost, lower caps in the background, and a Quiet goal for evening play. It never

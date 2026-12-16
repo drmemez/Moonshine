@@ -7,11 +7,11 @@ import { launcherScript, statements } from './launcher-source.mjs'
 
 // Run the actual event handlers without booting Tauri, making network calls,
 // opening native dialogs, or starting a process. Replace only their host APIs.
-const names = ['drawUpdateUi', 'showCheckResult', 'releaseSummary', 'showUpdate', 'dismissUpdate', 'guardRepeat', 'noUpdates', 'updateBusy', 'showPreviousVersions', 'installUpdate', 'isBusyProcess', 'checkForUpdates', 'updateLocksClose',
+const names = ['drawUpdateUi', 'showCheckResult', 'releaseSummary', 'showUpdate', 'dismissUpdate', 'guardRepeat', 'noUpdates', 'updateBusy', 'showPreviousVersions', 'installUpdate', 'isBusyProcess', 'checkForUpdates', 'updateAtStartup', 'updateLocksClose',
   'setUpdateEditingLocked', 'pickPath', 'changePath', 'savePath', 'flushPendingWrites', 'saveConfig', 'reportSaveFailure']
 const handlers = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
 assert.equal(handlers.length, names.length)
-const script = new Script(launcherScript("const laterKey = 'moonshine.updateLater'\n" + handlers.map(node => node.getText()).join('\n')), { filename: 'launcher:updater' })
+const script = new Script(launcherScript("const laterKey = 'moonshine.updateLater'\nconst triedKey = 'moonshine.updateTried'\n" + handlers.map(node => node.getText()).join('\n')), { filename: 'launcher:updater' })
 const releases = [{ latestVersion: '0.6.2', assetSize: 123 }, { latestVersion: '0.5.5' }]
 const core = 'F:\\fixture\\moonshine-runtime.exe'
 
@@ -334,4 +334,27 @@ test('Later survives reload only for that release and manual checks always give 
   s.requests.at(-1).reject('offline')
   await offline
   assert.equal(result.textContent, 'offline')
+})
+
+test('a start installs a newer release once, only when allowed and idle', async () => {
+  const start = async (change = () => {}, saved = new Map()) => {
+    const s = fixture()
+    s.localStorage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) }
+    s.flushPendingWrites = async () => {}
+    change(s)
+    const done = s.updateAtStartup()
+    s.requests.at(-1)?.resolve({ updateAvailable: !s.current, latestVersion: '1.0.0' })
+    await tick()
+    s.requests.at(-1)?.resolve({})
+    await done
+    return s.requests.map(request => request.command)
+  }
+  const saved = new Map()
+  assert.deepEqual(await start(undefined, saved), ['check_update', 'install_update'])
+  assert.deepEqual(await start(undefined, saved), ['check_update'])
+  assert.deepEqual(await start(s => { s.config.autoUpdate = false }), [])
+  assert.deepEqual(await start(s => { s.boot = { platform: { updateMode: 'manual' } } }), [])
+  assert.deepEqual(await start(s => { s.current = true }), ['check_update'])
+  assert.deepEqual(await start(s => { s.firstRunPending = true }), ['check_update'])
+  assert.deepEqual(await start(s => { s.process = { active: true } }), ['check_update'])
 })

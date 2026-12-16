@@ -11,6 +11,7 @@ import { views } from './views'
 import { invoke } from '@tauri-apps/api/core'
 
 const laterKey = 'moonshine.updateLater'
+const triedKey = 'moonshine.updateTried'
 
 function dismissUpdate(): void {
   const version = state.updateInfo?.latestVersion
@@ -21,10 +22,9 @@ function dismissUpdate(): void {
   el('rail-update-btn')?.focus({ preventScroll: true })
 }
 
-/** Releases are fetched only by the automatic updater; manual and private builds never ask. */
+/** Linux archives are replaced by hand, so nothing is asked there. */
 function noUpdates(): boolean {
-  const mode = state.boot?.platform?.updateMode
-  return mode === 'manual' || mode === 'private'
+  return state.boot?.platform?.updateMode === 'manual'
 }
 
 function updateBusy(): boolean {
@@ -42,9 +42,7 @@ function updateMenu(): string {
       aria-label="${tx('Moonshine version')}"></button>
     <div class="action-menu" popover id="update-menu" role="group" aria-label="${tx('Moonshine update')}">
       <p>${tx('Installed v{0}', state.boot.appVersion)}</p>
-      ${state.boot.platform?.updateMode === 'private' ? `
-      <p>${tx('New versions are published on the Moonshine releases page.')}</p>
-      <button type="button" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>` : state.boot.platform?.updateMode === 'manual' ? `
+      ${state.boot.platform?.updateMode === 'manual' ? `
       <p>${tx('Download {0} and extract it into a new folder.', state.boot.platform.archive)}</p>
       <button type="button" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>` : `
       <button type="button" data-action="review-update" id="menu-update" hidden></button>
@@ -65,8 +63,7 @@ function drawUpdateUi(): void {
     rail.disabled = state.updateInstalling
     rail.classList.toggle('has-update', !!available)
     const label = state.updateInstalling ? t('Updating…') : state.updateChecking ? t('Checking…')
-      : available ? t('Update v{0}', available.latestVersion)
-      : state.boot.platform?.updateMode === 'private' ? t('Private build') : t('Updates')
+      : available ? t('Update v{0}', available.latestVersion) : t('Updates')
     rail.innerHTML = `<bdi dir="ltr" class="rail-update-ver">v${esc(version)}</bdi><span class="rail-update-label">${esc(label)}</span>
       ${available ? `<span class="compact-update">${icons.download}<bdi dir="ltr">v${esc(available.latestVersion)}</bdi></span>` : ''}`
     rail.title = `Moonshine v${version} · ${available ? t('Update v{0}', available.latestVersion) : label}`
@@ -151,7 +148,11 @@ async function checkForUpdates(manual: boolean): Promise<void> {
   try {
     const info = await invoke<UpdateInfo>('check_update')
     state.updateInfo = info
-    if (!state.dismissedVersion) {
+    // Asking by hand brings back a banner that was put off.
+    if (manual) {
+      state.dismissedVersion = ''
+      try { localStorage.removeItem(laterKey) } catch { /* session only */ }
+    } else if (!state.dismissedVersion) {
       try { state.dismissedVersion = localStorage.getItem(laterKey) ?? '' } catch { /* session only */ }
     }
     if (manual) showCheckResult(info.updateAvailable
@@ -163,6 +164,19 @@ async function checkForUpdates(manual: boolean): Promise<void> {
     state.updateChecking = false
     drawUpdateUi()
   }
+}
+
+/** Runs once per start. A version that failed to install is left to the banner, not tried every time. */
+async function updateAtStartup(): Promise<void> {
+  if (noUpdates() || state.config.autoUpdate === false) return
+  await checkForUpdates(false)
+  const version = state.updateInfo?.updateAvailable ? state.updateInfo.latestVersion : undefined
+  if (!version || state.firstRunPending || updateBusy()) return
+  try {
+    if (localStorage.getItem(triedKey) === version) return
+    localStorage.setItem(triedKey, version)
+  } catch { return }
+  await installUpdate()
 }
 
 function guardRepeat(event: KeyboardEvent): void {
@@ -316,4 +330,4 @@ async function installUpdate(version?: string): Promise<void> {
   }
 }
 
-export { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, showPreviousVersions, showUpdate, updateLocksClose, updateMenu }
+export { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, showPreviousVersions, showUpdate, updateAtStartup, updateLocksClose, updateMenu }

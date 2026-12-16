@@ -6,7 +6,7 @@ import { startOptimizer, stopOptimizer } from './optimizer'
 import { handleFitAction } from './vram-fit'
 import { syncFrameRateCheck } from './frame-rate-check'
 import { setPlayWhenDone } from './preparation'
-import { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, showPreviousVersions, showUpdate, updateLocksClose, updateMenu } from './updates'
+import { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, showPreviousVersions, showUpdate, updateAtStartup, updateLocksClose, updateMenu } from './updates'
 import { icons, pathsReady } from './controls'
 import { flashCopied, renderNotice, setNotice, updateSyncPill } from './feedback'
 import { setLanguage, t } from './i18n'
@@ -895,7 +895,7 @@ export {
   app,
   applyTokenColorChange,
   changeLanguage,
-  checkForUpdates,
+  updateAtStartup,
   drawPaletteDrawer,
   drawUpdateUi,
   getTopbarSubtitle,

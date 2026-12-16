@@ -67,9 +67,9 @@ import {
   app,
   applyTokenColorChange,
   changeLanguage,
-  checkForUpdates,
   drawPaletteDrawer,
   drawUpdateUi,
+  updateAtStartup,
   getTopbarSubtitle,
   launchProcess,
   mountShell,
@@ -258,6 +258,12 @@ function wireEvents(): void {
         if (state.changedOnly) drawSettingsTabContent()
         else syncSettingsCounts()
       })
+    } else if (target.dataset.launcher === 'autoUpdate' && target instanceof HTMLInputElement) {
+      state.config.autoUpdate = target.checked
+      void saveConfig('Automatic updates').catch(() => { /* saveConfig already reports errors. */ })
+      if (state.tab !== 'Settings') return
+      if (state.changedOnly) drawSettingsTabContent()
+      else syncSettingsCounts()
     } else if (target.dataset.kbRange && state.changedOnly) {
       drawSettingsTabContent()
     } else if (target.dataset.launcherLanguage) {
@@ -575,14 +581,12 @@ async function main(): Promise<void> {
     void refreshRuntimes(false)
   }
   drawUpdateUi()
-  if (state.boot.platform?.updateMode !== 'manual' && state.boot.platform?.updateMode !== 'private') window.setTimeout(() => {
-    void checkForUpdates(false)
-  }, 1200)
 
   // Keep the Play checklist visible while recommendations load in the background.
-  void refreshSetup()
-
-  void detectHardware().catch(error => setNotice(error, true))
+  const setup = refreshSetup()
+  const hardware = detectHardware().catch(error => setNotice(error, true))
+  // An update cannot start while the PC checks hold the installation.
+  void Promise.allSettled([setup, hardware]).then(updateAtStartup)
 }
 
 async function detectHardware(): Promise<void> {

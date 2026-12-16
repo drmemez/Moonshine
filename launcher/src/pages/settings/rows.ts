@@ -14,7 +14,7 @@ import { renderMotionControl } from '../../motion'
 import { renderPadNavControl } from '../../padnav'
 import { renderUiScaleControl } from '../../scale'
 import { state } from '../../state'
-import { esc } from '../../ui'
+import { esc, renderSwitch } from '../../ui'
 import { renderKeybindsTab } from '../keybinds'
 import { renderLauncherRows } from '../settings-launcher-rows'
 import { renderDlssRuntimeCallouts, renderLabPreset, renderUpscalingPreset } from './presets'
@@ -141,17 +141,26 @@ function appRows(): string {
       <div class="setting-row" data-row-key="version">
         <div class="setting-info">
           <span class="setting-label">${tx('Moonshine version')}</span>
-          ${state.boot?.platform?.updateMode === 'private'
-            ? `<p class="setting-desc">${tx('New versions are published on the Moonshine releases page.')}</p>` : ''}
+          <p class="setting-desc">${tx('Installed v{0}', state.boot.appVersion)}</p>
         </div>
-        <div class="setting-control-cell">
-          ${state.boot?.platform?.updateMode === 'private' || state.boot?.platform?.updateMode === 'manual'
+        <div class="setting-control-cell shortcut-actions">
+          ${state.boot?.platform?.updateMode === 'manual'
             ? `<button type="button" class="btn sm" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>`
-            : `<button type="button" class="btn sm" data-action="previous-versions">
+            : `<button type="button" class="btn sm" data-action="check-update">
+            ${icons.refresh}<span>${tx('Check for updates')}</span>
+          </button>
+          <button type="button" class="btn sm ghost" data-action="previous-versions">
             ${icons.revert}<span>${tx('Other versions')}</span>
           </button>`}
         </div>
       </div>
+      ${state.boot?.platform?.updateMode === 'manual' ? '' : `<div class="setting-row" data-row-key="autoUpdate">
+        <div class="setting-info">
+          <label class="setting-label" for="launcher-autoUpdate">${tx('Automatic updates')}</label>
+          <p class="setting-desc">${tx('Checks GitHub when Moonshine opens and installs a newer version before you play. Your saves are backed up first. When off, nothing is checked until you ask.')}</p>
+        </div>
+        <div class="setting-control-cell">${renderSwitch('launcher', 'autoUpdate', 'Automatic updates', state.config.autoUpdate !== false)}</div>
+      </div>`}
       ${renderLauncherRows()}
       ${appTabLaunchFields.map(renderFieldByKey).join('')}
       ${state.boot?.platform?.runnerChoices.length ? renderPins() : ''}

@@ -39,6 +39,8 @@ export function changedSettings(sections: Section[]): Set<string> {
         if (readPadNav() !== 'on') changed.add(key)
       } else if (key === 'rememberWindowState') {
         if (state.config.rememberWindowState === false) changed.add(key)
+      } else if (key === 'autoUpdate') {
+        if (state.config.autoUpdate === false) changed.add(key)
       } else if (key === 'bindings' || key === 'shaderReplace') {
         // Required install paths have no factory value. Optional overrides do.
         if (state.config.paths[key]) changed.add(key)
@@ -121,6 +123,10 @@ export async function resetSetting(key: string, hooks: ResetHooks): Promise<void
   }
   if (key === 'rememberWindowState') {
     await saveConfig(undefined, { key, value: true })
+    flashSaved(t('Saved'))
+  } else if (key === 'autoUpdate') {
+    state.config.autoUpdate = true
+    await saveConfig(undefined)
     flashSaved(t('Saved'))
   } else if (key === 'uiScale') {
     writeUiScale('auto')

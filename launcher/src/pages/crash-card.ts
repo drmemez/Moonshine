@@ -22,7 +22,7 @@ export function renderCrashCard(crash: Crash): string {
     <div class="console-actions">
       <button type="button" class="btn sm primary" data-action="copy-diagnostics">${icons.copy}<span>${tx('Copy report')}</span></button>
       <button type="button" class="btn sm" data-action="safe-start" title="${tx('Plays once with mods, MFG-Unlocker, texture filtering, instant key reads and the frame queue off. Your settings stay as they are.')}">${icons.play}<span>${tx('Start once with safe settings')}</span></button>
-      ${state.boot?.platform?.updateMode === 'private' ? '' : `<button type="button" class="btn sm" data-action="report-issue">${tx('Report issue')}</button>`}
+      <button type="button" class="btn sm" data-action="report-issue">${tx('Report issue')}</button>
       <button type="button" class="btn sm" id="view-crash-log" data-tab="Logs">${icons.console}<span>${tx('View log')}</span></button>
       ${details ? `<code dir="ltr">${esc(details)}</code>` : ''}
     </div>`
