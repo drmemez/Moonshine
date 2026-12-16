@@ -82,7 +82,21 @@ pub fn detect() -> Hardware {
         logical_cores: std::thread::available_parallelism().map_or(1, usize::from),
         os,
         battery: has_battery(),
+        display: main_display(),
     }
+}
+
+fn main_display() -> Option<[u32; 2]> {
+    use windows::Win32::Graphics::Gdi::{DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW};
+    let mut mode = DEVMODEW {
+        dmSize: std::mem::size_of::<DEVMODEW>() as u16,
+        ..Default::default()
+    };
+    // SAFETY: a null name is the main display, and the structure carries its size.
+    unsafe { EnumDisplaySettingsW(windows::core::PCWSTR::null(), ENUM_CURRENT_SETTINGS, &mut mode) }
+        .as_bool()
+        .then_some([mode.dmPelsWidth, mode.dmPelsHeight])
+        .filter(|[w, h]| *w > 0 && *h > 0)
 }
 
 fn has_battery() -> bool {

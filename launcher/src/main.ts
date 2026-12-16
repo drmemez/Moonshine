@@ -6,7 +6,7 @@ import { setNotice } from './feedback'
 import { setLanguage, t } from './i18n'
 import { type ModChange } from './mods'
 import { firstRunProcessChanged, runFirstRunAction } from './pages/first-run'
-import { editShortcut, setWindowPreference } from './pages/settings-launcher-rows'
+import { editProfile, editShortcut, noteProfileInput, setWindowPreference, transferSettings } from './pages/settings-launcher-rows'
 import {
   commitCapturedKey,
   domKeyToToken,
@@ -167,6 +167,10 @@ function wireEvents(): void {
         await runFirstRunAction(button, pickPath, launchProcess)
       } else if (button.dataset.shortcut) {
         await editShortcut(button.dataset.shortcut, flushPendingWrites)
+      } else if (button.dataset.transfer) {
+        await transferSettings(button.dataset.transfer, flushPendingWrites, changeLanguage)
+      } else if (button.dataset.profile) {
+        await editProfile(button.dataset.profile, flushPendingWrites, changeLanguage)
       } else if (button.dataset.action) {
         await runAction(button.dataset.action, button)
         if (button.dataset.action.startsWith('setup-') && state.firstRunPending && state.tab === 'Play') renderPane()
@@ -227,6 +231,7 @@ function wireEvents(): void {
   app.addEventListener('change', event => {
     if (state.updateInstalling) return
     const target = event.target as HTMLInputElement | HTMLSelectElement
+    if (noteProfileInput(target)) return
     if (target.dataset.runnerField) {
       void editRunner(target.dataset.runnerField, target.value).catch(error => setNotice(error, true))
     } else if (target.dataset.mod && target instanceof HTMLInputElement) {
@@ -276,6 +281,7 @@ function wireEvents(): void {
   app.addEventListener('input', event => {
     if (state.updateInstalling) return
     const target = event.target as HTMLInputElement
+    if (noteProfileInput(target)) return
 
     if (target.dataset.path === 'cacheDir') {
       // Invalidate older checks as soon as typing resumes, before the next blur.
@@ -361,6 +367,11 @@ function wireEvents(): void {
       }
 
       if (event.key === 'Escape' && document.querySelector('.action-menu:popover-open')) return
+      if (event.key === 'Enter' && !event.repeat && event.target instanceof HTMLInputElement && event.target.dataset.profileName) {
+        event.preventDefault()
+        el<HTMLButtonElement>('profile-save')?.click()
+        return
+      }
       if (handleSettingsShortcut(event)) return
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()

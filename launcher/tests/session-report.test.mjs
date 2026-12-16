@@ -63,3 +63,14 @@ test('a tie goes to the cause listed first, and the card hides when off or empty
   state.config.launch.sessionReport = false
   assert.ok(state.renderSessionCard().includes(' hidden'))
 })
+
+test('the graphics card\'s readings show when the driver gave them, each on its own', () => {
+  const state = fixture()
+  assert.ok(!state.renderSessionInner(report).includes('session-gpu'))
+  const both = state.renderSessionInner({ ...report, gpu: { avgWatts: 182.4, maxWatts: 241.6, avgCelsius: 62.5, maxCelsius: 68 } })
+  assert.ok(both.includes('drew 182 W on average and 242 W at most.'))
+  assert.ok(both.includes('ran at 63 °C on average and 68 °C at most.'))
+  const heat = state.renderSessionInner({ ...report, gpu: { avgWatts: null, maxWatts: null, avgCelsius: 50, maxCelsius: 55 } })
+  assert.ok(!heat.includes(' W '))
+  assert.ok(heat.includes('50 °C'))
+})

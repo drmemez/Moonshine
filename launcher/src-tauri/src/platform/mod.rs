@@ -25,7 +25,7 @@ pub(crate) const WRAPPED: bool = cfg!(target_os = "linux");
 pub(crate) const UPDATES: bool = cfg!(windows);
 /// A private build: an upstream release would replace it, so none is
 /// checked for, listed or installed, whatever the front end asks.
-const PRIVATE: bool = true;
+pub(crate) const PRIVATE: bool = true;
 pub(crate) fn authorize_update() -> Reply<()> {
     if PRIVATE {
         Err("This private build takes no upstream updates".into())

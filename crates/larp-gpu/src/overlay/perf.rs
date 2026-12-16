@@ -9,7 +9,8 @@
 //! process's and the card's memory (VRAM use, streaming target and DXGI
 //! budget), what of the card's memory each of the layer's
 //! pools holds (`crate::hostmem`), the host pipelines made and being
-//! made, and what limits the frame rate (`super::advisor`; in the simple
+//! made, the card's temperature and power draw (`super::sensors`, NVIDIA
+//! only), and what limits the frame rate (`super::advisor`; in the simple
 //! panel only a memory problem). Toggled with F9 (`larp_hle`'s
 //! gameinput), shown from the start with `LARP_PERF_OVERLAY=1`. The
 //! settings menu, in the middle, shows beside it.
@@ -774,6 +775,7 @@ mod sampler {
                 } else {
                     rows.push(line("1% low", "-", Tone::Dim));
                 }
+                sensor_row(&mut rows);
                 // The simple panel stays small: only a memory problem.
                 if let Some(d) = limiter.filter(|d| d.is_memory()) {
                     limiter_rows(&mut rows, &d);
@@ -819,6 +821,7 @@ mod sampler {
             if !busy.is_nan() {
                 rows.push(line("GPU", format!("{busy:.0}%  {copied:.0} MB/frame"), Tone::Value));
             }
+            sensor_row(&mut rows);
             // The processors: this process's share of all of them, and the
             // whole PC's (near 100% the PC is the limit, not the card).
             if let Some((own, pc, busiest)) = super::cpu_percent() {
@@ -862,6 +865,15 @@ mod sampler {
                 rows.push(line("compiling", format!("{making} now, {} queued", waiting.saturating_sub(making)), Tone::Fixed));
             }
             Panel { columns: COLUMNS, rows }
+        }
+    }
+
+    /// The card's temperature and power, in the warning colour when hot.
+    fn sensor_row(rows: &mut Vec<Row>) {
+        let (celsius, watts) = super::super::sensors::reading();
+        if let Some(value) = super::super::sensors::value(celsius, watts) {
+            let tone = if celsius.is_some_and(super::super::sensors::hot) { Tone::Fixed } else { Tone::Value };
+            rows.push(line("GPU temp", value, tone));
         }
     }
 

@@ -90,7 +90,7 @@ const CAP_IMPAIRED: f32 = 0.90;
 pub const UNCAPPED_IMPAIRED: f32 = 45.0;
 /// The highest cap F10's `Frame-rate cap` offers (`larp_game` settings'
 /// `frame_rate` choices): at it, raising the cap is no advice.
-pub const HIGHEST_CAP: u32 = 120;
+pub const HIGHEST_CAP: u32 = 240;
 
 /// Columns of the alert banner and of the `always` limiter bar.
 pub(super) const ALERT_COLUMNS: u16 = 84;
@@ -248,9 +248,8 @@ fn compiling(s: &AdvisorSample) -> bool {
 pub enum GpuFix {
     /// Neural Rendering is on: it costs most.
     NeuralRendering,
-    /// Frame generation is off: it multiplies what is shown.
-    FrameGeneration,
-    /// Both as they are: a lighter render.
+    /// A lighter render. Frame generation is never the advice: this build
+    /// shows rendered frames only.
     Resolution,
 }
 
@@ -311,13 +310,7 @@ pub fn diagnose(s: &AdvisorSample) -> Diagnosis {
         return Diagnosis::Measuring;
     };
     if busy >= GPU_BOUND_BUSY {
-        let fix = if s.neural_rendering {
-            GpuFix::NeuralRendering
-        } else if !s.frame_generation {
-            GpuFix::FrameGeneration
-        } else {
-            GpuFix::Resolution
-        };
+        let fix = if s.neural_rendering { GpuFix::NeuralRendering } else { GpuFix::Resolution };
         Diagnosis::GpuBound { busy, fix }
     } else {
         Diagnosis::CpuBound { busy, frame_generation: s.frame_generation }
@@ -515,7 +508,6 @@ impl Diagnosis {
             Diagnosis::GpuBound { busy, fix } => {
                 let fix = match fix {
                     GpuFix::NeuralRendering => "turn off Neural Rendering or lower DLSS mode",
-                    GpuFix::FrameGeneration => "enable Frame Gen or lower DLSS mode",
                     GpuFix::Resolution => "lower DLSS mode or resolution",
                 };
                 format!("GPU ({busy:.0}% busy) - {fix}")
@@ -524,7 +516,7 @@ impl Diagnosis {
                 let fix = if frame_generation {
                     "close background apps (graphics won't help)"
                 } else {
-                    "enable Frame Gen (lower graphics won't help)"
+                    "lower the cap; graphics won't help"
                 };
                 format!("CPU (GPU {busy:.0}% busy) - {fix}")
             }
@@ -561,9 +553,8 @@ impl Diagnosis {
             Diagnosis::FrameCap { cap } if cap >= HIGHEST_CAP => "no higher cap in F10",
             Diagnosis::FrameCap { .. } => "raise the cap in F10",
             Diagnosis::GpuBound { fix: GpuFix::NeuralRendering, .. } => "turn off Neural Rendering",
-            Diagnosis::GpuBound { fix: GpuFix::FrameGeneration, .. } => "enable Frame Gen",
             Diagnosis::GpuBound { fix: GpuFix::Resolution, .. } => "lower DLSS or resolution",
-            Diagnosis::CpuBound { frame_generation: false, .. } => "Frame Gen; graphics won't help",
+            Diagnosis::CpuBound { frame_generation: false, .. } => "lower the cap; not graphics",
             Diagnosis::CpuBound { frame_generation: true, .. } => "close background apps",
         })
     }
@@ -1169,10 +1160,12 @@ mod tests {
         let nr = AdvisorSample { neural_rendering: true, ..s };
         assert_eq!(diagnose(&nr), Diagnosis::GpuBound { busy: 97.0, fix: GpuFix::NeuralRendering });
         let no_fg = AdvisorSample { frame_generation: false, ..s };
-        assert_eq!(diagnose(&no_fg), Diagnosis::GpuBound { busy: 97.0, fix: GpuFix::FrameGeneration });
+        assert_eq!(diagnose(&no_fg), Diagnosis::GpuBound { busy: 97.0, fix: GpuFix::Resolution });
+        assert!(!diagnose(&no_fg).summary().contains("Frame Gen"));
         let cpu = AdvisorSample { gpu_busy: Some(54.0), frame_generation: false, ..s };
         assert_eq!(diagnose(&cpu), Diagnosis::CpuBound { busy: 54.0, frame_generation: false });
-        assert!(diagnose(&cpu).summary().contains("enable Frame Gen"));
+        assert!(!diagnose(&cpu).summary().contains("Frame Gen"));
+        assert!(!diagnose(&cpu).tip().unwrap().contains("Frame Gen"));
         let cpu_fg = AdvisorSample { gpu_busy: Some(54.0), ..s };
         assert!(diagnose(&cpu_fg).summary().contains("close background apps"));
         let capped = AdvisorSample { cap: Some(60), fps: Some(59.4), gpu_busy: Some(40.0), ..s };
@@ -1666,7 +1659,7 @@ mod tests {
         let fix = VramFix::TextureDetail;
         let mut cases = vec![Diagnosis::Measuring, Diagnosis::VramFull { usage: None, fix }];
         for busy in [0.0, 9.0, 54.0, 84.9, 85.0, 99.9, 100.0] {
-            for fix in [GpuFix::NeuralRendering, GpuFix::FrameGeneration, GpuFix::Resolution] {
+            for fix in [GpuFix::NeuralRendering, GpuFix::Resolution] {
                 cases.push(Diagnosis::GpuBound { busy, fix });
             }
             cases.push(Diagnosis::CpuBound { busy, frame_generation: false });
@@ -1709,10 +1702,11 @@ mod tests {
             assert!(!d.summary().contains("raise") && !d.tip().unwrap().contains("raise"), "{}", d.summary());
         }
         assert_eq!(Diagnosis::FrameCap { cap: 60 }.summary(), "FPS cap (60 FPS) - raise cap in F10");
-        assert_eq!(Diagnosis::FrameCap { cap: 120 }.summary(), "Capped at 120 FPS (F10 -> Frame-rate cap)");
+        assert_eq!(Diagnosis::FrameCap { cap: 120 }.summary(), "FPS cap (120 FPS) - raise cap in F10");
+        assert_eq!(Diagnosis::FrameCap { cap: 240 }.summary(), "Capped at 240 FPS (F10 -> Frame-rate cap)");
         assert_eq!(
             Diagnosis::CpuBound { busy: 54.0, frame_generation: false }.summary(),
-            "CPU (GPU 54% busy) - enable Frame Gen (lower graphics won't help)"
+            "CPU (GPU 54% busy) - lower the cap; graphics won't help"
         );
         assert!(Diagnosis::VramFull { usage: None, fix }.is_memory());
         assert!(!Diagnosis::FrameCap { cap: 60 }.is_memory());

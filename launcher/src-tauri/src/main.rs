@@ -18,6 +18,7 @@ mod save_import;
 mod session;
 mod settings;
 mod shortcut;
+mod transfer;
 mod updater;
 mod window_state;
 
@@ -502,8 +503,6 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("sdk-license", "https://learn.microsoft.com/legal/windows-sdk/license"),
     ("releases", "https://github.com/skuza-oss/vodka/releases"),
     ("report-issue", diagnostics::ISSUE_URL),
-    ("fluxer", "https://fluxer.gg/KWtkSeP9"),
-    ("kofi", "https://ko-fi.com/skuza"),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
 ];
@@ -557,6 +556,38 @@ async fn last_session(config: Config) -> Reply<Option<session::SessionReport>> {
 }
 
 #[tauri::command]
+fn export_settings(state: State<'_, Launcher>, config: Config, path: PathBuf) -> Reply<()> {
+    let _lock = state.settings_io.lock().unwrap();
+    reply(transfer::export(&path, &config))
+}
+
+#[tauri::command]
+fn import_settings(config: Config, path: PathBuf) -> Reply<transfer::Imported> {
+    reply(transfer::import(&path, &config))
+}
+
+#[tauri::command]
+fn list_profiles(state: State<'_, Launcher>) -> Vec<String> {
+    transfer::profiles(&state.base)
+}
+
+#[tauri::command]
+fn save_profile(state: State<'_, Launcher>, config: Config, name: String) -> Reply<Vec<String>> {
+    let _lock = state.settings_io.lock().unwrap();
+    reply(transfer::save_profile(&state.base, &name, &config))
+}
+
+#[tauri::command]
+fn load_profile(state: State<'_, Launcher>, config: Config, name: String) -> Reply<transfer::Imported> {
+    reply(transfer::load_profile(&state.base, &name, &config))
+}
+
+#[tauri::command]
+fn delete_profile(state: State<'_, Launcher>, name: String) -> Reply<Vec<String>> {
+    reply(transfer::delete_profile(&state.base, &name))
+}
+
+#[tauri::command]
 fn find_saves(data_dir: PathBuf, extra: Option<PathBuf>) -> Vec<pcsetup::SaveSource> {
     pcsetup::find_saves(&data_dir, extra.as_deref())
 }
@@ -596,6 +627,11 @@ fn check_mods_dir(config: Config, path: PathBuf) -> Reply<PathBuf> {
 #[tauri::command]
 fn toggle_mod(state: State<'_, Launcher>, config: Config, path: PathBuf, enabled: bool) -> Reply<PathBuf> {
     change_mod(&state, || mods::set_enabled(&config, &path, enabled))
+}
+
+#[tauri::command]
+fn add_mod(state: State<'_, Launcher>, config: Config, path: PathBuf) -> Reply<Vec<String>> {
+    change_mod(&state, || mods::add(&config, &path))
 }
 
 #[tauri::command]
@@ -670,6 +706,11 @@ fn setup_launcher(app: &AppHandle) -> Result<()> {
 }
 
 fn main() {
+    #[cfg(windows)]
+    if platform::gpuprobe::requested() {
+        platform::gpuprobe::answer();
+        return;
+    }
     #[cfg(all(target_os = "linux", not(test)))]
     if platform::lease::monitor_requested() {
         platform::lease::monitor().expect("Monitoring the runner lease");
@@ -738,6 +779,7 @@ fn main() {
             open_cache,
             list_mods,
             check_mods_dir,
+            add_mod,
             toggle_mod,
             open_mods_folder,
             toggle_vise,
@@ -746,6 +788,12 @@ fn main() {
             pc_checks,
             pc_fix,
             find_saves,
+            export_settings,
+            import_settings,
+            list_profiles,
+            save_profile,
+            load_profile,
+            delete_profile,
             last_session,
             save_import::commands::import_saves,
             save_import::commands::current_saves,

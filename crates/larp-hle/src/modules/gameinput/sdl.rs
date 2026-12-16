@@ -557,12 +557,14 @@ impl Thread<'_> {
     /// The open pads' states into the snapshot.
     fn read(&mut self) {
         let mut changed = [None; PADS];
+        let mut pressed = false;
         for (slot, pad) in self.pads.iter_mut().enumerate() {
             let Some(pad) = pad else {
                 continue;
             };
             let raw = Raw::read(&self.api, pad.gamepad);
             if raw != pad.raw {
+                pressed |= raw.down() != pad.raw.down();
                 pad.raw = raw;
                 self.changes[slot] = self.changes[slot].wrapping_add(1);
                 changed[slot] = Some(Snapshot {
@@ -581,6 +583,10 @@ impl Thread<'_> {
                     snapshot[slot] = pad;
                 }
             }
+        }
+        // A button or trigger edge starts the input poll now; sticks wait for it.
+        if pressed {
+            super::input_arrived();
         }
     }
 

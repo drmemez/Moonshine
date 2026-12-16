@@ -22,8 +22,8 @@ export type SprintMode = 'click' | 'hold' | 'tap' | 'holda'
 export type PromptStyle = 'auto' | 'keys' | 'xbox' | 'playstation'
 export type AutoCenterMode = 'auto' | 'off' | 'on'
 export type LogFilter = 'all' | 'game' | 'shaders' | 'launcher' | 'problems'
-export type PresetId = 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk' | 'ink'
-export type BackendPresetId = 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk'
+export type PresetId = 'doomsday' | 'memez' | 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk' | 'ink'
+export type BackendPresetId = 'doomsday' | 'memez' | 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk'
 
 export interface Paths {
   gameDir: string
@@ -48,14 +48,17 @@ export interface LaunchOptions {
   dlssInt8: string
   rt: string
   mipBias: number | null
+  anisotropy: number
   subrenderWorkers: number
   lazyPipelines: boolean
   prepareMode: 'full' | 'balanced' | 'fast'
   perfOverlay: boolean
+  perfOverlayDetail: string
   hidePipelineBanner: boolean
   menuFps: number
   backgroundFps: number
   frameQueue: number
+  inputWake: boolean
   keepPipelines: 'off' | 'base' | 'all'
   sessionReport: boolean
   autoMinimize: boolean
@@ -121,6 +124,7 @@ export interface PlatformFacts {
 export interface Config {
   linux?: LinuxOptions
   rememberWindowState: boolean
+  themeMigrated?: boolean
   paths: Paths
   launch: LaunchOptions
   theme: Theme
@@ -180,6 +184,8 @@ export interface Hardware {
   os: string
   /** The system reports a battery (a laptop or handheld). */
   battery?: boolean
+  /** The main display's current width and height. */
+  display?: [number, number]
 }
 
 export interface ProcessStatus {
@@ -292,4 +298,12 @@ export interface SessionReport {
   causes: SessionCauses
   minutes: number[]
   playKnown: boolean
+  gpu?: GpuReadings
+}
+
+export interface GpuReadings {
+  avgWatts: number | null
+  maxWatts: number | null
+  avgCelsius: number | null
+  maxCelsius: number | null
 }

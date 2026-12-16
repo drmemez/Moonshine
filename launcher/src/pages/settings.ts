@@ -4,7 +4,7 @@ import { fitBadges, icons, launchFields, settingsTabs } from '../controls'
 import { currentFit, renderFitBar } from '../vram-fit'
 import { setNotice, updateSyncPill } from '../feedback'
 import { t } from '../i18n'
-import { flushSettingWrites, saveConfig } from '../persistence'
+import { flushSettingWrites, saveConfig, saveTitleSetting } from '../persistence'
 import {
   el, focusPath, formatChoiceLabel, formatSliderReadout, launchChoiceLabel, replaceContent, settingValue, tx,
 } from '../render'
@@ -71,6 +71,8 @@ function refreshSettingsViewPreservingFocus(): void {
 
 function setLaunchOptionValue(key: keyof LaunchOptions, value: string | boolean | number | null): void {
   Object.assign(state.config.launch, { [key]: value })
+  const inGame = launchFields.find(f => f.key === key)?.inGame
+  if (inGame && Object.hasOwn(state.values, inGame)) saveTitleSetting(inGame, 'default')
   const field = launchFields.find(f => f.key === key)
   const label = key === 'resolution' ? t('Resolution') : t(field?.label ?? key)
   const choice = field?.choices?.find(([id]) => id === String(value))
@@ -89,7 +91,7 @@ function handleLaunchInput(target: HTMLInputElement | HTMLSelectElement, key: ke
   if (target instanceof HTMLInputElement) {
     if (target.type === 'checkbox') value = target.checked
     else if (target.type === 'number') value = target.value === '' ? null : target.valueAsNumber
-  } else if (key === 'subrenderWorkers' || key === 'menuFps' || key === 'backgroundFps' || key === 'frameQueue') {
+  } else if (key === 'subrenderWorkers' || key === 'menuFps' || key === 'backgroundFps' || key === 'frameQueue' || key === 'anisotropy') {
     value = Number(target.value)
   }
   if (
@@ -168,7 +170,7 @@ export function syncSettingsCounts(): void {
 function decorateRow(row: HTMLElement, key: string): void {
   const label = row.querySelector<HTMLElement>('.setting-label')!
   const cell = row.querySelector<HTMLElement>('.setting-control-cell')
-  if (!cell || ['palette', 'version', 'desktopShortcut', 'importSaves', 'driverProfile'].includes(key)) return
+  if (!cell || ['palette', 'version', 'desktopShortcut', 'settingsFile', 'savedProfiles', 'importSaves', 'driverProfile'].includes(key)) return
   const existing = cell.querySelector<HTMLButtonElement>('.revert-btn')
   if (existing) {
     // A disabled dependency can still have an explicit preference to clear.

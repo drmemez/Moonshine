@@ -66,9 +66,9 @@ fn play() -> Env {
         ("LARP_DS_TRIGGER_STRENGTH", "strong"),
         ("LARP_FRAME_LOG", "@/warm cache/session-frames.csv"),
         ("LARP_LAZY_PIPELINES", "0"),
-        ("LARP_MENU_FPS", "60"),
+        ("LARP_MENU_FPS", "0"),
         ("LARP_MNK_BINDINGS", "@/game $ 雪/bindings.ini"),
-        ("LARP_OVERLAY_THEME", "ember"),
+        ("LARP_OVERLAY_THEME", "doomsday"),
         ("LARP_PERF_OVERLAY", "0"),
     ]);
     env
@@ -146,14 +146,17 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         dlss_preset: "K".into(),
         dlss_int8: "m-int8".into(),
         mip_bias: Some(-0.5),
+        anisotropy: 16,
         subrender_workers: 5,
         lazy_pipelines: true,
         prepare_mode: "balanced".into(),
         perf_overlay: true,
+        perf_overlay_detail: "full".into(),
         hide_pipeline_banner: true,
         menu_fps: 45,
         background_fps: 0,
         frame_queue: 2,
+        input_wake: false,
         keep_pipelines: "base".into(),
         session_report: false,
         game_language: "pt-BR".into(),
@@ -225,12 +228,14 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
     assert!(!root.join(MFG_UI_INI).exists());
 
     expected.extend([
+        ("LARP_ANISOTROPY", "16"),
         ("LARP_ASYNC_COMPUTE", "0"),
         ("LARP_BACKGROUND_FPS", "0"),
         ("LARP_DLSS_PRESET", "K"),
         ("LARP_DSTORAGE_CACHE_GB", "0"),
         ("LARP_DS_HAPTICS", "0"),
         ("LARP_FRAME_QUEUE", "2"),
+        ("LARP_INPUT_WAKE", "0"),
         ("LARP_KEEP_GRAPHICS_PIPELINES", "base"),
         ("LARP_DS_LIGHTBAR", "amber"),
         ("LARP_DS_TRIGGERS", "0"),
@@ -242,7 +247,7 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         ("LARP_MENU_FPS", "45"),
         ("LARP_MNK_BINDINGS", "@/custom.ini"),
         ("LARP_NO_TEARING", "1"),
-        ("LARP_OVERLAY_THEME", "ember;accent=#abcdef"),
+        ("LARP_OVERLAY_THEME", "doomsday;accent=#abcdef"),
         ("LARP_OWNED", "9PN4LLBR8RCH,9PLVSSH8849X"),
         ("LARP_PERF_OVERLAY", "1"),
         ("LARP_RAIN_FIX", "1"),
@@ -471,9 +476,9 @@ fn explicit_profile_and_play_probe_have_different_guards_and_environments() {
 const MANAGED: &str = "
     LOG GAME_DIR CACHE_DIR SHADER_REPLACE DATA_DIR DLSS_PATH FSR_PATH XESS_PATH
     STREAMLINE_DIR MNK_BINDINGS OVERLAY_THEME XESS_FG MFG_UNLOCKER DLSS_PRESET
-    DLSS_INT8 DLSS_INT8_DIR OWNED RT SUBRENDER_WORKERS LAZY_PIPELINES PERF_OVERLAY MENU_FPS BACKGROUND_FPS FRAME_QUEUE KEEP_GRAPHICS_PIPELINES
+    DLSS_INT8 DLSS_INT8_DIR OWNED RT SUBRENDER_WORKERS LAZY_PIPELINES PERF_OVERLAY MENU_FPS BACKGROUND_FPS FRAME_QUEUE INPUT_WAKE KEEP_GRAPHICS_PIPELINES
     HIDE_PIPELINE_BANNER GAME_LANGUAGE ULTRAWIDE MODS_DIR NO_TEARING VSYNC ASYNC_COMPUTE
-    WEATHER_FIX RAIN_FIX DS_TRIGGERS DS_HAPTICS DS_TRIGGER_STRENGTH DS_LIGHTBAR MIP_BIAS
+    WEATHER_FIX RAIN_FIX DS_TRIGGERS DS_HAPTICS DS_TRIGGER_STRENGTH DS_LIGHTBAR MIP_BIAS ANISOTROPY
     KEPT_MIPS_MB DSTORAGE_CACHE_GB RESOLUTION DISPLAY_MODE HDR HDR_PAPER_WHITE FRAME_RATE UPSCALER
     UPSCALER_SCALE SHARPENING SHARPENER RR FRAME_GENERATION FRAME_GENERATOR REFLEX
     FRAME_WARP_MAX_DEG TEXTURE_DETAIL DEPTH_OF_FIELD FIRST_PERSON VIGNETTE AIM_VIGNETTE DARK_EDGES

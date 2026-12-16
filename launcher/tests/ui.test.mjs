@@ -51,6 +51,18 @@ test('binary switches preserve the exact Off writes and never absorb an Auto pos
   assert.doesNotMatch(disabled, / checked/)
 })
 
+test('every numeric launch dropdown is saved as a number', () => {
+  const source = readFileSync(new URL('../src/pages/settings.ts', import.meta.url), 'utf8')
+  const converted = source.match(/else if \((key === '\w+'(?: \|\| key === '\w+')*)\) \{\s*value = Number\(target\.value\)/)
+  assert.ok(converted, 'numeric conversion in handleLaunchInput')
+  const keys = new Set([...converted[1].matchAll(/key === '(\w+)'/g)].map(m => m[1]))
+  const numeric = launchFields
+    .filter(f => f.control === 'select' && f.choices?.length && f.choices.every(([value]) => /^\d+$/.test(value)))
+    .map(f => f.key)
+  assert.ok(numeric.includes('anisotropy'))
+  assert.deepEqual(numeric.filter(key => !keys.has(key)), [])
+})
+
 test('one enabled radio is tabbable even with an unavailable or unknown selection', () => {
   const options = [
     { value: 'default', matches: ['default', 'off'], label: 'Off' },

@@ -357,6 +357,7 @@ async function applySetupFix(id: string): Promise<boolean> {
   if (state.tab === 'System') views.renderPane()
   try {
     if (id === 'preset') {
+      if (state.hardwarePending || !state.hardware?.vramBytes) throw t('The hardware scan has not finished. Try again in a moment.')
       const preset = recommendedPreset()
       if (preset) {
         if (state.config.launch.console !== preset.console) {

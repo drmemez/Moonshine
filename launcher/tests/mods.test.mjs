@@ -57,6 +57,14 @@ test('busy state prevents changes but leaves browsing and refresh available', ()
   assert.match(renderMods({ ...list, vise: null, mods: [] }, '', false, false), /No native mods found/)
 })
 
+test('Add mod shows with a mods folder to add to and waits while busy', () => {
+  const list = fixture()
+  assert.match(renderMods(list, 'other', false, false), /id="mods-add" data-action="mods-add" >/)
+  assert.match(renderMods(list, 'other', false, true), /data-action="mods-add" disabled/)
+  const noDefault = { ...list, folders: list.folders.filter(dir => !dir.default) }
+  assert.doesNotMatch(renderMods(noDefault, 'other', false, false), /mods-add/)
+})
+
 const packages = ['agility', 'sdl', 'dlss', 'dlss-int8', 'dlss-rr', 'dlss-latewarp', 'streamline', 'mfg', 'fsr', 'xess']
   .map(id => ({ id, status: 'Verified' }))
 const settings = { upscaler: 'default', generator: 'default', generation: 'off', int8: false, rr: 'off', unlocker: false, frameWarp: 'off' }

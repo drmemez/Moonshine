@@ -2,7 +2,7 @@ import { backendText } from '../backend-text'
 import { icons, segmentedTitleControls } from '../controls'
 import { setNotice } from '../feedback'
 import { updateFrameMetrics, updateHighRate } from '../frameMetrics'
-import { graphicsPresets, matchesPicturePreset, presetOverrides } from '../graphics-presets'
+import { currentTuning, graphicsPresets, matchesPicturePreset, presetOverrides } from '../graphics-presets'
 import { getLanguage, t } from '../i18n'
 import {
   compactGpuName,
@@ -138,7 +138,7 @@ function isPlaying(): boolean {
 
 function playHeading(): [string, string] {
   if (isPlaying()) return [t('Playing'), t('Changes here apply the next time you start the game. Press F10 in game to change settings now.')]
-  if (showFirstRun()) return [t('Set up VODKA'), firstRunSubtitle()]
+  if (showFirstRun()) return [t('Set up Doomsday Launcher'), firstRunSubtitle()]
   if (state.process?.active && state.process.kind === 'shaders') {
     return [t('Preparing shaders'), playWhenDone()
       ? t('The game starts when preparation finishes.')
@@ -149,7 +149,11 @@ function playHeading(): [string, string] {
   }
   const gpu = compactGpuName(state.hardware?.gpu)
   const vram = state.hardware?.vramBytes
-  return [shadersReady() ? t('Ready to play') : t('Play'), vram ? t('{0} · {1} video memory', gpu, formatBytes(vram)) : gpu]
+  const card = vram ? t('{0} · {1} video memory', gpu, formatBytes(vram)) : gpu
+  // The profile in force, so the page says how the game will run before Play.
+  const tuning = state.hardwarePending ? undefined : currentTuning()
+  const profile = tuning ? t('{0}: {1}', t(tuning.label), tuning.summary) : t('Custom')
+  return [shadersReady() ? t('Ready to play') : t('Play'), [card, profile].join(' · ')]
 }
 
 function renderFactsBarInner(): string {

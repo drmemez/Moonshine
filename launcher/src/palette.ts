@@ -34,7 +34,55 @@ export const THEME_TOKENS: ThemeTokenMeta[] = [
 
 export const CORE_TOKEN_KEYS = ['bg', 'surface', 'fg', 'accent'] as const
 
+export const DEFAULT_PRESET: PresetId = 'doomsday'
+
 export const PALETTE_PRESETS: PalettePreset[] = [
+  {
+    id: 'doomsday',
+    backendPreset: 'doomsday',
+    name: 'Doomsday',
+    tagline: 'Night blue & corona gold',
+    scheme: 'dark',
+    tokens: {
+      bg: '#10131d',
+      'bg-elevated': '#161a27',
+      surface: '#1d2232',
+      'surface-hover': '#262c40',
+      border: '#2a3046',
+      'border-strong': '#424b69',
+      fg: '#f1ece1',
+      'fg-muted': '#a7a6b4',
+      'fg-subtle': '#6f7187',
+      accent: '#ffb547',
+      'accent-fg': '#1a1104',
+      ok: '#57d6a3',
+      warn: '#ff8a5c',
+      danger: '#ff4f5e',
+    },
+  },
+  {
+    id: 'memez',
+    backendPreset: 'memez',
+    name: 'MemeZ',
+    tagline: 'Night indigo & neon pink',
+    scheme: 'dark',
+    tokens: {
+      bg: '#0e0f1f',
+      'bg-elevated': '#15172b',
+      surface: '#1d2037',
+      'surface-hover': '#272b47',
+      border: '#2a2e4b',
+      'border-strong': '#454a73',
+      fg: '#eff0fa',
+      'fg-muted': '#a4a8c9',
+      'fg-subtle': '#70759b',
+      accent: '#ff3d8b',
+      'accent-fg': '#1d0412',
+      ok: '#3ddbb0',
+      warn: '#ffc145',
+      danger: '#ff5d52',
+    },
+  },
   {
     id: 'ember',
     backendPreset: 'ember',
@@ -205,7 +253,7 @@ export function detectActivePreset(theme: Theme): PresetId {
   const found = PALETTE_PRESETS.find(
     preset => preset.id !== 'ink' && preset.backendPreset === theme.preset,
   )
-  return found ? found.id : 'ember'
+  return found ? found.id : DEFAULT_PRESET
 }
 
 export function hasCustomTokenOverrides(theme: Theme): boolean {
@@ -271,5 +319,5 @@ export function formatCssTokensSnippet(theme: Theme): string {
   const active = getPreset(detectActivePreset(theme))
   const resolved = resolveEffectiveTokens(theme)
   const lines = THEME_TOKENS.map(({ key }) => `  --${key}: ${resolved[key]};`)
-  return `/* VODKA Launcher — ${active.name} Palette */\n:root {\n  color-scheme: ${active.scheme};\n${lines.join('\n')}\n}\n`
+  return `/* Doomsday Launcher — ${active.name} Palette */\n:root {\n  color-scheme: ${active.scheme};\n${lines.join('\n')}\n}\n`
 }

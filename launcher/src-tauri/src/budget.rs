@@ -294,6 +294,7 @@ mod tests {
             os: String::new(),
             driver: None,
             battery: false,
+            display: None,
         }
     }
 

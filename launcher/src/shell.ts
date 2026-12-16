@@ -33,6 +33,7 @@ import {
 } from './pages/system'
 import {
   CORE_TOKEN_KEYS,
+  DEFAULT_PRESET,
   PALETTE_PRESETS,
   THEME_TOKENS,
   applyThemeToDocument,
@@ -91,7 +92,7 @@ function getTopbarSubtitle(): string {
     case 'Mods':
       return t('Changes apply the next time you play.')
     case 'Saves':
-      return t('VODKA backs up your saves before every import or update.')
+      return t('Doomsday Launcher backs up your saves before every import or update.')
     case 'Logs':
       return ''
   }
@@ -273,7 +274,7 @@ function drawPaletteDrawer(): void {
 
   if (resetBtn) {
     resetBtn.textContent = custom ? t('Reset Overrides') : t('Reset Default')
-    resetBtn.disabled = !custom && activePreset === 'ember'
+    resetBtn.disabled = !custom && activePreset === DEFAULT_PRESET
   }
 }
 
@@ -317,7 +318,7 @@ function applyTokenColorChange(tokenKey: string, hexValue: string, fromCoreAccen
   const resetBtn = el<HTMLButtonElement>('palette-reset-btn')
   if (resetBtn) {
     resetBtn.textContent = custom ? t('Reset Overrides') : t('Reset Default')
-    resetBtn.disabled = !custom && activePreset === 'ember'
+    resetBtn.disabled = !custom && activePreset === DEFAULT_PRESET
   }
 
   scheduleColorSave()
@@ -439,6 +440,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'mods-open':
     case 'mods-clear':
     case 'mods-browse':
+    case 'mods-add':
       await runModAction(name, triggerBtn)
       break
     case 'dismiss-shader-result':
@@ -512,7 +514,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'palette-reset': {
       const activePreset = detectActivePreset(state.config.theme)
       const custom = hasCustomTokenOverrides(state.config.theme)
-      state.config.theme = custom ? buildThemeForPreset(activePreset) : buildThemeForPreset('ember')
+      state.config.theme = custom ? buildThemeForPreset(activePreset) : buildThemeForPreset(DEFAULT_PRESET)
       applyThemeToDocument(state.config.theme)
       drawPaletteDrawer()
       updatePaletteTrigger()
@@ -543,9 +545,12 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'graphics-preset':
       applyGraphicsPreset(triggerBtn?.dataset.profile ?? '')
       break
-    case 'pc-tuning':
-      applyTuning(triggerBtn?.dataset.goal ?? '')
+    case 'pc-tuning': {
+      const goal = triggerBtn?.dataset.goal ?? ''
+      applyTuning(goal)
+      if (goal === 'custom') updateQuickGraphics()
       break
+    }
     case 'apply-best-preset':
       applyBestPreset()
       break
@@ -682,9 +687,14 @@ function mountShell(): void {
 
       <div class="shell">
         <aside class="rail" aria-label="${tx('Launcher navigation')}">
-          <div class="wordmark" data-tauri-drag-region aria-label="VODKA ${tx('by skuza')}">
-            <span class="wordmark-name" data-tauri-drag-region>VODKA</span>
-            <span class="wordmark-by" data-tauri-drag-region>${tx('by skuza')}</span>
+          <div class="wordmark" data-tauri-drag-region role="img" aria-label="Doomsday Launcher by MemeZ">
+            <svg class="wordmark-mark" viewBox="0 0 32 32" aria-hidden="true" data-tauri-drag-region>
+              <path class="first" d="M4.5 9.5H8.5A6.5 6.5 0 0 1 8.5 22.5H4.5Z"></path>
+              <path class="gap" d="M17 9.5H21A6.5 6.5 0 0 1 21 22.5H17Z"></path>
+              <path class="second" d="M17 9.5H21A6.5 6.5 0 0 1 21 22.5H17Z"></path>
+            </svg>
+            <span class="wordmark-name" data-tauri-drag-region>Doomsday</span>
+            <span class="wordmark-kind" data-tauri-drag-region>Launcher by <b>MemeZ</b></span>
           </div>
           <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="${tx('Primary views')}">
             ${Object.entries(pages).map(
@@ -701,16 +711,6 @@ function mountShell(): void {
             ).join('')}
           </nav>
           <div class="rail-footer">
-            <div class="rail-links">
-              <button type="button" class="rail-link fluxer" data-action="open-link" data-link="fluxer" title="${tx('Join the VODKA server on Fluxer')}">
-                <span class="rail-link-icon">${icons.fluxer}</span>
-                <span class="rail-link-text"><strong>${tx('Join Fluxer')}</strong><small>${tx('VODKA community')}</small></span>
-              </button>
-              <button type="button" class="rail-link kofi" data-action="open-link" data-link="kofi" title="${tx('Support VODKA on Ko-fi')}">
-                <span class="rail-link-icon">${icons.kofi}</span>
-                <span class="rail-link-text"><strong>${tx('Support VODKA')}</strong><small>${tx('Buy me a Ko-fi')}</small></span>
-              </button>
-            </div>
             ${updateMenu()}
           </div>
         </aside>

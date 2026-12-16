@@ -156,11 +156,52 @@ fn foreground() -> bool {
     process == std::process::id()
 }
 
+/// F10's quiet caps over the launcher's: [`FOLLOW`] until F10 sets one,
+/// 0 for off.
+static MENU_ASKED: AtomicU32 = AtomicU32::new(FOLLOW);
+static BACKGROUND_ASKED: AtomicU32 = AtomicU32::new(FOLLOW);
+const FOLLOW: u32 = u32::MAX;
+
+/// F10's cap in menus and pause: `None` follows `LARP_MENU_FPS`, 0 is off.
+pub fn ask_menu_fps(fps: Option<u32>) {
+    MENU_ASKED.store(fps.unwrap_or(FOLLOW), Ordering::Relaxed);
+}
+
+/// F10's cap in the background: `None` follows `LARP_BACKGROUND_FPS`, 0 is off.
+pub fn ask_background_fps(fps: Option<u32>) {
+    BACKGROUND_ASKED.store(fps.unwrap_or(FOLLOW), Ordering::Relaxed);
+}
+
+fn asked(cap: &AtomicU32, launcher: Option<Duration>) -> Option<Duration> {
+    match cap.load(Ordering::Relaxed) {
+        FOLLOW => launcher,
+        0 => None,
+        fps => Some(interval_for(fps.clamp(QUIET_LEAST_FPS, QUIET_MOST_FPS))),
+    }
+}
+
+fn cap_text(interval: Option<Duration>) -> String {
+    match interval {
+        Some(d) => format!("{:.0} FPS", 1.0 / d.as_secs_f64()),
+        None => "off".into(),
+    }
+}
+
+/// F10's line for the menu cap: what Default means in this run.
+pub fn menu_fps_status() -> String {
+    format!("Default is the launcher's: {}.", cap_text(quiet_caps().menu))
+}
+
+/// F10's line for the background cap.
+pub fn background_fps_status() -> String {
+    format!("Default is the launcher's: {}.", cap_text(quiet_caps().background))
+}
+
 /// The longest frame the quiet caps ask for now, if any applies.
 fn quiet_floor() -> Option<Duration> {
     let caps = quiet_caps();
-    let menu = caps.menu.filter(|_| in_play() == Some(false));
-    let background = caps.background.filter(|_| !foreground());
+    let menu = asked(&MENU_ASKED, caps.menu).filter(|_| in_play() == Some(false));
+    let background = asked(&BACKGROUND_ASKED, caps.background).filter(|_| !foreground());
     menu.max(background)
 }
 
@@ -805,6 +846,19 @@ mod tests {
         assert_eq!(clock.effective_interval_us(16_667, 100), SIXTIETH);
         assert_eq!(clock.effective_interval_us(8_333, 100), SIXTIETH);
         assert_eq!(clock.effective_interval_us(33_333, 100), Duration::from_micros(33_333));
+    }
+
+    #[test]
+    fn every_cap_above_60_paces_its_own_interval_over_the_consoles_request() {
+        set_engine_clock(test_engine_clock);
+        for (fps, us) in [(90, 11_111), (120, 8_333), (144, 6_944), (165, 6_061), (240, 4_167)] {
+            let mut clock = FrameClock::default();
+            clock.apply(Some(fps), None, 10);
+            assert_eq!(clock.timer.as_ref().unwrap().interval, Duration::from_micros(us), "{fps}");
+            // After the commit window the title still asks the device for 60 Hz.
+            assert_eq!(clock.effective_interval_us(16_667, 100), Duration::from_micros(us), "{fps}");
+            assert_eq!(clock.high_rate(), Some(fps));
+        }
     }
 
     #[test]

@@ -278,7 +278,7 @@ fn report(
             "vsync": opt.vsync, "allowTearing": opt.allow_tearing, "ultrawide": opt.ultrawide,
             "mipBias": opt.mip_bias, "streamBudget": opt.stream_budget, "cardBudget": opt.card_budget,
             "keptMipsMb": opt.kept_mips_mb, "subrenderWorkers": opt.subrender_workers,
-            "menuFps": opt.menu_fps, "backgroundFps": opt.background_fps, "frameQueue": opt.frame_queue, "keepPipelines": opt.keep_pipelines,
+            "menuFps": opt.menu_fps, "backgroundFps": opt.background_fps, "frameQueue": opt.frame_queue, "inputWake": opt.input_wake, "keepPipelines": opt.keep_pipelines,
         });
         let _ = writeln!(text, "Current launch settings: {launch}");
     } else {

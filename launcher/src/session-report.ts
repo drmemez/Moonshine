@@ -49,6 +49,14 @@ function renderSessionInner(report: SessionReport): string {
     t('The cap set the pace in {0}% of frames.', Math.round(report.capped * 100)),
     ...report.playKnown ? [] : [t('This build cannot tell menus from play, so every frame counts.')],
   ]
+  const gpu = report.gpu
+  const whole = (value: number) => Math.round(value).toLocaleString(locale)
+  const readings = [
+    ...gpu?.avgWatts != null && gpu.maxWatts != null
+      ? [t('The graphics card drew {0} W on average and {1} W at most.', whole(gpu.avgWatts), whole(gpu.maxWatts))] : [],
+    ...gpu?.avgCelsius != null && gpu.maxCelsius != null
+      ? [t('It ran at {0} °C on average and {1} °C at most.', whole(gpu.avgCelsius), whole(gpu.maxCelsius))] : [],
+  ]
   return `
     <div class="section-head">
       <h2 class="section-title" id="session-title">${tx('Last session')}</h2>
@@ -62,6 +70,7 @@ function renderSessionInner(report: SessionReport): string {
     </dl>
     ${report.late ? sessionStrip(report.minutes) : ''}
     <p class="session-note">${lines.map(esc).join(' ')}</p>
+    ${readings.length ? `<p class="session-note session-gpu">${readings.map(esc).join(' ')}</p>` : ''}
     ${found.length ? `<p class="session-causes">${found.map(cause =>
       `<span>${tx(cause.label)} <b>${esc(report.causes[cause.key].toLocaleString(locale))}</b></span>`).join('')}</p>` : ''}
     ${top ? `<p class="session-advice">${tx(top.description)}</p>` : ''}`

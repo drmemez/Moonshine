@@ -184,6 +184,9 @@ const RUNTIME_ONLY: &[&str] = &[
     // Input and prompts. Keep these exact so an unrelated new switch
     // still participates in the identity by default.
     "LARP_MOUSE_RAW_THREAD",
+    "LARP_INPUT_WAKE",
+    // Sampler descriptors only; static samplers stay as the pipelines have them.
+    "LARP_ANISOTROPY",
     "LARP_INPUT_SCRIPT",
     "LARP_CONTROLS",
     "LARP_PROMPTS",
@@ -944,7 +947,7 @@ mod tests {
             "LARP_LOG_FILE", "LARP_CARD_TIMES", "LARP_WARM_MANIFEST", "LARP_HIDE_PIPELINE_BANNER",
             "LARP_GAME_LANGUAGE", "LARP_WEATHER_FIX", "LARP_RAIN_FIX", "LARP_VSYNC", "LARP_NO_TEARING", "larp_log", "PATH", "LARPX",
             "LARP_MENU_FPS", "LARP_BACKGROUND_FPS", "LARP_FRAME_QUEUE", "LARP_LIMITER_SPIN", "LARP_HIGH_RATE_GUARD",
-            "LARP_FRAME_LOG", "LARP_CONTROL_DUMP", "LARP_PROFILE",
+            "LARP_FRAME_LOG", "LARP_CONTROL_DUMP", "LARP_PROFILE", "LARP_INPUT_WAKE", "LARP_ANISOTROPY",
             "LARP_SHADER_REPLACE", "VKD3D_CONFIG", "LARP_PRELOADX", "Larp_Pipeline_Blobs",
         ];
         let env = blob_env(vars.iter().rev().map(|k| (OsString::from(k), OsString::from("v"))));

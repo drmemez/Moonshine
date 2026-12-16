@@ -1,0 +1,236 @@
+//! The launcher's and the game's settings in one file, to carry to a new
+//! install or another PC. Folders and file paths stay with the PC they were
+//! picked on, so the file holds none and an import keeps the current ones.
+//!
+//! Named profiles are the same files, kept in `profiles/` beside the
+//! launcher's config and named after the profile.
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use anyhow::{Context, Result, ensure};
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    config::{self, Config, LaunchOptions, Theme},
+    settings::{self, Values},
+};
+
+const FORMAT: u32 = 1;
+/// A settings file is a few kilobytes; anything far larger is something else.
+const LIMIT: u64 = 256 * 1024;
+const NOT_SETTINGS: &str = "Not a Doomsday settings file.";
+const BAD_NAME: &str = "Name a profile with up to 40 letters, digits, spaces, hyphens or underscores.";
+const PROFILES: &str = "profiles";
+const NAME_LIMIT: usize = 40;
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Bundle {
+    memez_settings: u32,
+    launch: LaunchOptions,
+    theme: Theme,
+    language: String,
+    #[serde(default)]
+    game: Values,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Imported {
+    pub config: Config,
+    pub game: Values,
+}
+
+pub fn export(path: &Path, config: &Config) -> Result<()> {
+    let game = config::data_dir(&config.paths.data_dir)
+        .and_then(|dir| settings::load(&dir))
+        .unwrap_or_default();
+    let bundle = Bundle {
+        memez_settings: FORMAT,
+        launch: LaunchOptions {
+            mfg_unlocker: Default::default(),
+            ..config.launch.clone()
+        },
+        theme: config.theme.clone(),
+        language: config.language.clone(),
+        game,
+    };
+    let mut bytes = serde_json::to_vec_pretty(&bundle)?;
+    bytes.push(b'\n');
+    settings::atomic_write(path, &bytes).with_context(|| format!("Could not write {}", path.display()))
+}
+
+/// `current` with the file's options, theme and language, and the game
+/// settings from the file this build knows. Nothing is saved here.
+pub fn import(path: &Path, current: &Config) -> Result<Imported> {
+    let size = fs::metadata(path)
+        .with_context(|| format!("Could not read {}", path.display()))?
+        .len();
+    ensure!(size <= LIMIT, NOT_SETTINGS);
+    let text = fs::read_to_string(path).with_context(|| format!("Could not read {}", path.display()))?;
+    read(&text, current)
+}
+
+fn read(text: &str, current: &Config) -> Result<Imported> {
+    let bundle: Bundle = serde_json::from_str(text.trim_start_matches('\u{feff}')).context(NOT_SETTINGS)?;
+    ensure!(bundle.memez_settings == FORMAT, NOT_SETTINGS);
+    let mut config = current.clone();
+    config.launch = LaunchOptions {
+        mfg_unlocker: current.launch.mfg_unlocker.clone(),
+        ..bundle.launch
+    };
+    config.theme = bundle.theme;
+    config.language = bundle.language;
+    config.validate()?;
+    Ok(Imported { config, game: settings::known_changes(&bundle.game) })
+}
+
+fn profile_path(base: &Path, name: &str) -> Result<PathBuf> {
+    let name = name.trim();
+    let count = name.chars().count();
+    ensure!(
+        (1..=NAME_LIMIT).contains(&count)
+            && name.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_'))
+            && !reserved(name),
+        BAD_NAME
+    );
+    Ok(base.join(PROFILES).join(format!("{name}.json")))
+}
+
+/// Windows refuses these as file names whatever the extension.
+fn reserved(name: &str) -> bool {
+    let upper = name.to_ascii_uppercase();
+    matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ["COM", "LPT"].iter().any(|prefix| {
+            upper.strip_prefix(prefix).is_some_and(|rest| rest.len() == 1 && rest.as_bytes()[0].is_ascii_digit())
+        })
+}
+
+/// Saved profiles by name, in alphabetical order. A file that is not a
+/// profile name is left out, so one dropped there by hand does no harm.
+pub fn profiles(base: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(base.join(PROFILES)) else { return Vec::new() };
+    let mut names: Vec<String> = entries
+        .filter_map(|entry| {
+            let path = entry.ok()?.path();
+            if !path.is_file() || path.extension()? != "json" {
+                return None;
+            }
+            let name = path.file_stem()?.to_str()?.to_owned();
+            if name != name.trim() {
+                return None;
+            }
+            profile_path(base, &name).ok()?;
+            Some(name)
+        })
+        .collect();
+    names.sort_by_cached_key(|name| name.to_lowercase());
+    names
+}
+
+pub fn save_profile(base: &Path, name: &str, config: &Config) -> Result<Vec<String>> {
+    let path = profile_path(base, name)?;
+    fs::create_dir_all(base.join(PROFILES)).with_context(|| format!("Could not create {}", base.join(PROFILES).display()))?;
+    export(&path, config)?;
+    Ok(profiles(base))
+}
+
+pub fn load_profile(base: &Path, name: &str, current: &Config) -> Result<Imported> {
+    import(&profile_path(base, name)?, current)
+}
+
+pub fn delete_profile(base: &Path, name: &str) -> Result<Vec<String>> {
+    let path = profile_path(base, name)?;
+    match fs::remove_file(&path) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error).with_context(|| format!("Could not remove {}", path.display())),
+    }
+    Ok(profiles(base))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn current() -> Config {
+        let mut config = Config::default();
+        config.paths.game_dir = PathBuf::from(r"C:\Games\here");
+        config.launch.mfg_unlocker = PathBuf::from(r"C:\Tools\here.dll");
+        config
+    }
+
+    #[test]
+    fn a_file_carries_options_and_game_settings_but_no_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut from = current();
+        from.paths.data_dir = dir.path().to_path_buf();
+        from.launch.menu_fps = 45;
+        from.launch.mfg_unlocker = PathBuf::from(r"D:\elsewhere.dll");
+        from.theme.preset = "chalk".into();
+        settings::save(dir.path(), &Values::from([("frame_rate".into(), "120".into())])).unwrap();
+        let file = dir.path().join("Doomsday settings.json");
+        export(&file, &from).unwrap();
+        let text = fs::read_to_string(&file).unwrap();
+        assert!(!text.contains("elsewhere") && !text.contains("paths") && !text.contains("gameDir"));
+
+        let imported = import(&file, &current()).unwrap();
+        assert_eq!(imported.config.launch.menu_fps, 45);
+        assert_eq!(imported.config.theme.preset, "chalk");
+        assert_eq!(imported.config.paths.game_dir, PathBuf::from(r"C:\Games\here"));
+        assert_eq!(imported.config.launch.mfg_unlocker, PathBuf::from(r"C:\Tools\here.dll"));
+        assert_eq!(imported.game.get("frame_rate").map(String::as_str), Some("120"));
+    }
+
+    #[test]
+    fn other_files_and_unknown_values_are_refused_or_left_out() {
+        let here = current();
+        for text in ["", "{}", "[1]", r#"{"memezSettings":2,"launch":{},"theme":{},"language":"en"}"#] {
+            assert_eq!(read(text, &here).unwrap_err().to_string(), NOT_SETTINGS, "{text}");
+        }
+        let bad_cap = r#"{"memezSettings":1,"launch":{"menuFps":7},"theme":{},"language":"en"}"#;
+        assert!(read(bad_cap, &here).is_err());
+        let game = r#"{"memezSettings":1,"launch":{},"theme":{},"language":"en",
+            "game":{"frame_rate":"120","frame_generation":"9x","no_such_setting":"on","resolution":"1920x1080"}}"#;
+        let imported = read(game, &here).unwrap();
+        assert_eq!(imported.game, Values::from([("frame_rate".into(), "120".into())]));
+    }
+
+    #[test]
+    fn profiles_are_saved_listed_loaded_and_deleted_by_name() {
+        let base = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let mut from = current();
+        from.paths.data_dir = data.path().to_path_buf();
+        assert!(profiles(base.path()).is_empty());
+
+        from.launch.menu_fps = 45;
+        assert_eq!(save_profile(base.path(), " Quiet nights ", &from).unwrap(), ["Quiet nights"]);
+        from.launch.menu_fps = 30;
+        save_profile(base.path(), "competitive_120", &from).unwrap();
+        fs::write(base.path().join(PROFILES).join("notes.txt"), "mine").unwrap();
+        fs::write(base.path().join(PROFILES).join("a.b.json"), "{}").unwrap();
+        assert_eq!(profiles(base.path()), ["competitive_120", "Quiet nights"]);
+
+        assert_eq!(load_profile(base.path(), "Quiet nights", &current()).unwrap().config.launch.menu_fps, 45);
+        assert_eq!(load_profile(base.path(), "competitive_120", &current()).unwrap().config.launch.menu_fps, 30);
+        assert!(load_profile(base.path(), "missing", &current()).is_err());
+
+        assert_eq!(delete_profile(base.path(), "Quiet nights").unwrap(), ["competitive_120"]);
+        assert_eq!(delete_profile(base.path(), "Quiet nights").unwrap(), ["competitive_120"]);
+        assert!(base.path().join(PROFILES).join("notes.txt").exists());
+    }
+
+    #[test]
+    fn a_profile_name_cannot_leave_the_folder_or_name_a_device() {
+        let base = Path::new(r"C:\launcher");
+        for name in ["", "   ", "../up", r"..\up", "a/b", "a.b", "C:", "con", "Com1", "LPT9", "nul", &"x".repeat(41)] {
+            assert_eq!(profile_path(base, name).unwrap_err().to_string(), BAD_NAME, "{name:?}");
+        }
+        for name in ["Quiet", "Ultra 4K", "名前", "com10", "x".repeat(40).as_str()] {
+            assert!(profile_path(base, name).is_ok(), "{name:?}");
+        }
+    }
+}

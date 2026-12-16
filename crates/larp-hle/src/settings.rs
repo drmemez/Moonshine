@@ -296,7 +296,10 @@ fn env(s: &Setting) -> Option<(String, f64)> {
         | Target::NeuralRendering
         | Target::NeuralRenderingScale
         | Target::RainFix
-        | Target::PerfAlerts => None,
+        | Target::PerfAlerts
+        | Target::MenuFps
+        | Target::BackgroundFps
+        | Target::FrameQueue => None,
         Target::DrawScale => parse_scale_env(&text, 0.20, 1.50),
         Target::CrowdDensity | Target::TrafficDensity => parse_scale_env(&text, 0.0, 1.50),
         Target::PanelScale => parse_panel_scale_env(&text),
@@ -369,6 +372,9 @@ fn ours(target: Target, value: Option<f64>) {
             use larp_gpu::overlay::advisor;
             advisor::set_mode(advisor::Mode::from_setting(value));
         }
+        Target::MenuFps => larp_gpu::frame::ask_menu_fps(value.map(|v| v as u32)),
+        Target::BackgroundFps => larp_gpu::frame::ask_background_fps(value.map(|v| v as u32)),
+        Target::FrameQueue => larp_gpu::framequeue::ask(value.map(|v| v as u8)),
         Target::Field { .. } | Target::OutputSize { .. } | Target::DrawScale => {}
     }
 }
@@ -405,6 +411,9 @@ fn ours_status(def: &Setting) -> String {
         Target::CrowdDensity => crate::population::crowd_status(),
         Target::TrafficDensity => crate::population::traffic_status(),
         Target::PerfAlerts => larp_gpu::overlay::advisor::status(),
+        Target::MenuFps => larp_gpu::frame::menu_fps_status(),
+        Target::BackgroundFps => larp_gpu::frame::background_fps_status(),
+        Target::FrameQueue => larp_gpu::framequeue::status(),
         Target::FirstPerson
         | Target::FirstPersonFov
         | Target::ScreenEffect(_)
@@ -828,7 +837,10 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::TrafficDensity
             | Target::PanelScale
             | Target::RainFix
-            | Target::PerfAlerts => None,
+            | Target::PerfAlerts
+            | Target::MenuFps
+            | Target::BackgroundFps
+            | Target::FrameQueue => None,
         }
     }
 }
@@ -872,7 +884,10 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::TrafficDensity
             | Target::PanelScale
             | Target::RainFix
-            | Target::PerfAlerts => {}
+            | Target::PerfAlerts
+            | Target::MenuFps
+            | Target::BackgroundFps
+            | Target::FrameQueue => {}
         }
     }
 }
@@ -1652,6 +1667,20 @@ mod tests {
         rate.running = parse(rate.def, "default").unwrap();
         assert_eq!(rate.written(), None);
         assert_eq!(rate.title, Some(40.0));
+    }
+
+    #[test]
+    fn the_caps_above_120_are_read_from_the_file_and_the_rest_ignored() {
+        for fps in ["144", "165", "240"] {
+            let file = file::File::parse(&format!("[picture]\nframe_rate = {fps}\n"));
+            let mut opts = options(Path::new("settings.ini"), &file);
+            let rate = opts.iter_mut().find(|o| o.def.key == "frame_rate").unwrap();
+            rate.env = None;
+            assert_eq!(rate.written(), Some(fps.parse::<f64>().unwrap()), "{fps}");
+        }
+        for odd in ["241", "100", "0"] {
+            assert!(parse(SETTINGS.iter().find(|d| d.key == "frame_rate").unwrap(), odd).is_none(), "{odd}");
+        }
     }
 
     #[test]

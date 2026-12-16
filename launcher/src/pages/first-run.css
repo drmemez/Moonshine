@@ -46,6 +46,11 @@ html[dir="rtl"] .guided-setup .setup-step.done .step-copy small {
 
 .setup-actions { justify-content: flex-end; max-width: 270px; }
 .setting-control-cell.shortcut-actions .btn { max-width: 100%; height: auto; min-height: 32px; white-space: normal; }
+.setting-control-cell.profile-actions { display: grid; gap: 8px; width: 300px; max-width: 100%; }
+.profile-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.profile-line .input,
+.profile-line .select-native { flex: 1 1 auto; min-width: 0; width: auto; }
+.profile-line .btn { flex: none; }
 .setup-pc-note {
   gap: 12px;
   color: var(--fg-muted);

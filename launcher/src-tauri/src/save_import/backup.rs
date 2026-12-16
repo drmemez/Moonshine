@@ -1,7 +1,9 @@
 //! Backups live beside the active tree on the same filesystem:
 //! <data>/7952987A/saves-backup-v1-<Unix nanoseconds>/{backup.json,saves/}.
 //! Old saves-backup-<Unix nanoseconds> directories contain the tree directly.
-//! Only successfully published v1 backups participate in automatic retention.
+//! Only successfully published v1 manual backups participate in automatic
+//! retention: one taken before an import, a restore or an update can be the
+//! only copy of the saves it replaced, so it stays until the player removes it.
 
 use super::*;
 use std::time::Duration;
@@ -96,11 +98,14 @@ pub(super) fn list(title: &Path) -> Result<Vec<Backup>> {
 
 fn prune(title: &Path, now: Duration, protected: &str) -> Result<()> {
     // Best effort, only after success. Never age out an old-format backup,
-    // the newest backup, or one younger than a day (including clock rollback).
+    // the newest backup, one younger than a day (including clock rollback),
+    // or one taken before the saves were replaced.
+    let manual = Reason::Manual.description();
     for backup in list(title)?
         .into_iter()
         .filter(|b| b.id.starts_with(PREFIX))
         .skip(KEEP)
+        .filter(|b| b.reason == manual)
     {
         let stamp = Duration::from_nanos(timestamp(&backup.id).unwrap());
         if backup.id == protected || now.saturating_sub(stamp) < DAY {
@@ -247,20 +252,23 @@ pub(super) fn restore(title: &Path, id: &str) -> Result<Option<String>> {
 fn retention_only_removes_managed_backups_outside_both_protections() {
     let temp = tempfile::tempdir().unwrap();
     let title = temp.path();
-    let make = |stamp: Duration| {
+    let made = |stamp: Duration, reason: &str| {
         let id = format!("{PREFIX}{}", stamp.as_nanos());
         let root = title.join(&id);
         fs::create_dir_all(root.join("saves")).unwrap();
         let record = Record {
             id,
             slots: 0,
-            reason: "Manual backup".into(),
+            reason: reason.into(),
         };
         fs::write(root.join(RECORD), serde_json::to_vec(&record).unwrap()).unwrap();
         root
     };
+    let make = |stamp: Duration| made(stamp, "Manual backup");
     let now = DAY * 30;
     let old = make(DAY);
+    let before_import = made(DAY + Duration::from_secs(1), "Before import from another install");
+    let before_restore = made(DAY + Duration::from_secs(2), "Before restore");
     let legacy = title.join("saves-backup-1234");
     fs::create_dir(&legacy).unwrap();
     let foreign = make(DAY * 2);
@@ -274,8 +282,10 @@ fn retention_only_removes_managed_backups_outside_both_protections() {
     prune(title, now, "").unwrap();
     assert!(!old.exists());
     assert!(legacy.exists() && foreign.exists() && damaged.exists() && recent.exists());
-    assert_eq!(list(title).unwrap().len(), KEEP + 3);
+    assert!(before_import.exists() && before_restore.exists());
+    assert_eq!(list(title).unwrap().len(), KEEP + 5);
     prune(title, now + DAY * 2, "").unwrap();
     assert!(!recent.exists());
-    assert_eq!(list(title).unwrap().len(), KEEP + 2);
+    assert!(before_import.exists() && before_restore.exists());
+    assert_eq!(list(title).unwrap().len(), KEEP + 4);
 }

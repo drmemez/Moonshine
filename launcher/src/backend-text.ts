@@ -47,6 +47,14 @@ const formattedMessages: readonly [RegExp, string][] = [
   [/ Your previous VODKA saves were kept in (.+)\.$/, ' Your previous VODKA saves were kept in {0}.'],
 ]
 
+// What the graphics card probe (`gpuprobe.rs`) adds to the card's row, after " · ".
+const gpuNotes: readonly string[] = [
+  'Direct3D 12 does not start on this card. The game needs a DirectX 12 card with a current driver.',
+  'No hardware ray tracing. The game needs DirectX Raytracing: a GeForce RTX 20, Radeon RX 6000, Intel Arc or newer card.',
+  'The driver offers no Shader Model 6.6. Update the graphics driver.',
+  'Ray tracing 1.0 only: the game needs DirectX Raytracing 1.1. Update the graphics driver and Windows.',
+]
+
 export function backendText(source: string): string {
   // Keep the launcher's initial label in every language until the scan reports counters.
   if (/^containers\s+scanning for shaders$/i.test(source)) {
@@ -73,6 +81,8 @@ export function backendText(source: string): string {
   if (/^Could not read a valid header from .*\. Check the game folder and verify the executable\.$/.test(source)) {
     return t('Check the game folder and verify the executable.')
   }
+  const gpuNote = gpuNotes.find(note => source.endsWith(' · ' + note))
+  if (gpuNote) return backendText(source.slice(0, -(gpuNote.length + 3))) + ' · ' + t(gpuNote)
   if (source.endsWith(' · AMD Radeon (Experimental)')) {
     return source.replace(/AMD Radeon \(Experimental\)$/, () => t('AMD Radeon (Experimental)'))
   }

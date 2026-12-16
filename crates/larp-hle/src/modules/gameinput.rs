@@ -99,6 +99,146 @@ const POLL: Duration = Duration::from_millis(8);
 /// is the most a press or a stick waits for it.
 const FAST_POLL: Duration = Duration::from_millis(4);
 
+/// `LARP_INPUT_WAKE=0`: keys and mouse buttons wait for the next poll, as
+/// before; otherwise the raw-input thread starts a poll as one changes.
+pub fn input_wake_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = !matches!(std::env::var("LARP_INPUT_WAKE").as_deref().map(str::trim), Ok("0" | "off"));
+        if !on {
+            tracing::info!("input: keys and mouse buttons wait for the next poll (LARP_INPUT_WAKE=0)");
+        }
+        on
+    })
+}
+
+/// The poll thread's wait for its next deadline, which a key or a mouse
+/// button cuts short: the press reaches the title's next read without
+/// waiting out the period. A high-resolution timer, since a parked thread
+/// or a plain event wait rounds up to whole milliseconds.
+#[cfg(windows)]
+mod wake {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, WAIT_FAILED, WAIT_OBJECT_0};
+    use windows_sys::Win32::System::Threading::{
+        CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, CreateEventW, CreateWaitableTimerExW, INFINITE, SetEvent,
+        SetWaitableTimer, TIMER_ALL_ACCESS, WaitForMultipleObjects,
+    };
+
+    /// The waiter's event once it exists, for [`arrived`].
+    static EVENT: AtomicUsize = AtomicUsize::new(0);
+
+    pub(super) struct Waiter {
+        event: HANDLE,
+        timer: HANDLE,
+    }
+
+    impl Waiter {
+        /// `None` where the high-resolution timer is missing (before
+        /// Windows 10 1803): the poll then sleeps and is not woken.
+        pub(super) fn new() -> Option<Self> {
+            // SAFETY: plain object creations; each handle is checked.
+            unsafe {
+                let timer = CreateWaitableTimerExW(
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                    TIMER_ALL_ACCESS,
+                );
+                if timer.is_null() {
+                    return None;
+                }
+                let event = CreateEventW(std::ptr::null(), 0, 0, std::ptr::null());
+                if event.is_null() {
+                    CloseHandle(timer);
+                    return None;
+                }
+                Some(Self { event, timer })
+            }
+        }
+
+        /// Lets [`arrived`] wake this waiter. Once, for the poll thread's.
+        pub(super) fn listen(&self) {
+            EVENT.store(self.event as usize, Ordering::Release);
+        }
+
+        /// Waits up to `wait`; true when input cut it short.
+        pub(super) fn wait(&self, wait: Duration) -> bool {
+            // Relative due time in 100 ns units.
+            let due = -i64::try_from(wait.as_nanos() / 100).unwrap_or(i64::MAX).max(1);
+            let handles = [self.event, self.timer];
+            // SAFETY: our own handles, alive as long as `self`.
+            unsafe {
+                if SetWaitableTimer(self.timer, &due, 0, None, std::ptr::null(), 0) == 0 {
+                    std::thread::sleep(wait);
+                    return false;
+                }
+                match WaitForMultipleObjects(2, handles.as_ptr(), 0, INFINITE) {
+                    WAIT_OBJECT_0 => true,
+                    // Only a bad handle fails; sleeping keeps that from spinning the poll.
+                    WAIT_FAILED => {
+                        std::thread::sleep(wait);
+                        false
+                    }
+                    _ => false,
+                }
+            }
+        }
+    }
+
+    impl Drop for Waiter {
+        fn drop(&mut self) {
+            if EVENT.load(Ordering::Acquire) == self.event as usize {
+                EVENT.store(0, Ordering::Release);
+            }
+            // SAFETY: our own handles, closed once.
+            unsafe {
+                CloseHandle(self.event);
+                CloseHandle(self.timer);
+            }
+        }
+    }
+
+    /// Wakes the listening waiter, if there is one.
+    pub(super) fn arrived() {
+        let event = EVENT.load(Ordering::Acquire);
+        if event != 0 {
+            // SAFETY: the poll thread's event, never closed while it listens.
+            unsafe { SetEvent(event as HANDLE) };
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod wake {
+    use std::time::Duration;
+
+    pub(super) struct Waiter;
+
+    impl Waiter {
+        pub(super) fn new() -> Option<Self> {
+            None
+        }
+
+        pub(super) fn listen(&self) {}
+
+        pub(super) fn wait(&self, wait: Duration) -> bool {
+            std::thread::sleep(wait);
+            false
+        }
+    }
+
+    pub(super) fn arrived() {}
+}
+
+/// A key or a mouse button went down or up (the raw-input thread saw it):
+/// the poll reads the keys now rather than at its next deadline.
+pub fn input_arrived() {
+    wake::arrived();
+}
+
 /// Above normal, like the raw mouse thread: under a full CPU a late poll
 /// is a late press.
 fn raise_poll_priority() {
@@ -1812,16 +1952,33 @@ impl Hub {
             larp_tracy::thread_name("gameinput: poll");
             super::placement::title_thread();
             raise_poll_priority();
+            let waiter = input_wake_on().then(wake::Waiter::new).flatten();
+            if let Some(waiter) = &waiter {
+                waiter.listen();
+            }
             // Fixed deadlines: sleeping after the work would add its time,
             // and the timer's late wakes, to every period.
             let mut next = Instant::now();
             loop {
                 next += if auto.id.is_some() { POLL } else { FAST_POLL };
                 let now = Instant::now();
-                match next.checked_duration_since(now) {
-                    Some(wait) => std::thread::sleep(wait),
-                    // A stalled poll starts the schedule again rather than catching up.
-                    None => next = now,
+                // A stalled poll starts the schedule again rather than catching up.
+                if next < now {
+                    next = now;
+                }
+                while let Some(wait) = next.checked_duration_since(Instant::now()).filter(|w| !w.is_zero()) {
+                    let woken = match &waiter {
+                        Some(waiter) => waiter.wait(wait),
+                        None => {
+                            std::thread::sleep(wait);
+                            false
+                        }
+                    };
+                    // A press polled at once keeps the schedule. Not beside a raw
+                    // PlayStation pad: its check counts two polls as 16 ms.
+                    if woken && auto.id.is_none() {
+                        hub.poll(&mut auto, &mut reports);
+                    }
                 }
                 hub.poll(&mut auto, &mut reports);
             }
@@ -2695,6 +2852,47 @@ mod host {
     static CONNECTED: [std::sync::atomic::AtomicBool; PADS] = [const { std::sync::atomic::AtomicBool::new(false) }; PADS];
     /// A trigger pressed past this counts as down in the edge lines.
     const TRIGGER_DOWN: u8 = 128;
+    /// How often the press watcher reads the pads that are there.
+    const PRESS_WATCH: Duration = Duration::from_millis(1);
+    /// Its pause while no pad is there or the game is not in front.
+    const PRESS_IDLE: Duration = Duration::from_millis(100);
+
+    /// XInput's buttons, and above them the two triggers past half way.
+    fn down_bits(pad: &XINPUT_GAMEPAD) -> u32 {
+        u32::from(pad.wButtons)
+            | (u32::from(pad.bLeftTrigger >= TRIGGER_DOWN) << 16)
+            | (u32::from(pad.bRightTrigger >= TRIGGER_DOWN) << 17)
+    }
+
+    /// XInput has no events: this reads the pads that are there every
+    /// millisecond and starts an input poll when a button or a trigger goes
+    /// down or up, so a press does not wait for the poll's period. Sticks
+    /// are left to the poll.
+    fn watch_presses() {
+        let mut last = [None::<u32>; PADS];
+        loop {
+            let mut any = false;
+            for (slot, connected) in CONNECTED.iter().enumerate() {
+                if !connected.load(Ordering::Relaxed) || !focused() {
+                    last[slot] = None;
+                    continue;
+                }
+                let mut state = XINPUT_STATE::default();
+                // SAFETY: room for the state.
+                if unsafe { XInputGetState(slot as u32, &mut state) } != 0 {
+                    last[slot] = None;
+                    continue;
+                }
+                any = true;
+                let down = down_bits(&state.Gamepad);
+                if last[slot].is_some_and(|was| was != down) {
+                    super::input_arrived();
+                }
+                last[slot] = Some(down);
+            }
+            std::thread::sleep(if any { PRESS_WATCH } else { PRESS_IDLE });
+        }
+    }
 
     /// Asks XInput about every slot that had no pad when last asked.
     fn empty_slots() {
@@ -2769,6 +2967,12 @@ mod host {
                         empty_slots();
                     }
                 });
+                if super::input_wake_on() {
+                    std::thread::spawn(|| {
+                        larp_tracy::thread_name("gameinput: pad presses");
+                        watch_presses();
+                    });
+                }
             });
             if !CONNECTED[slot].load(Ordering::Relaxed) {
                 return None;
@@ -2783,9 +2987,7 @@ mod host {
                 self.packets.gone(slot);
                 return None;
             }
-            let down = u32::from(state.Gamepad.wButtons)
-                | (u32::from(state.Gamepad.bLeftTrigger >= TRIGGER_DOWN) << 16)
-                | (u32::from(state.Gamepad.bRightTrigger >= TRIGGER_DOWN) << 17);
+            let down = down_bits(&state.Gamepad);
             let pad = convert(&state.Gamepad);
             self.packets.read(slot, state.dwPacketNumber, down);
             Some((pad, 0))
@@ -2830,6 +3032,20 @@ mod host {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        #[test]
+        fn the_press_watcher_sees_buttons_and_triggers_but_not_sticks() {
+            let mut pad = XINPUT_GAMEPAD::default();
+            assert_eq!(down_bits(&pad), 0);
+            pad.sThumbLX = 30_000;
+            pad.sThumbRY = -30_000;
+            assert_eq!(down_bits(&pad), 0);
+            pad.bLeftTrigger = TRIGGER_DOWN;
+            pad.bRightTrigger = TRIGGER_DOWN - 1;
+            assert_eq!(down_bits(&pad), 1 << 16);
+            pad.wButtons = XINPUT_GAMEPAD_A;
+            assert_eq!(down_bits(&pad), (1 << 16) | u32::from(XINPUT_GAMEPAD_A));
+        }
 
         #[test]
         fn key_states_preserve_order_and_virtual_keys() {
@@ -2922,5 +3138,33 @@ mod extended_scan_tests {
         ] {
             assert_eq!(extended_scan_code(vk, raw), raw, "vk {vk:#x}");
         }
+    }
+}
+
+#[cfg(all(test, windows))]
+mod wake_tests {
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_key_cuts_the_wait_short_and_the_deadline_still_holds() {
+        let waiter = super::wake::Waiter::new().expect("high-resolution timer");
+        waiter.listen();
+        let started = Instant::now();
+        assert!(!waiter.wait(Duration::from_millis(4)), "woke with no input");
+        let waited = started.elapsed();
+        assert!(waited >= Duration::from_millis(4), "{waited:?}");
+        assert!(waited < Duration::from_millis(50), "{waited:?}");
+
+        let presser = std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(5));
+            super::input_arrived();
+        });
+        let started = Instant::now();
+        assert!(waiter.wait(Duration::from_secs(5)), "the press did not wake it");
+        assert!(started.elapsed() < Duration::from_secs(1));
+        presser.join().unwrap();
+        drop(waiter);
+        // Nobody listens now: a press is a no-op.
+        super::input_arrived();
     }
 }

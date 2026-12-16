@@ -285,6 +285,21 @@ fn rewrite(text: &str, changes: &Values) -> Result<String> {
     Ok(format!("{bom}{}{newline}", out.join(newline)))
 }
 
+/// Those of `values` that [`save`] would take.
+pub fn known_changes(values: &Values) -> Values {
+    let defs: HashMap<_, _> = launcher_settings().map(|def| (def.key, def)).collect();
+    values
+        .iter()
+        .filter(|(key, value)| {
+            defs.get(key.as_str()).is_some_and(|def| {
+                !def.at_launch()
+                    && (*value == DEFAULT || def.choices.iter().any(|choice| choice.text == *value))
+            })
+        })
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect()
+}
+
 pub fn save(data_dir: &Path, changes: &Values) -> Result<Values> {
     let path = path(data_dir);
     let before = read_optional(&path)?;

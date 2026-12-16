@@ -852,6 +852,104 @@ pub fn set_vise_item_enabled(config: &Config, kind: &str, name: &str, enabled: b
     move_file(&item.path, &target)
 }
 
+/// The most a mod archive may unpack to. Plugins are small; an archive this
+/// big is more likely a game pack than a mod for this folder.
+const MOST_UNPACKED: u64 = 256 << 20;
+
+/// Copies a .dll or .asi, or those in a .zip with the .ini files named like
+/// them, into the default mods folder, where the core loads them at the next
+/// start. Nothing already there is replaced: a name in use, on or off, stops
+/// the whole add before a file is written. Returns the names added.
+pub fn add(config: &Config, source: &Path) -> Result<Vec<String>> {
+    const PICK: &str = "Pick a .dll, .asi or .zip file.";
+    let name = source.file_name().and_then(|n| n.to_str()).context(PICK)?;
+    let files = if ext_is(name, "zip") {
+        unpack(source)?
+    } else if native_kind(name).is_some() {
+        let meta = metadata(source)?.context("The file is gone. Pick it again.")?;
+        ensure!(meta.is_file() && meta.len() <= MOST_UNPACKED, "{name} is not a mod file this launcher can add.");
+        vec![(name.to_owned(), fs::read(source).with_context(|| format!("Reading {}", source.display()))?)]
+    } else {
+        bail!(PICK)
+    };
+    ensure!(
+        files.iter().any(|(n, _)| native_kind(n).is_some()),
+        "The archive has no .dll or .asi file."
+    );
+    let dir = open_target(config, "default")?;
+    let taken: HashSet<String> = fs::read_dir(&dir)
+        .with_context(|| format!("Reading {}", dir.display()))?
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .map(|file| loaded_name(&file).0.to_lowercase())
+        .collect();
+    for (file, _) in &files {
+        ensure!(safe_name(file), "{file} is not a name Windows can keep.");
+        ensure!(
+            !taken.contains(&file.to_lowercase()),
+            "{file} is already in the mods folder. Remove or rename that one first."
+        );
+    }
+    let mut added = Vec::new();
+    for (file, bytes) in &files {
+        let path = dir.join(file);
+        let written = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .and_then(|mut out| io::Write::write_all(&mut out, bytes));
+        if let Err(error) = written {
+            for done in &added {
+                let _ = fs::remove_file(dir.join(done));
+            }
+            let _ = fs::remove_file(&path);
+            return Err(error).with_context(|| format!("Writing {}", path.display()));
+        }
+        added.push(file.clone());
+    }
+    Ok(added)
+}
+
+/// The .dll and .asi files of an archive, by file name wherever they sit in
+/// it, and the .ini files named like one of them.
+fn unpack(path: &Path) -> Result<Vec<(String, Vec<u8>)>> {
+    let file = fs::File::open(path).with_context(|| format!("Opening {}", path.display()))?;
+    let mut archive = zip::ZipArchive::new(file).context("Not a zip archive this launcher can read.")?;
+    let mut found = Vec::new();
+    let mut total = 0u64;
+    let mut seen = HashSet::new();
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index)?;
+        if !entry.is_file() {
+            continue;
+        }
+        let Some(name) = entry
+            .enclosed_name()
+            .and_then(|inner| inner.file_name().and_then(|n| n.to_str()).map(str::to_owned))
+        else {
+            continue;
+        };
+        if native_kind(&name).is_none() && !ext_is(&name, "ini") {
+            continue;
+        }
+        ensure!(seen.insert(name.to_lowercase()), "The archive has two files named {name}.");
+        let mut bytes = Vec::new();
+        (&mut entry).take(MOST_UNPACKED + 1 - total).read_to_end(&mut bytes)?;
+        total += bytes.len() as u64;
+        ensure!(total <= MOST_UNPACKED, "The archive unpacks to more than 256 MB, too big for a mod.");
+        found.push((name, bytes));
+    }
+    let plugins: HashSet<String> = found
+        .iter()
+        .filter(|(n, _)| native_kind(n).is_some())
+        .filter_map(|(n, _)| Path::new(n).file_stem()?.to_str().map(str::to_lowercase))
+        .collect();
+    found.retain(|(n, _)| {
+        native_kind(n).is_some()
+            || Path::new(n).file_stem().and_then(|s| s.to_str()).is_some_and(|s| plugins.contains(&s.to_lowercase()))
+    });
+    Ok(found)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1230,6 +1328,53 @@ mod tests {
         assert!(open_target(c, "scripts").is_err());
         assert!(!outside.join("nested").exists());
         assert_eq!(fs::read(&file)?, b"keep");
+        Ok(())
+    }
+
+    #[test]
+    fn adding_a_mod_copies_it_and_never_replaces_one() -> Result<()> {
+        let f = Fixture::new();
+        let picked = f.config.paths.game_dir.join("Trainer.asi");
+        fs::write(&picked, b"asi")?;
+        assert_eq!(add(&f.config, &picked)?, ["Trainer.asi"]);
+        let dir = f.root.join("mods");
+        assert_eq!(fs::read(dir.join("Trainer.asi"))?, b"asi");
+        fs::rename(dir.join("Trainer.asi"), dir.join("Trainer.asi.disabled"))?;
+        fs::write(&picked, b"newer")?;
+        let refused = add(&f.config, &picked).unwrap_err().to_string();
+        assert!(refused.contains("already in the mods folder"), "{refused}");
+        assert_eq!(fs::read(dir.join("Trainer.asi.disabled"))?, b"asi");
+        let other = f.config.paths.game_dir.join("notes.txt");
+        fs::write(&other, b"x")?;
+        assert!(add(&f.config, &other).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn adding_an_archive_takes_its_plugins_and_their_ini_files_only() -> Result<()> {
+        use zip::write::SimpleFileOptions;
+        let f = Fixture::new();
+        let archive = f.config.paths.game_dir.join("pack.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&archive)?);
+        for (name, bytes) in [
+            ("Pack/bin/Speedo.asi", &b"asi"[..]),
+            ("Pack/bin/Speedo.ini", b"[speedo]"),
+            ("Pack/readme.ini", b"other"),
+            ("Pack/Helper.dll", b"dll"),
+            ("../escape.asi", b"bad"),
+            ("Pack/readme.txt", b"text"),
+        ] {
+            zip.start_file(name, SimpleFileOptions::default())?;
+            io::Write::write_all(&mut zip, bytes)?;
+        }
+        zip.finish()?;
+        let mut added = add(&f.config, &archive)?;
+        added.sort();
+        assert_eq!(added, ["Helper.dll", "Speedo.asi", "Speedo.ini"]);
+        let dir = f.root.join("mods");
+        assert_eq!(fs::read(dir.join("Speedo.ini"))?, b"[speedo]");
+        assert!(!dir.join("readme.ini").exists() && !dir.join("escape.asi").exists());
+        assert!(f.config.paths.game_dir.parent().unwrap().join("escape.asi").metadata().is_err());
         Ok(())
     }
 }

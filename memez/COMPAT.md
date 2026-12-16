@@ -9,9 +9,10 @@ Last updated 2026-12-16.
 | Part | Requirement | Checked where |
 |---|---|---|
 | CPU | x86-64-v3 (AVX2, FMA, BMI1/2): Intel Core from Haswell (2013) on, AMD Zen and later; some Pentium and Celeron models lack AVX2. The runtime is built for it. | Launcher, before Play: "This build needs an x86-64-v3 CPU" with the missing features |
-| GPU | Direct3D 12 at feature level 12.0, Shader Model 6.6, enhanced barriers | Runtime at start (`larp-gpu/src/host.rs`); the game does not start without them |
+| GPU | Direct3D 12 at feature level 12.0, Shader Model 6.6, enhanced barriers | Runtime at start (`larp-gpu/src/host.rs`); the game does not start without them. The launcher's PC checks now ask the card for the first two before Play (Graphics card row, `gpuprobe.rs`); enhanced barriers only at start, since Windows' own Direct3D may not know them where the game's newer one does |
 | GPU | Resource Binding Tier 3 (descriptor indexing) and 32-lane waves | Upstream README's requirements |
-| GPU, optional | DXR for hardware ray tracing; mesh shaders at Shader Model 6.6 for the translated mesh shaders | Runtime, logged at start |
+| GPU | DirectX Raytracing 1.1: GeForce RTX 20, Radeon RX 6000, Intel Arc or newer. Upstream reads the game's exit code 78 as a card without it, and below tier 1.1 the runtime turns its own ray tracing off | Launcher's PC checks: "No hardware ray tracing" (fix needed) at tier 0, a warning at tier 1.0 |
+| GPU, optional | Mesh shaders at Shader Model 6.6 for the translated mesh shaders (without them some objects can be missing) | Runtime, logged at start |
 | Video memory | Under 7.5 GB the launcher treats any card as entry class; under 9.5 GB at most mainstream | `launcher/src/pc-tier.ts` |
 | Storage | An SSD: the game streams the city from disk while you play | Launcher's PC checks (Game drive) |
 | Windows | Hardware-accelerated GPU scheduling, a pagefile, the main display at its highest refresh rate, a power plan that is not Power saver | Launcher's PC checks |

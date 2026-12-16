@@ -81,68 +81,82 @@ pub(crate) fn elevated_powershell(script: &str) -> Result<()> {
     }
     Ok(())
 }
+/// The real graphics cards, in the high-performance order the game picks from.
+#[cfg(windows)]
+pub(crate) fn hardware_adapters() -> Vec<(
+    windows::Win32::Graphics::Dxgi::IDXGIAdapter1,
+    windows::Win32::Graphics::Dxgi::DXGI_ADAPTER_DESC1,
+)> {
+    use windows::Win32::Graphics::Dxgi::{
+        CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
+        IDXGIAdapter1, IDXGIFactory1, IDXGIFactory6,
+    };
+    use windows::core::Interface;
+    // SAFETY: plain DXGI queries; the descriptors are filled by DXGI.
+    unsafe {
+        let Ok(factory) = CreateDXGIFactory1::<IDXGIFactory1>() else {
+            return Vec::new();
+        };
+        let mut adapters: Vec<IDXGIAdapter1> = Vec::new();
+        if let Ok(f6) = factory.cast::<IDXGIFactory6>() {
+            let mut i = 0;
+            while let Ok(a) = f6.EnumAdapterByGpuPreference::<IDXGIAdapter1>(
+                i,
+                DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
+            ) {
+                adapters.push(a);
+                i += 1;
+            }
+        } else {
+            let mut i = 0;
+            while let Ok(a) = factory.EnumAdapters1(i) {
+                adapters.push(a);
+                i += 1;
+            }
+        }
+        adapters
+            .into_iter()
+            .filter_map(|a| a.GetDesc1().ok().map(|d| (a, d)))
+            .filter(|(_, d)| d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 == 0)
+            // Real GPUs only: virtual display adapters (Parsec, remote
+            // desktop) have no video memory and are no choice for a game.
+            .filter(|(_, d)| {
+                d.DedicatedVideoMemory > 0 || matches!(d.VendorId, 0x10de | 0x1002 | 0x8086)
+            })
+            .collect()
+    }
+}
+
 #[cfg(windows)]
 pub(crate) fn facts() -> Facts {
     use windows::Win32::{
-        Graphics::Dxgi::{
-            CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
-            IDXGIAdapter1, IDXGIDevice, IDXGIFactory1, IDXGIFactory6,
-        },
+        Graphics::Dxgi::IDXGIDevice,
         System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX},
     };
     use windows::core::Interface;
     let mut facts = Facts::default();
-    // SAFETY: plain DXGI queries; the descriptors are filled by DXGI.
-    unsafe {
-        if let Ok(factory) = CreateDXGIFactory1::<IDXGIFactory1>() {
-            let mut adapters: Vec<IDXGIAdapter1> = Vec::new();
-            if let Ok(f6) = factory.cast::<IDXGIFactory6>() {
-                let mut i = 0;
-                while let Ok(a) = f6.EnumAdapterByGpuPreference::<IDXGIAdapter1>(
-                    i,
-                    DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
-                ) {
-                    adapters.push(a);
-                    i += 1;
-                }
-            } else {
-                let mut i = 0;
-                while let Ok(a) = factory.EnumAdapters1(i) {
-                    adapters.push(a);
-                    i += 1;
-                }
-            }
-            let hardware: Vec<_> = adapters
-                .into_iter()
-                .filter_map(|a| a.GetDesc1().ok().map(|d| (a, d)))
-                .filter(|(_, d)| d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 == 0)
-                // Real GPUs only: virtual display adapters (Parsec, remote
-                // desktop) have no video memory and are no choice for a game.
-                .filter(|(_, d)| {
-                    d.DedicatedVideoMemory > 0 || matches!(d.VendorId, 0x10de | 0x1002 | 0x8086)
-                })
-                .collect();
-            facts.adapters = hardware.len();
-            if let Some((adapter, desc)) = hardware.first() {
-                facts.gpu = String::from_utf16_lossy(&desc.Description)
-                    .trim_end_matches('\0')
-                    .to_owned();
-                facts.vendor = desc.VendorId;
-                facts.vram_gb = desc.DedicatedVideoMemory as f64 / (1u64 << 30) as f64;
-                if desc.VendorId == 0x10de
-                    && let Ok(umd) = adapter.CheckInterfaceSupport(&IDXGIDevice::IID)
-                {
-                    facts.nvidia_driver = Some(nvidia_version(umd as u64));
-                }
-            }
+    let hardware = hardware_adapters();
+    facts.adapters = hardware.len();
+    if let Some((adapter, desc)) = hardware.first() {
+        facts.gpu = String::from_utf16_lossy(&desc.Description)
+            .trim_end_matches('\0')
+            .to_owned();
+        facts.vendor = desc.VendorId;
+        facts.vram_gb = desc.DedicatedVideoMemory as f64 / (1u64 << 30) as f64;
+        // SAFETY: a live adapter from the list above.
+        if desc.VendorId == 0x10de
+            && let Ok(umd) = unsafe { adapter.CheckInterfaceSupport(&IDXGIDevice::IID) }
+        {
+            facts.nvidia_driver = Some(nvidia_version(umd as u64));
         }
-        let mut memory = MEMORYSTATUSEX {
-            dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
-            ..Default::default()
-        };
-        if GlobalMemoryStatusEx(&mut memory).is_ok() {
-            facts.ram_gb = memory.ullTotalPhys as f64 / (1u64 << 30) as f64;
-        }
+    }
+    let mut memory = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: a sized struct the call fills.
+    if unsafe { GlobalMemoryStatusEx(&mut memory) }.is_ok() {
+        facts.ram_gb = memory.ullTotalPhys as f64 / (1u64 << 30) as f64;
     }
     facts
 }
@@ -182,6 +196,23 @@ pub(crate) fn check_gpu(facts: &Facts) -> Check {
         ),
         _ => Check::new("gpu", title, Status::Warn, vram),
     }
+}
+
+/// The card's row with the first thing the probe found the game would miss.
+pub(crate) fn with_caps(mut check: Check, caps: Option<super::gpuprobe::Caps>) -> Check {
+    let rank = |status| match status {
+        Status::Ok => 0,
+        Status::Info => 1,
+        Status::Warn => 2,
+        Status::Bad => 3,
+    };
+    if let Some((status, note)) = caps.and_then(super::gpuprobe::note) {
+        check.detail = format!("{} · {note}", check.detail);
+        if rank(status) > rank(check.status) {
+            check.status = status;
+        }
+    }
+    check
 }
 
 pub(crate) fn check_driver(facts: &Facts) -> Option<Check> {
@@ -767,7 +798,7 @@ pub(crate) fn check_memory(facts: &Facts, cache_dir: &Path) -> Check {
 pub(crate) fn run_checks(config: &Config, root: &Path, console: &str, texture: &str) -> Vec<Check> {
     let facts = facts();
     let procs = processes();
-    let mut checks = vec![check_gpu(&facts)];
+    let mut checks = vec![with_caps(check_gpu(&facts), super::gpuprobe::caps())];
     checks.extend(check_driver(&facts));
     checks.extend(check_preset(&facts, console, texture));
     checks.push(check_pagefile(&facts));
@@ -812,10 +843,19 @@ pub(crate) fn setup_fix<'a>(id: &str, exe: &'a Path) -> Result<SetupFix<'a>> {
     }
 }
 
-fn pagefile_fix_script(sys_drive: &str) -> String {
+const PAGEFILE_BEFORE: &str = "pagefile-before.txt";
+
+/// The previous setting is written to `before` first, unless an earlier fix
+/// already left one there, and nothing changes if that write fails: the
+/// fix drops custom pagefiles on other drives, so it must be undoable.
+fn pagefile_fix_script(sys_drive: &str, before: &Path) -> String {
     let drive = extract_drive(sys_drive).unwrap_or_else(|| "C:".into());
+    let before = super::profile::ps_single_quote(&before.to_string_lossy());
     format!(
-        "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management' -Name PagingFiles -Type MultiString -Value '{drive}\\pagefile.sys 0 0'"
+        "$k = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management'; \
+         $old = (Get-ItemProperty -Path $k -Name PagingFiles -ErrorAction SilentlyContinue).PagingFiles; \
+         if ($old -and -not (Test-Path -LiteralPath {before})) {{ Set-Content -LiteralPath {before} -Value $old -Encoding UTF8 -ErrorAction Stop }}; \
+         Set-ItemProperty -Path $k -Name PagingFiles -Type MultiString -Value '{drive}\\pagefile.sys 0 0' -ErrorAction Stop"
     )
 }
 
@@ -825,8 +865,8 @@ pub(crate) fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
     match setup_fix(id, &config.paths.larp_exe)? {
         SetupFix::Pagefile => {
             let sys_drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
-            elevated_powershell(&pagefile_fix_script(&sys_drive))?;
-            Ok("Pagefile set to System Managed. Restart Windows to apply it.".into())
+            elevated_powershell(&pagefile_fix_script(&sys_drive, &root.join(PAGEFILE_BEFORE)))?;
+            Ok("Pagefile set to System Managed. Restart Windows to apply it. The previous setting is in pagefile-before.txt in the launcher's folder.".into())
         }
         SetupFix::Hags => {
             elevated_powershell(
@@ -905,10 +945,15 @@ mod tests {
 
     #[test]
     fn pagefile_fix_script_sanitizes_system_drive_and_elevated_quotes_unicode() {
-        let clean = pagefile_fix_script(r"d:\");
+        let before = Path::new(r"C:\Games\Bob's MemeZ\pagefile-before.txt");
+        let clean = pagefile_fix_script(r"d:\", before);
         assert!(clean.contains(r"-Value 'D:\pagefile.sys 0 0'"), "{clean}");
+        // The old value is kept before anything changes, and never over an earlier copy.
+        let kept = clean.find("Set-Content -LiteralPath 'C:\\Games\\Bob''s MemeZ\\pagefile-before.txt'").expect(&clean);
+        assert!(kept < clean.find("Set-ItemProperty").unwrap(), "{clean}");
+        assert!(clean.contains("-not (Test-Path -LiteralPath 'C:\\Games\\Bob''s MemeZ\\pagefile-before.txt')"), "{clean}");
 
-        let tainted = pagefile_fix_script("'; calc.exe; #");
+        let tainted = pagefile_fix_script("'; calc.exe; #", before);
         assert!(tainted.contains(r"-Value 'C:\pagefile.sys 0 0'"), "{tainted}");
         assert!(!tainted.contains("calc.exe"), "{tainted}");
 

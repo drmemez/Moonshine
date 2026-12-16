@@ -36,10 +36,10 @@ test('each editable launcher, title, path and binding setting has exactly one se
   assert.deepEqual(sections.find(s => s.id === 'experimental').keys, raw.map(m => m[1]))
   const actions = [...bindings.match(/const ACTION_KEYS:[^=]+= &(\[[^;]+\]);/)[1].matchAll(/"(\w+)"/g)].map(m => m[1])
   const expected = [
-    ...[...launchFields, ...pathFields, ...definitions].map(f => f.key),
+    ...[...launchFields, ...pathFields, ...definitions].map(f => f.key).filter(key => !launchFields.some(f => f.inGame === key)),
     ...actions, ...Object.keys(bindingDefaults),
     'theme', 'palette', 'language', 'uiScale', 'motion', 'padNav', 'version', 'importSaves', 'driverProfile',
-    'rememberWindowState', 'desktopShortcut',
+    'rememberWindowState', 'desktopShortcut', 'settingsFile', 'savedProfiles',
   ]
   const keys = sections.flatMap(s => s.keys)
   assert.equal(keys.length, new Set(keys).size)
@@ -49,6 +49,12 @@ test('each editable launcher, title, path and binding setting has exactly one se
     ...regular.filter(m => m[3] === 'Start').map(m => m[1]),
     ...raw.filter(m => m[2] === 'Start').map(m => m[1]), 'prompts',
   ].sort())
+})
+
+test('F10 caps and the frame queue have no row of their own: the launcher field shows and replaces them', () => {
+  const linked = launchFields.filter(f => f.inGame)
+  assert.deepEqual(linked.map(f => f.key), ['menuFps', 'backgroundFps', 'frameQueue'])
+  for (const field of linked) assert.ok(definitions.some(d => d.key === field.inGame), field.inGame)
 })
 
 test('Game pairs the experimental rain toggle with its live F10 override', () => {
@@ -186,7 +192,7 @@ function resetFixture() {
     boot: { defaultLaunch: { console: 'series-s', resolution: 'default' } },
     values: { frame_rate: '30', draw_scale: '85%', bvh_quality: 'high' }, pendingSettingWrites: { frame_rate: '60' },
     bindingChanged, bindingsState: { ...bindingDefaults, invertY: true, keys: defaultKeys },
-    hasCustomTokenOverrides: () => false, detectActivePreset: () => 'ember', readUiScale: () => 'auto', readMotion: () => 'system', readPadNav: () => 'on',
+    hasCustomTokenOverrides: () => false, detectActivePreset: () => 'doomsday', DEFAULT_PRESET: 'doomsday', readUiScale: () => 'auto', readMotion: () => 'system', readPadNav: () => 'on',
     confirmSection: async () => false, saveConfig: () => calls.push('config'),
     flushSettingWrites: () => calls.push({ ...state.pendingSettingWrites }), drawSettingsTabContent() {},
   }

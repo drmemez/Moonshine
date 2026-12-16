@@ -1,12 +1,13 @@
 import { pinKeys, type Pin } from '../../runner-settings'
 import { flashSaved } from '../../feedback'
 import { t } from '../../i18n'
-import { applyThemeToDocument, buildThemeForPreset, detectActivePreset, hasCustomTokenOverrides } from '../../palette'
+import { DEFAULT_PRESET, applyThemeToDocument, buildThemeForPreset, detectActivePreset, hasCustomTokenOverrides } from '../../palette'
 import { flushSettingWrites, saveConfig } from '../../persistence'
 import { isFieldModified, tx } from '../../render'
 import { applyMotion, readMotion, writeMotion } from '../../motion'
 import { readPadNav, writePadNav } from '../../padnav'
 import { applyUiScale, readUiScale, writeUiScale } from '../../scale'
+import { refreshSession } from '../../session-report'
 import { state } from '../../state'
 import { views } from '../../views'
 import { persistBindings } from '../keybinds'
@@ -23,7 +24,7 @@ export function changedSettings(sections: Section[]): Set<string> {
         const id = key.slice(7) as Pin
         if (state.config.linux.pins[id] !== state.boot.platform.defaultPins?.[id]) changed.add(key)
       } else if (key === 'theme') {
-        if (detectActivePreset(state.config.theme) !== 'ember' || hasCustomTokenOverrides(state.config.theme)) changed.add(key)
+        if (detectActivePreset(state.config.theme) !== DEFAULT_PRESET || hasCustomTokenOverrides(state.config.theme)) changed.add(key)
       } else if (key === 'language') {
         if (state.config.language !== 'auto') changed.add(key)
       } else if (key === 'uiScale') {
@@ -99,6 +100,8 @@ export async function resetActiveSettingsTab(hooks: ResetHooks): Promise<void> {
   const writes: Promise<void>[] = [flushSettingWrites(label)]
   if (launchChanged) writes.push(saveConfig(label))
   views.drawSettingsTabContent()
+  // The card was dropped when the report was turned off; turning it back on must load it again.
+  if (keys.includes('sessionReport')) void refreshSession()
   await Promise.all(writes)
   for (const key of keys) {
     if (!state.definitions.has(key) && !Object.hasOwn(state.boot.defaultLaunch, key)) await resetSetting(key, hooks)
@@ -127,7 +130,7 @@ export async function resetSetting(key: string, hooks: ResetHooks): Promise<void
     writePadNav('on')
     flashSaved(t('Saved'))
   } else if (key === 'theme') {
-    state.config.theme = buildThemeForPreset('ember')
+    state.config.theme = buildThemeForPreset(DEFAULT_PRESET)
     applyThemeToDocument(state.config.theme)
     views.renderPane()
     await saveConfig(t('Color Theme'))

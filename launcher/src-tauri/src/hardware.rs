@@ -17,6 +17,10 @@ pub struct Hardware {
     /// offers its Battery preset.
     #[serde(default)]
     pub battery: bool,
+    /// The main display's current mode, width then height, for the
+    /// launcher's automatic resolution.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display: Option<[u32; 2]>,
 }
 
 pub(crate) fn architecture(name: Option<&str>) -> String {
@@ -131,6 +135,7 @@ mod tests {
                 os: "Windows".into(),
                 driver: None,
                 battery: false,
+                display: None,
             };
             let json = serde_json::to_value(hardware).unwrap();
             assert_eq!(json["gpu"].as_str(), name);

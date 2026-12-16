@@ -6,10 +6,11 @@ Last updated 2026-12-16.
 
 ## Open
 
-1. **At 130% interface size in the smallest window (820 x 560), the rail's six views need 185 px and get 150**, so Logs scrolls out of sight. Upstream chose this on purpose (`shell.css`: the support cards and the version stay reachable, the navigation scrolls). At 115% and below everything fits. Decide with the rebrand, when the support cards change anyway.
-2. **Spacing scale** (DESIGN.md item 1): 401 padding, margin and gap declarations use 26 sizes, and 67 of them are odd (1 to 13 px). Tokens on a scale mean moving those by a pixel, which shifts the layout on every screen. That goes with the rebrand, which redraws the layout anyway; doing it now would mean doing it twice. Elevation is done (below).
+1. **Spacing scale** (DESIGN.md item 1): 401 padding, margin and gap declarations use 26 sizes, and 67 of them are odd (1 to 13 px). Tokens on a scale mean moving those by a pixel, which shifts the layout on every screen. That goes with the rebrand, which redraws the layout anyway; doing it now would mean doing it twice. Elevation is done (below).
 
 ## Cleared
+
+- At 130% interface size in the smallest window (820 x 560), Logs used to scroll out of the rail: the support cards took the room. With them gone the rail shows all six views at that size with nothing to scroll (checked in the preview). (5df1e19)
 
 - Zinc's danger on a hovered surface (4.09:1): no danger text is drawn on that surface. Hovered log rows sit on `surface` (4.71:1, and `tests/theme-contrast.test.mjs` checks it), and the one red glyph on a hovered control is an icon, which needs 3:1 and gets 3.27:1. Nothing to change. (DESIGN.md corrected.)
 - Durations: three tokens, `--dur-fast` 120 ms, `--dur` 150 ms and `--dur-slow` 180 ms, now carry every transition; the palette drawer's hide delay uses the same token as its slide, so they cannot drift apart. The three looping animations keep their own periods. Three timings moved slightly: the rail's update button from 140 to 150 ms, the video memory badge from 160 to 150 ms, and the update bar's fill from 160 to 180 ms, to match the other progress fill. (8e16eea)
@@ -25,7 +26,7 @@ Last updated 2026-12-16.
 - Audit, 2026-12-16, in the browser preview with the real UI:
   - Focus: every focusable element on all 15 screens (Play, Saves, Mods, System, Logs and the ten Settings sections) has a visible focus style; Tab skips hidden reset buttons; arrow keys move and select within choice groups.
   - Disabled: buttons, inputs and selects share one disabled style, and every hover style is guarded with `:not(:disabled)`.
-  - Sizes: no sideways scrolling, nothing off-screen and no cut text on any screen at 820 x 560 (the minimum), 1024 x 768, 1920 x 1080, 2560 x 1440 and 3840 x 2160, nor at 130% in the minimum window apart from open item 1. Windows' own scaling does not change the layout: the window's minimum and the interface size are in logical pixels.
+  - Sizes: no sideways scrolling, nothing off-screen and no cut text on any screen at 820 x 560 (the minimum), 1024 x 768, 1920 x 1080, 2560 x 1440 and 3840 x 2160, nor at 130% in the minimum window. Windows' own scaling does not change the layout: the window's minimum and the interface size are in logical pixels.
   - Wide windows keep content in a 980 px column beside the navigation, as Windows 11 Settings does; upstream set this on purpose.
   - Pressed and loading states: see below.
 - Controller navigation, from the audit: every screen, dialog, menu and the palette drawer now works with a pad only (the d-pad or left stick, A, B, the bumpers and triggers). Checked in the preview with a simulated pad: views, sections, choice groups, switches, lists, a confirmation dialog and the drawer; nothing reacts while the window is not in front. Chromium never shows the keyboard focus ring for focus a script moves, so pad mode repeats every focus ring, and a test keeps the two in step. (4c0455e)

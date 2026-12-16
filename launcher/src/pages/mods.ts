@@ -1,4 +1,5 @@
 import { setNotice } from '../feedback'
+import { t } from '../i18n'
 import { renderMods, type ModChange, type ModList } from '../mods'
 import { saveConfig } from '../persistence'
 import { el, isBusyProcess } from '../render'
@@ -17,7 +18,9 @@ async function refreshMods(): Promise<void> {
   const extra = state.config.paths.modsDir
   try {
     const next = await invoke<ModList>('list_mods', { config: state.config })
-    if (id !== state.modsRequest || root !== state.config.paths.larpExe || extra !== state.config.paths.modsDir) return
+    if (id !== state.modsRequest) return
+    // The folders changed while this list was read: it describes the old ones.
+    if (root !== state.config.paths.larpExe || extra !== state.config.paths.modsDir) { void refreshMods(); return }
     state.mods = next
     if (state.tab === 'Mods') views.renderPane()
   } catch (error) {
@@ -72,6 +75,13 @@ async function chooseModFolder(clear: boolean): Promise<void> {
   catch (error) { state.config.paths.modsDir = old; throw error }
 }
 
+async function addMod(): Promise<void> {
+  const picked = await open({ multiple: false, directory: false, filters: [{ name: t('Mods'), extensions: ['dll', 'asi', 'zip'] }] })
+  if (typeof picked !== 'string') return
+  const added = await invoke<string[]>('add_mod', { config: state.config, path: picked })
+  setNotice(t('Added {0}. It loads the next time the game starts.', added.join(', ')))
+}
+
 function renderModsPage(): string {
   return renderMods(state.mods, state.config.paths.modsDir, state.config.launch.disableNativeMods, modsLocked())
 }
@@ -91,6 +101,9 @@ async function runModAction(name: string, triggerBtn?: HTMLButtonElement): Promi
     case 'mods-clear':
     case 'mods-browse':
       await changeMods(() => chooseModFolder(name === 'mods-clear'))
+      break
+    case 'mods-add':
+      await changeMods(addMod)
       break
   }
 }

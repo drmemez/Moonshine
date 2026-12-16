@@ -237,6 +237,26 @@ test('N02 Changed counts and row/section resets use the shipped pins without cha
   assert.equal(s.settingValue('frame_generation'), 'off')
 })
 
+test('a section reset that turns the session report back on loads the last session again', async () => {
+  const s = fixture()
+  s.boot.defaultLaunch = { sessionReport: true, menuFps: 60 }
+  s.config.launch = { sessionReport: false, menuFps: 30 }
+  s.isFieldModified = key => s.config.launch[key] !== s.boot.defaultLaunch[key]
+  s.settingsSections = () => [{ id: 'game', label: 'Game', keys: ['sessionReport', 'menuFps'] }]
+  s.confirmSection = async () => true
+  s.flushSettingWrites = async () => {}
+  s.saveConfig = async () => {}
+  let refreshed = 0
+  s.refreshSession = async () => { refreshed += 1 }
+  await s.resetActiveSettingsTab({})
+  assert.deepEqual({ ...s.config.launch }, { sessionReport: true, menuFps: 60 })
+  assert.equal(refreshed, 1)
+  s.config.launch.menuFps = 30
+  await s.resetActiveSettingsTab({})
+  assert.equal(s.config.launch.menuFps, 60)
+  assert.equal(refreshed, 1)
+})
+
 test('N06 busy transitions and failed saves keep the visible, checked and launched runner identical', async () => {
   const s = fixture()
   const field = control(s, { runnerField: 'runner' })

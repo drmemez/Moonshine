@@ -26,6 +26,9 @@ export type ModChange =
 export function renderMods(list: ModList | undefined, extra: string, nativeOff: boolean, busy: boolean) {
   const refresh = `<button class="btn sm" id="mods-refresh" data-action="mods-refresh">${icons.refresh}${esc(t('Refresh'))}</button>`
   if (!list) return `<div class="mod-head">${refresh}</div>`
+  const add = list.folders.some(dir => dir.default)
+    ? `<button class="btn sm primary" id="mods-add" data-action="mods-add" ${busy ? 'disabled' : ''}>${esc(t('Add mod'))}</button>`
+    : ''
   function folder(kind: string, path: string, title: string) {
     return `<div class="mod-folder">
       <div><strong>${esc(title)}</strong><bdi class="mod-path" dir="ltr">${esc(path)}</bdi></div>
@@ -66,7 +69,7 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
       ${vise.scripts.length ? `<p class="setting-desc">${esc(t('Scripts require vise-luau.asi.'))} ${vise.watch ? '' : esc(t('Live reload is off.'))}</p>` : ''}
     </section>` : ''
   return `<div class="mods-page">
-    <div class="mod-head"><p class="setting-desc">${esc(t('Only add mods you trust. Copy .dll or .asi files directly into the mods folder.'))}</p>${refresh}</div>
+    <div class="mod-head"><p class="setting-desc">${esc(t('Only add mods you trust. Add mod takes a .dll, .asi or .zip; you can also copy files into the mods folder.'))}</p><div class="mod-buttons">${add}${refresh}</div></div>
     ${busy ? `<p class="callout" role="status">${esc(t('Stop the current operation before changing mods.'))}</p>` : ''}
     ${list.warnings.length ? `<details class="mod-warning"><summary>${esc(t('Check your mod folders.'))}</summary>
       ${list.warnings.map(warning => `<bdi class="mod-path">${esc(warning)}</bdi>`).join('')}</details>` : ''}

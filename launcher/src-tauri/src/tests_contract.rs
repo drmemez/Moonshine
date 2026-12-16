@@ -72,7 +72,9 @@ fn empty_config_has_the_windows_wire_defaults() {
         r#"{
         "language": "auto",
         "rememberWindowState": true,
-        "theme": {"preset": "ember", "colors": {}},
+        "themeMigrated": false,
+        "doomsdayTheme": false,
+        "theme": {"preset": "doomsday", "colors": {}},
         "paths": {
             "gameDir": "", "larpExe": "", "dataDir": "", "cacheDir": "",
             "bindings": "", "shaderReplace": "", "modsDir": ""
@@ -81,9 +83,9 @@ fn empty_config_has_the_windows_wire_defaults() {
             "console": "series-s", "resolution": "default", "skipIntro": true,
             "streamBudget": null, "cardBudget": null, "keptMipsMb": null,
             "ultimateEdition": false, "viceCityPack": false,
-            "dlssPreset": "default", "dlssInt8": "off", "rt": "hardware", "mipBias": null,
+            "dlssPreset": "default", "dlssInt8": "off", "rt": "hardware", "mipBias": null, "anisotropy": 0,
             "subrenderWorkers": 0, "lazyPipelines": false, "prepareMode": "full",
-            "perfOverlay": false, "hidePipelineBanner": false, "menuFps": 60, "backgroundFps": 30, "frameQueue": 0, "keepPipelines": "off", "sessionReport": true,
+            "perfOverlay": false, "perfOverlayDetail": "compact", "hidePipelineBanner": false, "menuFps": 0, "backgroundFps": 30, "frameQueue": 0, "inputWake": true, "keepPipelines": "off", "sessionReport": true,
             "autoMinimize": true,
             "gameLanguage": "auto", "ultrawide": false, "disableNativeMods": false,
             "allowTearing": true, "vsync": false, "asyncCompute": true,

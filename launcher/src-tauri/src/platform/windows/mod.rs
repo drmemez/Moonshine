@@ -4,6 +4,8 @@ pub(crate) mod shortcut;
 mod desktop;
 pub(crate) use desktop::{open, startup_error, webview_memory};
 pub(crate) mod checks;
+pub(crate) mod gpuprobe;
+pub(crate) mod sensors;
 mod launch;
 mod pagefile;
 mod paths;

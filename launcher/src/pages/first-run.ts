@@ -1,6 +1,7 @@
 import { renderRunnerSetup, requiredSetupFailure, runnerBlocked } from '../runner-settings'
 import type { ImportResult } from '../api/saves'
 import { backendText } from '../backend-text'
+import { applyAutoSetup } from '../graphics-presets'
 import { icons } from '../controls'
 import { renderNoticeActions, setNotice } from '../feedback'
 import { t } from '../i18n'
@@ -38,7 +39,7 @@ export function firstRunReady(): boolean {
 }
 
 export function firstRunSubtitle(): string {
-  return t('VODKA finds most things on its own.')
+  return t('Doomsday Launcher finds most things on its own.')
 }
 
 export function firstRunPlayHint(): string {
@@ -220,7 +221,7 @@ function pcNote(): string {
 }
 
 export function renderFirstRunSetup(): string {
-  return `<section class="onboarding-card guided-setup" aria-label="${tx('Set up VODKA')}">
+  return `<section class="onboarding-card guided-setup" aria-label="${tx('Set up Doomsday Launcher')}">
     <ol class="setup-steps">
       ${pathStep('gameDir', true)}
       ${pathStep('larpExe', state.pathStates.gameDir.state === 'ok')}
@@ -238,6 +239,7 @@ async function finishSetup(): Promise<void> {
   finishing = true
   views.updateChrome()
   try {
+    applyAutoSetup()
     // A fully auto-detected installation may never have needed a config write.
     if (state.boot.firstRun) await saveConfig()
     state.firstRunPending = false

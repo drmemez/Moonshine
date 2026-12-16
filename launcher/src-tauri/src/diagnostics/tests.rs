@@ -11,6 +11,7 @@ fn hardware_fixture() -> hardware::Hardware {
         vram_bytes: Some(8 << 30),
         logical_cores: 8,
         battery: false,
+        display: None,
     }
 }
 

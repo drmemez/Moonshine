@@ -7,14 +7,21 @@
 //! page agree: the 1% low is the 99th-percentile frame time, a late frame
 //! is one over twice the median, and the cap set the pace of a frame when
 //! the limiter or Reflex waited at least half a millisecond in it.
+//!
+//! The graphics card's power draw and temperature come from the launcher's
+//! own readings while the game ran (`session-gpu.json`), where the driver
+//! gives them.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const FILE: &str = "session-frames.csv";
+const GPU_FILE: &str = "session-gpu.json";
+/// Readings that ended this far from the frame log belong to another session.
+const GPU_SAME_SESSION_MS: u64 = 120_000;
 
 /// Under this much play there is too little to judge a session by.
 const MIN_PLAY_MS: f64 = 30_000.0;
@@ -76,6 +83,98 @@ pub struct SessionReport {
     pub minutes: Vec<u32>,
     /// False when this build could not tell play from menus, so every frame counts.
     pub play_known: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gpu: Option<GpuReadings>,
+}
+
+/// The graphics card while the game ran, from readings every two seconds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GpuReadings {
+    pub avg_watts: Option<f64>,
+    pub max_watts: Option<f64>,
+    pub avg_celsius: Option<f64>,
+    pub max_celsius: Option<f64>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct GpuFile {
+    ended_ms: u64,
+    #[serde(flatten)]
+    readings: GpuReadings,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Spread {
+    sum: f64,
+    max: f64,
+    count: u32,
+}
+
+impl Spread {
+    fn add(&mut self, value: Option<f64>) {
+        if let Some(value) = value.filter(|v| v.is_finite() && *v >= 0.0) {
+            self.sum += value;
+            self.max = self.max.max(value);
+            self.count += 1;
+        }
+    }
+
+    fn average(&self) -> Option<f64> {
+        (self.count > 0).then(|| self.sum / f64::from(self.count))
+    }
+
+    fn most(&self) -> Option<f64> {
+        (self.count > 0).then_some(self.max)
+    }
+}
+
+/// Readings as they come in, while the game runs.
+#[derive(Clone, Copy, Default)]
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) struct GpuLog {
+    watts: Spread,
+    celsius: Spread,
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+impl GpuLog {
+    pub(crate) fn add(&mut self, watts: Option<f64>, celsius: Option<f64>) {
+        self.watts.add(watts);
+        self.celsius.add(celsius);
+    }
+
+    fn readings(&self) -> Option<GpuReadings> {
+        let readings = GpuReadings {
+            avg_watts: self.watts.average(),
+            max_watts: self.watts.most(),
+            avg_celsius: self.celsius.average(),
+            max_celsius: self.celsius.most(),
+        };
+        (readings.avg_watts.is_some() || readings.avg_celsius.is_some()).then_some(readings)
+    }
+}
+
+/// Keeps a session's readings for its report. With none, an older file is
+/// removed, so it cannot be shown against this session.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn save_gpu(cache_dir: &Path, log: &GpuLog) {
+    let path = cache_dir.join(GPU_FILE);
+    let Some(readings) = log.readings() else {
+        let _ = std::fs::remove_file(path);
+        return;
+    };
+    let ended_ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    if let Ok(bytes) = serde_json::to_vec(&GpuFile { ended_ms, readings }) {
+        let _ = crate::settings::atomic_write(&path, &bytes);
+    }
+}
+
+fn gpu_for(cache_dir: &Path, ended_ms: u64) -> Option<GpuReadings> {
+    let text = std::fs::read(cache_dir.join(GPU_FILE)).ok()?;
+    let file: GpuFile = serde_json::from_slice(&text).ok()?;
+    (file.ended_ms.abs_diff(ended_ms) <= GPU_SAME_SESSION_MS).then_some(file.readings)
 }
 
 #[derive(Clone, Copy, Default)]
@@ -236,6 +335,7 @@ pub(crate) fn summarize(text: impl BufRead, ended_ms: u64) -> Option<SessionRepo
         causes,
         minutes,
         play_known,
+        gpu: None,
     })
 }
 
@@ -246,6 +346,12 @@ type Seen = (PathBuf, u64, SystemTime);
 static LAST: Mutex<Option<(Seen, Option<SessionReport>)>> = Mutex::new(None);
 
 pub(crate) fn last(cache_dir: &Path) -> Option<SessionReport> {
+    let mut report = frames_report(cache_dir)?;
+    report.gpu = gpu_for(cache_dir, report.ended_ms);
+    Some(report)
+}
+
+fn frames_report(cache_dir: &Path) -> Option<SessionReport> {
     let path = frames_path(cache_dir);
     let meta = std::fs::metadata(&path).ok()?;
     let modified = meta.modified().ok()?;
@@ -386,7 +492,7 @@ reflex_ms,frame_wait_ms,pso_wait_ms,heapfeed_ms,draws,pipelines_making,in_play";
     #[test]
     fn a_damaged_time_or_byte_spoils_one_row_not_the_report() {
         let far = row(1e15, 60.0, 2.0, 0.5, 0.0, 50.0, "1");
-        let report = summarize(session(&[far.clone()]).as_bytes(), 0).unwrap();
+        let report = summarize(session(std::slice::from_ref(&far)).as_bytes(), 0).unwrap();
         assert_eq!(report.late, 1);
         assert_eq!(report.minutes, vec![0]);
         let huge = row(1e300, 60.0, 2.0, 0.5, 0.0, 50.0, "1");
@@ -401,6 +507,37 @@ reflex_ms,frame_wait_ms,pso_wait_ms,heapfeed_ms,draws,pipelines_making,in_play";
         bytes[line] = 0xFF;
         let report = summarize(bytes.as_slice(), 0).unwrap();
         assert_eq!(report.frames, 7499);
+    }
+
+    #[test]
+    fn gpu_readings_average_what_came_and_belong_only_to_their_session() {
+        let mut log = GpuLog::default();
+        assert_eq!(log.readings(), None);
+        log.add(Some(200.0), Some(60.0));
+        log.add(Some(300.0), None);
+        log.add(None, Some(70.0));
+        log.add(Some(f64::NAN), Some(-1.0));
+        let readings = log.readings().unwrap();
+        assert_eq!(readings, GpuReadings {
+            avg_watts: Some(250.0),
+            max_watts: Some(300.0),
+            avg_celsius: Some(65.0),
+            max_celsius: Some(70.0),
+        });
+
+        let dir = tempfile::tempdir().unwrap();
+        save_gpu(dir.path(), &log);
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
+        assert_eq!(gpu_for(dir.path(), now), Some(readings));
+        assert_eq!(gpu_for(dir.path(), now - 10 * 60_000), None);
+
+        let mut temperature_only = GpuLog::default();
+        temperature_only.add(None, Some(55.0));
+        save_gpu(dir.path(), &temperature_only);
+        assert_eq!(gpu_for(dir.path(), now).unwrap().avg_watts, None);
+
+        save_gpu(dir.path(), &GpuLog::default());
+        assert!(!dir.path().join(GPU_FILE).exists());
     }
 
     #[test]

@@ -90,11 +90,16 @@ pub struct LaunchOptions {
     pub dlss_int8: String,
     pub rt: String,
     pub mip_bias: Option<f32>,
+    /// At least this many anisotropic filtering samples on the title's
+    /// samplers (`LARP_ANISOTROPY`); zero keeps the title's own.
+    pub anisotropy: u32,
     /// Zero lets the runtime choose based on the available CPU threads.
     pub subrender_workers: u8,
     pub lazy_pipelines: bool,
     pub prepare_mode: String,
     pub perf_overlay: bool,
+    /// "compact" (frame rate, 1% low, the card's temperature) or "full".
+    pub perf_overlay_detail: String,
     pub hide_pipeline_banner: bool,
     /// Most frames a second in menus, pause and loading; 0 is no extra cap.
     pub menu_fps: u32,
@@ -103,6 +108,9 @@ pub struct LaunchOptions {
     /// Presented frames the card may still be working on when a game tick
     /// starts, where Reflex is off; 0 leaves DXGI's own queue.
     pub frame_queue: u8,
+    /// Keys and mouse buttons start the game's input read as they change,
+    /// instead of waiting for its next one; off is `LARP_INPUT_WAKE=0`.
+    pub input_wake: bool,
     /// Graphics pipelines built at startup that stay in RAM instead of
     /// being rebuilt at first draw: off, base, or all (with quad variants).
     pub keep_pipelines: String,
@@ -145,14 +153,17 @@ impl Default for LaunchOptions {
             dlss_int8: "off".into(),
             rt: "hardware".into(),
             mip_bias: None,
+            anisotropy: 0,
             subrender_workers: 0,
             lazy_pipelines: false,
             prepare_mode: "full".into(),
             perf_overlay: false,
+            perf_overlay_detail: "compact".into(),
             hide_pipeline_banner: false,
-            menu_fps: 60,
+            menu_fps: 0,
             background_fps: 30,
             frame_queue: 0,
+            input_wake: true,
             keep_pipelines: "off".into(),
             session_report: true,
             auto_minimize: true,
@@ -187,7 +198,7 @@ pub struct Theme {
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            preset: "ember".into(),
+            preset: "doomsday".into(),
             colors: Default::default(),
         }
     }
@@ -229,6 +240,13 @@ pub struct Config {
     pub language: String,
     #[serde(rename = "rememberWindowState")]
     pub remember_window_state: bool,
+    /// Saved as true once the MemeZ theme has had its chance to replace the old
+    /// default, so an Ember picked later is kept.
+    #[serde(rename = "themeMigrated")]
+    pub theme_migrated: bool,
+    /// The same for Doomsday, which replaced MemeZ as the default.
+    #[serde(rename = "doomsdayTheme")]
+    pub doomsday_theme: bool,
 }
 
 impl Default for Config {
@@ -241,13 +259,19 @@ impl Default for Config {
             theme: Theme::default(),
             language: default_language(),
             remember_window_state: true,
+            theme_migrated: false,
+            doomsday_theme: false,
         }
     }
 }
 
 impl Config {
     pub fn initial(base: &Path) -> Self {
-        crate::platform::initial(base)
+        Self {
+            theme_migrated: true,
+            doomsday_theme: true,
+            ..crate::platform::initial(base)
+        }
     }
 
     /// Read saved settings without migrating anything. Updates use this while they
@@ -281,7 +305,7 @@ impl Config {
                     config.launch.subrender_workers = workers.clamp(5, 8);
                     dirty = true;
                 }
-                for (fps, default) in [(&mut config.launch.menu_fps, 60), (&mut config.launch.background_fps, 30)] {
+                for (fps, default) in [(&mut config.launch.menu_fps, 0), (&mut config.launch.background_fps, 30)] {
                     if !quiet_fps_valid(*fps) {
                         *fps = default;
                         dirty = true;
@@ -298,6 +322,21 @@ impl Config {
                 if config.launch.rt != "hardware" {
                     config.launch.rt = "hardware".into();
                     dirty = true;
+                }
+                if !config.doomsday_theme {
+                    // Ember and then MemeZ were only ever the default here; a
+                    // choice someone made keeps its colours.
+                    let old_default = match config.theme.preset.as_str() {
+                        "ember" => !config.theme_migrated,
+                        "memez" => true,
+                        _ => false,
+                    };
+                    if old_default && config.theme.colors.is_empty() {
+                        config.theme.preset = "doomsday".into();
+                        dirty = true;
+                    }
+                    config.theme_migrated = true;
+                    config.doomsday_theme = true;
                 }
                 if !SUPPORTED_LANGUAGES.contains(&config.language.as_str()) {
                     config.language = default_language();
@@ -399,6 +438,14 @@ impl Config {
         );
         ensure!(options.frame_queue <= 2, "Choose Off, 1 or 2 frames.");
         ensure!(
+            matches!(options.perf_overlay_detail.as_str(), "compact" | "full"),
+            "Choose Compact or Full for the performance overlay."
+        );
+        ensure!(
+            matches!(options.anisotropy, 0 | 2 | 4 | 8 | 16),
+            "Choose Default, 2×, 4×, 8× or 16× texture filtering."
+        );
+        ensure!(
             keep_pipelines_valid(&options.keep_pipelines),
             "Choose Off, Base or All for kept pipelines."
         );
@@ -420,7 +467,7 @@ impl Config {
         ensure!(
             matches!(
                 self.theme.preset.as_str(),
-                "ember" | "obsidian" | "paper" | "zinc" | "chalk"
+                "doomsday" | "memez" | "ember" | "obsidian" | "paper" | "zinc" | "chalk"
             ),
             "Unknown theme"
         );
@@ -724,7 +771,7 @@ mod tests {
         let loaded = Config::load(dir.path()).unwrap();
         assert_eq!(loaded.launch.keep_pipelines, "off");
         assert_eq!(loaded.launch.frame_queue, 0);
-        assert_eq!(loaded.launch.menu_fps, 60);
+        assert_eq!(loaded.launch.menu_fps, 0);
     }
 
     #[test]
@@ -737,6 +784,35 @@ mod tests {
         .unwrap();
         let loaded = Config::load(dir.path()).unwrap();
         assert_eq!(loaded.launch.rt, "hardware");
+    }
+
+    #[test]
+    fn the_old_default_themes_move_to_doomsday_once_and_a_chosen_one_stays() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("launcher-config.json");
+        for old in [
+            r#"{"theme": {"preset": "ember", "colors": {}}}"#,
+            r#"{"theme": {"preset": "memez", "colors": {}}, "themeMigrated": true}"#,
+        ] {
+            fs::write(&file, old).unwrap();
+            let loaded = Config::load(dir.path()).unwrap();
+            assert_eq!(loaded.theme.preset, "doomsday", "{old}");
+            assert!(loaded.theme_migrated && loaded.doomsday_theme);
+        }
+        let mut chosen = Config::load(dir.path()).unwrap();
+        chosen.theme.preset = "memez".into();
+        chosen.save(dir.path()).unwrap();
+        assert_eq!(Config::load(dir.path()).unwrap().theme.preset, "memez");
+        for kept in [
+            r#"{"theme": {"preset": "paper", "colors": {}}}"#,
+            r##"{"theme": {"preset": "ember", "colors": {"accent": "#123456"}}}"##,
+            r#"{"theme": {"preset": "ember", "colors": {}}, "themeMigrated": true}"#,
+        ] {
+            fs::write(&file, kept).unwrap();
+            let loaded = Config::load(dir.path()).unwrap();
+            assert_ne!(loaded.theme.preset, "doomsday", "{kept}");
+            assert!(loaded.doomsday_theme);
+        }
     }
 
     #[test]

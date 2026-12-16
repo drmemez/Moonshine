@@ -12,7 +12,7 @@
 //! own pacers count frames differently.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering::Relaxed};
 use std::sync::{Condvar, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -25,8 +25,36 @@ const SLICE: Duration = Duration::from_millis(2);
 /// Present flights remembered; more than any limit offered.
 const KEPT: usize = 8;
 
-/// The limit from `LARP_FRAME_QUEUE` (1 or 2), `None` for off.
+/// F10's limit over the launcher's: [`FOLLOW`] until F10 sets one, 0 off.
+static ASKED: AtomicU8 = AtomicU8::new(FOLLOW);
+const FOLLOW: u8 = u8::MAX;
+
+/// F10's frame queue limit: `None` follows `LARP_FRAME_QUEUE`, 0 is off,
+/// 1 or 2 frames.
+pub fn ask(frames: Option<u8>) {
+    ASKED.store(frames.map_or(FOLLOW, |n| n.min(2)), Relaxed);
+}
+
+/// F10's line: what Default means in this run, and whether it can act.
+pub fn status() -> String {
+    let launcher = match launcher_limit() {
+        Some(n) => format!("{n} frame{}", if n == 1 { "" } else { "s" }),
+        None => "off".into(),
+    };
+    format!("Default is the launcher's: {launcher}. Only acts while Reflex is off.")
+}
+
+/// The limit in force: F10's, else the launcher's.
 fn limit() -> Option<usize> {
+    match ASKED.load(Relaxed) {
+        FOLLOW => launcher_limit(),
+        0 => None,
+        n => Some(usize::from(n)),
+    }
+}
+
+/// The limit from `LARP_FRAME_QUEUE` (1 or 2), `None` for off.
+fn launcher_limit() -> Option<usize> {
     static LIMIT: OnceLock<Option<usize>> = OnceLock::new();
     *LIMIT.get_or_init(|| {
         let limit = parse(std::env::var("LARP_FRAME_QUEUE").ok().as_deref());

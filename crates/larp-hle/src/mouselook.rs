@@ -534,7 +534,7 @@ unsafe extern "system" fn raw_wndproc(
     lparam: isize,
 ) -> isize {
     use windows_sys::Win32::UI::WindowsAndMessaging::{DefWindowProcW, WM_INPUT};
-    if msg == WM_INPUT && CAPTURED.load(Ordering::Relaxed) {
+    if msg == WM_INPUT {
         raw_input(lparam);
     }
     // SAFETY: Win32 requires DefWindowProcW on WM_INPUT so the system frees the input buffer.
@@ -647,6 +647,7 @@ fn start_raw_input_thread() {
                     let _ = tx.send(Err(format!("RegisterRawInputDevices failed: {err}")));
                     return;
                 }
+                register_keyboard(hwnd);
                 RAW_THREAD_ACTIVE.store(true, Ordering::Release);
                 let _ = tx.send(Ok(()));
                 let mut msg: MSG = unsafe { std::mem::zeroed() };
@@ -664,6 +665,7 @@ fn start_raw_input_thread() {
                 // over during a slow startup of the dedicated thread.
                 RAW_WINDOW.store(0, Ordering::Relaxed);
                 RAW_THREAD_ACTIVE.store(false, Ordering::Release);
+                unregister_keyboard(hwnd);
                 // SAFETY: our own timer and window, on the thread that made them. Here
                 // another component took the mouse (or GetMessageW failed); either way
                 // `window_message` now registers it on the game window as needed.
@@ -718,6 +720,48 @@ fn mouse_owner(devices: &[windows_sys::Win32::UI::Input::RAWINPUTDEVICE], ours: 
         Some(d) => MouseOwner::Other(d.hwndTarget as usize),
         None => MouseOwner::Unregistered,
     }
+}
+
+/// Keys start an input poll (`gameinput::input_arrived`) through this
+/// thread's window as well, while no other component of the process has
+/// the keyboard's raw input (one registration per process: taking it would
+/// take theirs). Legacy key messages still reach the game's window.
+fn register_keyboard(hwnd: *mut std::ffi::c_void) {
+    use windows_sys::Win32::UI::Input::{RAWINPUTDEVICE, RIDEV_INPUTSINK, RegisterRawInputDevices};
+    if !crate::modules::gameinput::input_wake_on() {
+        return;
+    }
+    let Some(devices) = registered_raw_devices() else { return };
+    if devices.iter().any(|d| d.usUsagePage == 0x01 && d.usUsage == 0x06) {
+        tracing::info!("input: another component has the raw keyboard; keys wait for the next poll");
+        return;
+    }
+    let rid = RAWINPUTDEVICE { usUsagePage: 0x01, usUsage: 0x06, dwFlags: RIDEV_INPUTSINK, hwndTarget: hwnd };
+    // SAFETY: one entry, for this thread's own window.
+    if unsafe { RegisterRawInputDevices(&rid, 1, size_of::<RAWINPUTDEVICE>() as u32) } == 0 {
+        tracing::warn!(error = %std::io::Error::last_os_error(), "input: raw keyboard not registered; keys wait for the next poll");
+    } else {
+        tracing::info!("input: keys and mouse buttons start an input poll as they change");
+    }
+}
+
+/// Gives the keyboard back if it is still ours: removing it removes the
+/// process's registration, whoever made it.
+fn unregister_keyboard(hwnd: *mut std::ffi::c_void) {
+    use windows_sys::Win32::UI::Input::{RAWINPUTDEVICE, RIDEV_REMOVE, RegisterRawInputDevices};
+    let Some(devices) = registered_raw_devices() else { return };
+    if !devices.iter().any(|d| d.usUsagePage == 0x01 && d.usUsage == 0x06 && d.hwndTarget == hwnd) {
+        return;
+    }
+    let rid = RAWINPUTDEVICE { usUsagePage: 0x01, usUsage: 0x06, dwFlags: RIDEV_REMOVE, hwndTarget: std::ptr::null_mut() };
+    // SAFETY: one entry; removal names no window.
+    unsafe { RegisterRawInputDevices(&rid, 1, size_of::<RAWINPUTDEVICE>() as u32) };
+}
+
+/// Any mouse button went down or up in this report (buttons 1 to 5; the
+/// wheel is left out).
+fn mouse_buttons_changed(button_flags: u16) -> bool {
+    button_flags & 0x03FF != 0
 }
 
 /// The process's raw-input registrations (`None`: could not be read).
@@ -806,11 +850,13 @@ fn register_raw(hwnd: *mut std::ffi::c_void) {
 
 fn raw_input(lparam: isize) {
     use windows_sys::Win32::UI::Input::{
-        GetRawInputData, HRAWINPUT, MOUSE_MOVE_ABSOLUTE, RAWINPUT, RAWINPUTHEADER, RID_INPUT, RIM_TYPEMOUSE,
+        GetRawInputData, HRAWINPUT, MOUSE_MOVE_ABSOLUTE, RAWINPUT, RAWINPUTHEADER, RID_INPUT, RIM_TYPEKEYBOARD,
+        RIM_TYPEMOUSE,
     };
     let mut buf = [0u64; 8];
     let mut size = size_of_val(&buf) as u32;
-    // SAFETY: a buffer as large as a mouse's RAWINPUT (48 bytes on x64).
+    // SAFETY: a buffer as large as a mouse's RAWINPUT (48 bytes on x64; a
+    // keyboard's is 40).
     let read = unsafe {
         GetRawInputData(lparam as HRAWINPUT, RID_INPUT, buf.as_mut_ptr().cast(), &mut size, size_of::<RAWINPUTHEADER>() as u32)
     };
@@ -819,11 +865,22 @@ fn raw_input(lparam: isize) {
     }
     // SAFETY: aligned, and at least the header was read.
     let raw = unsafe { &*(buf.as_ptr() as *const RAWINPUT) };
+    if raw.header.dwType == RIM_TYPEKEYBOARD {
+        crate::modules::gameinput::input_arrived();
+        return;
+    }
     if raw.header.dwType != RIM_TYPEMOUSE {
         return;
     }
     // SAFETY: a mouse's input.
     let mouse = unsafe { &raw.data.mouse };
+    // SAFETY: the button half of the union, which every mouse report fills.
+    if mouse_buttons_changed(unsafe { mouse.Anonymous.Anonymous.usButtonFlags }) {
+        crate::modules::gameinput::input_arrived();
+    }
+    if !CAPTURED.load(Ordering::Relaxed) {
+        return;
+    }
     // Relative motion only (a tablet's absolute positions are left out).
     if mouse.usFlags & MOUSE_MOVE_ABSOLUTE as u16 == 0 {
         if mouse.lLastX != 0 || mouse.lLastY != 0 {
@@ -1938,6 +1995,14 @@ mod tests {
         let _serial = RAW_INPUT_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         super::start_raw_input_thread();
         assert!(super::RAW_THREAD_ACTIVE.load(Ordering::Acquire), "raw-input thread did not start");
+        let keyboard = |devices: &[windows_sys::Win32::UI::Input::RAWINPUTDEVICE]| {
+            devices.iter().find(|d| d.usUsagePage == 0x01 && d.usUsage == 0x06).map(|d| d.hwndTarget)
+        };
+        let devices = registered_raw_devices().unwrap();
+        let ours = devices.iter().find(|d| d.usUsagePage == 0x01 && d.usUsage == 0x02).unwrap().hwndTarget;
+        if crate::modules::gameinput::input_wake_on() {
+            assert_eq!(keyboard(&devices), Some(ours), "the free keyboard was not taken for the input wake");
+        }
         let theirs = message_window();
         assert!(register_mouse(theirs, RIDEV_INPUTSINK));
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -1945,13 +2010,23 @@ mod tests {
             assert!(std::time::Instant::now() < deadline, "raw-input thread kept RAW_THREAD_ACTIVE");
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
-        // It did not take the mouse back.
+        // It did not take the mouse back, and gave back the keyboard.
         std::thread::sleep(std::time::Duration::from_millis(1500));
         assert_eq!(mouse_owner(&registered_raw_devices().unwrap(), theirs), MouseOwner::Ours);
+        assert_eq!(keyboard(&registered_raw_devices().unwrap()), None);
         assert!(!super::RAW_THREAD_ACTIVE.load(Ordering::Acquire));
         assert!(register_mouse(std::ptr::null_mut(), RIDEV_REMOVE));
         // SAFETY: the window made above, on this thread.
         unsafe { DestroyWindow(theirs) };
+    }
+
+    #[test]
+    fn mouse_buttons_wake_the_poll_and_the_wheel_does_not() {
+        assert!(super::mouse_buttons_changed(0x0001)); // left down
+        assert!(super::mouse_buttons_changed(0x0200)); // button 5 up
+        assert!(!super::mouse_buttons_changed(0x0400)); // wheel
+        assert!(!super::mouse_buttons_changed(0x0800)); // horizontal wheel
+        assert!(!super::mouse_buttons_changed(0));
     }
 
     #[test]

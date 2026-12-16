@@ -13,9 +13,9 @@ const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGr
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',
   'requestPlayAfterFocus', 'renderFactsBarInner', 'applyTuning', 'pcTunings', 'currentTuning', 'tuningFor', 'gpuTier', 'cpuTier', 'byName', 'gib',
-  'goalSettings', 'presetUpscaler', 'matchesPicturePreset']
+  'goalSettings', 'goalLaunch', 'presetUpscaler', 'upscalerName', 'matchesPicturePreset', 'displayResolution', 'recommendedGoal', 'applyAutoSetup', 'pickedTuning', 'renderTuningRow']
 const variables = ['TITLE_CASE', 'profiles', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart',
-  'goalLabels', 'goals', 'goalProfiles', 'goalCaps', 'gpuCaps', 'lowCaps', 'nvidiaTiers', 'amdTiers', 'intelTiers', 'tuningKey']
+  'goalLabels', 'goals', 'goalProfiles', 'goalCaps', 'gpuCaps', 'lowCaps', 'nvidiaTiers', 'amdTiers', 'intelTiers', 'tuningKey', 'tunedKeys']
 const parts = statements.filter(node =>
   (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) ||
   (ts.isVariableStatement(node) && variables.includes(node.declarationList.declarations[0].name.getText())))
@@ -34,13 +34,83 @@ function fixture(nvidia = true, intel = false) {
     isNvidiaGpu: () => nvidia, isIntelGpu: () => intel, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},
     el: id => elements[id], icons: { play: 'play', stop: 'stop' }, esc: String, tx: String,
     t: (key, ...values) => key.replace(/\{(\d+)\}/g, (_, index) => values[index]),
-    pathsReady: () => true, getLanguage: () => 'en', formatDuration: ms => String(ms),
+    pathsReady: () => true, getLanguage: () => 'en', formatDuration: ms => String(ms), formatBytes: bytes => (bytes / 2 ** 30).toFixed(1) + ' GiB',
     saveConfig: async () => { writes.push('config') },
     flushSettingWrites() { writes.push({ ...state.pendingSettingWrites }); state.pendingSettingWrites = {} },
   }
   runInNewContext(script, state)
   return state
 }
+
+test('automatic resolution takes the largest listed size that fits the display, its own shape first', () => {
+  const s = fixture()
+  s.definitions = new Map([['resolution', { choices: ['3840x2400', '3840x2160', '3440x1440', '2560x1600', '2560x1440', '1920x1200', '1920x1080', '1280x720'] }]])
+  for (const [display, picked] of [
+    [[3840, 2160], '3840x2160'], [[2560, 1440], '2560x1440'], [[2560, 1600], '2560x1600'], [[3440, 1440], '3440x1440'],
+    [[1920, 1080], '1920x1080'], [[1366, 768], '1280x720'], [[5120, 2880], '3840x2160'], [[1024, 768], undefined],
+  ]) {
+    s.hardware = { display }
+    assert.equal(s.displayResolution(), picked, display.join('x'))
+  }
+  s.hardware = {}
+  assert.equal(s.displayResolution(), undefined)
+})
+
+test('finishing setup applies the display size and the recommended goal only where nothing was chosen', () => {
+  const s = fixture()
+  const stored = {}
+  s.localStorage = { getItem: key => stored[key] ?? null, setItem: (key, value) => { stored[key] = String(value) } }
+  s.boot = { platform: { runnerChoices: [] } }
+  s.definitions = new Map([['resolution', { choices: ['3840x2160', '2560x1440', '1920x1080'] }]])
+  s.hardware = { gpu: 'NVIDIA GeForce RTX 5080', vramBytes: 16 * 2 ** 30, logicalCores: 32, display: [2560, 1440] }
+  s.config.launch.resolution = 'default'
+  s.values = {}
+  assert.equal(s.recommendedGoal(), 'performance')
+  s.applyAutoSetup()
+  assert.equal(s.config.launch.resolution, '2560x1440')
+  assert.equal(s.writes.splice(0).at(-1).frame_rate, '120')
+  assert.equal(s.currentTuning().goal, 'performance')
+  // A size or a picture someone already set stays.
+  const t = fixture()
+  t.boot = { platform: { runnerChoices: [] } }
+  t.definitions = s.definitions
+  t.hardware = { gpu: 'NVIDIA GeForce GTX 1660', vramBytes: 6 * 2 ** 30, logicalCores: 8, display: [1920, 1080] }
+  assert.equal(t.recommendedGoal(), 'balanced')
+  t.applyAutoSetup()
+  assert.equal(t.config.launch.resolution, '1920x1080')
+  assert.deepEqual(t.writes, [])
+})
+
+test('setup marks the recommended goal, and Custom keeps the settings when setup finishes', () => {
+  const s = fixture()
+  const stored = {}
+  s.localStorage = { getItem: key => stored[key] ?? null, setItem: (key, value) => { stored[key] = String(value) } }
+  s.boot = { platform: { runnerChoices: [] } }
+  s.definitions = new Map([['resolution', { choices: ['2560x1440', '1920x1080'] }]])
+  s.hardware = { gpu: 'NVIDIA GeForce RTX 5080', vramBytes: 16 * 2 ** 30, logicalCores: 32, display: [2560, 1440] }
+  s.config.launch.resolution = 'default'
+  s.values = {}
+  let row = s.renderTuningRow(true)
+  assert.match(row.hint, / · Recommended: Performance$/)
+  assert.match(row.control, /id="tuning-performance"[^>]*data-recommended/)
+  assert.doesNotMatch(row.control, /id="tuning-balanced"[^>]*data-recommended/)
+  assert.match(row.control, /id="tuning-custom"[^>]*aria-checked="false"/)
+  assert.match(s.renderTuningRow().hint, / · Custom$/)
+  assert.doesNotMatch(s.renderTuningRow().control, /tuning-custom/)
+  s.applyTuning('custom')
+  assert.equal(s.pickedTuning(), 'custom')
+  assert.deepEqual(s.writes, [])
+  row = s.renderTuningRow(true)
+  assert.match(row.control, /id="tuning-custom"[^>]*aria-checked="true"/)
+  assert.doesNotMatch(row.control, /aria-checked="true"[^>]*>Performance/)
+  assert.match(row.hint, / · Custom$/)
+  s.applyAutoSetup()
+  assert.equal(s.config.launch.resolution, '2560x1440')
+  assert.equal(s.writes.filter(write => write !== 'config').length, 0)
+  s.applyTuning('balanced')
+  assert.equal(s.pickedTuning(), 'balanced')
+  assert.equal(s.currentTuning().goal, 'balanced')
+})
 
 test('presets use one batch, preserve resolution and cap, and describe actual GPU choices', () => {
   for (const nvidia of [true, false]) {
@@ -76,7 +146,7 @@ test('presets use one batch, preserve resolution and cap, and describe actual GP
   }
 })
 
-test('Intel cards get XeSS in the native-frame presets, and the Settings shortcut stays as it was', () => {
+test('Intel cards get XeSS in the native-frame presets and in the Settings shortcut', () => {
   const s = fixture(false, true)
   s.applyGraphicsPreset('ultra')
   const batch = s.writes.splice(0).at(-1)
@@ -87,7 +157,8 @@ test('Intel cards get XeSS in the native-frame presets, and the Settings shortcu
   assert.equal(selected.id, 'ultra')
   assert.match(selected.description, /XeSS Native · native frames/)
   s.applyBestPreset()
-  assert.equal(s.writes.at(-1).upscaler, 'fsr')
+  assert.deepEqual(s.writes.at(-1), { upscaler: 'xess', upscaler_mode: 'quality', frame_generation: 'off' })
+  assert.equal(s.upscalingPresetLabel(false), 'XeSS Quality · native frames')
 })
 
 test('a scanned goal applies its preset and cap in one batch and reads back until something changes', () => {
@@ -103,12 +174,22 @@ test('a scanned goal applies its preset and cap in one batch and reads back unti
   assert.equal(batch.frame_generation, 'off')
   assert.equal(s.config.launch.console, 'series-x')
   assert.equal(s.currentTuning().goal, 'balanced')
+  assert.equal(s.playHeading()[1], 'GPU · 16.0 GiB video memory · Balanced: High · 90 FPS cap')
   assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'high')
   s.applyTuning('performance')
   assert.equal(s.writes.splice(0).at(-1).frame_rate, '120')
   assert.equal(s.currentTuning().goal, 'performance')
+  assert.equal(s.config.launch.menuFps, 0)
+  s.applyTuning('quiet')
+  assert.equal(s.config.launch.menuFps, 60)
+  assert.equal(s.currentTuning().goal, 'quiet')
+  s.config.launch.menuFps = 0
+  assert.equal(s.currentTuning(), undefined)
+  s.applyTuning('performance')
+  s.writes.splice(0)
   s.values.frame_rate = '60'
   assert.equal(s.currentTuning(), undefined)
+  assert.match(s.playHeading()[1], / · Custom$/)
   s.applyTuning('nonsense')
   assert.deepEqual(s.writes, [])
   s.hardwarePending = true
@@ -182,9 +263,8 @@ test('individual changes clear the preset and the Settings shortcut remains limi
     assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'medium')
   }
   s.applyBestPreset()
-  assert.deepEqual(s.writes.at(-1), {
-    upscaler: 'dlss', upscaler_mode: 'quality', frame_generator: 'dlss', frame_generation: '2x', reflex: 'on',
-  })
+  assert.deepEqual(s.writes.at(-1), { upscaler: 'dlss', upscaler_mode: 'quality', frame_generation: 'off', reflex: 'on' })
+  assert.equal(s.upscalingPresetLabel(true), 'DLSS Quality · native frames · Reflex on')
 })
 
 test('Play when done is consumed once and only a successful current run establishes readiness', () => {
@@ -228,7 +308,7 @@ test('footer has no idle status, can cancel with missing data, and estimates rem
   assert.equal(s.statusText(), '')
   assert.equal(s.playHeading()[0], 'Play')
   s.firstRunPending = true
-  assert.deepEqual([...s.playHeading()], ['Set up VODKA', 'VODKA finds most things on its own.'])
+  assert.deepEqual([...s.playHeading()], ['Set up Doomsday Launcher', 'Doomsday Launcher finds most things on its own.'])
   assert.equal(s.statusText(), '')
   s.firstRunPending = false
   s.ready = false
@@ -337,9 +417,9 @@ test('Play and Settings install only missing components and preserve a custom gr
     assert.deepEqual(s.writes, [])
     assert.equal(s.runtimeNote('dlss'), '')
     await s.runAction('apply-best-preset')
-    assert.equal(s.config.launch.useMfgUnlocker, true)
-    assert.equal(s.values.frame_generation, '2x')
-    assert.equal(s.writes.length, 2)
+    assert.equal(s.config.launch.useMfgUnlocker, false)
+    assert.equal(s.values.frame_generation, 'off')
+    assert.equal(s.writes.length, 1)
   }
 })
 
@@ -366,8 +446,9 @@ test('N05 presets describe, write and match the effective values with pinned fra
     }
     assert.equal(s.settingValue('frame_generation'), 'off')
     delete s.config.linux.pins.frame_generation
+    s.values.frame_generation = '2x'
     s.applyBestPreset()
-    assert.equal(s.settingValue('frame_generation'), '2x')
-    assert.match(feedback.at(-1), /2×/)
+    assert.equal(s.settingValue('frame_generation'), 'off')
+    assert.doesNotMatch(feedback.at(-1), /2[×x]|MFG/)
   }
 })

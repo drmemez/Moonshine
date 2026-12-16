@@ -86,6 +86,7 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_MENU_FPS",
     "LARP_BACKGROUND_FPS",
     "LARP_FRAME_QUEUE",
+    "LARP_INPUT_WAKE",
     "LARP_KEEP_GRAPHICS_PIPELINES",
     "LARP_HIDE_PIPELINE_BANNER",
     "LARP_GAME_LANGUAGE",
@@ -101,6 +102,7 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_DS_TRIGGER_STRENGTH",
     "LARP_DS_LIGHTBAR",
     "LARP_MIP_BIAS",
+    "LARP_ANISOTROPY",
     "LARP_KEPT_MIPS_MB",
     "LARP_DSTORAGE_CACHE_GB",
 ];
@@ -421,12 +423,22 @@ pub(super) fn build(
         )
         .env(
             "LARP_PERF_OVERLAY",
-            if launch.perf_overlay { "1" } else { "0" },
+            match (launch.perf_overlay, launch.perf_overlay_detail.as_str()) {
+                (false, _) => "0",
+                (true, "full") => "1",
+                (true, _) => "simple",
+            },
         )
         .env("LARP_MENU_FPS", launch.menu_fps.to_string())
         .env("LARP_BACKGROUND_FPS", launch.background_fps.to_string());
     if launch.frame_queue > 0 {
         child.env("LARP_FRAME_QUEUE", launch.frame_queue.to_string());
+    }
+    if launch.anisotropy > 0 {
+        child.env("LARP_ANISOTROPY", launch.anisotropy.to_string());
+    }
+    if !launch.input_wake {
+        child.env("LARP_INPUT_WAKE", "0");
     }
     if launch.keep_pipelines != "off" {
         child.env("LARP_KEEP_GRAPHICS_PIPELINES", &launch.keep_pipelines);

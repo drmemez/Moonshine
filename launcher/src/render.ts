@@ -372,13 +372,26 @@ function defaultResolutionLabel(): string {
     : t('Default ({0} · {1})', '3840×2160', 'Series X')
 }
 
+// The largest listed size that fits the main display, its own shape first:
+// a 1440p display then never renders a 4K output only to shrink it.
+export function displayResolution(): string | undefined {
+  const display = state.hardware?.display
+  const choices = state.definitions.get('resolution')?.choices
+  if (!display || !choices) return undefined
+  const [width, height] = display
+  const sizes = choices.map(choice => [choice, ...choice.split('x').map(Number)] as [string, number, number])
+    .filter(([, w, h]) => w <= width && h <= height)
+    .sort((a, b) => b[1] * b[2] - a[1] * a[2])
+  return (sizes.find(([, w, h]) => w * height === h * width) ?? sizes[0])?.[0]
+}
+
 function renderResolutionSelectHtml(id: string): string {
   const resDef = state.definitions.get('resolution')
   const choices = resDef?.choices ?? ['1280x720', '1600x900', '1920x1080', '2560x1440', '3840x2160']
   const current = state.config.launch.resolution
   const opts: [string, string][] = [
     ['default', state.boot?.platform?.runnerChoices.length ? t('Inherit') : defaultResolutionLabel()],
-    ...choices.map(c => [c, formatChoiceLabel(c)] as [string, string]),
+    ...choices.map(c => [c, c === displayResolution() ? t('{0} · your display', formatChoiceLabel(c)) : formatChoiceLabel(c)] as [string, string]),
   ]
   return `
     <div class="select-wrap">
@@ -530,6 +543,11 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
     if (sdl && (sdl.missing.includes('SDL3.dll') || sdl.mismatched.includes('SDL3.dll'))) {
       desc += ' ' + t('Check SDL3.dll in Runtimes or in your custom SDL folder.')
     }
+  }
+
+  const f10 = field.inGame ? state.values[field.inGame] : undefined
+  if (f10) {
+    desc = t('{0} Changed to {1} in game with F10; a choice here replaces it.', t(desc), f10 === 'off' ? t('Off') : f10)
   }
 
   if (field.control === 'dll') {

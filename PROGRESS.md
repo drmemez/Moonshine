@@ -4,8 +4,19 @@ Private build of VODKA for John. Read this first at the start of every session, 
 
 - Branch: `memez/native-120`. `git log vodka-v0.7.6-baseline..` lists everything we changed. The tag `vodka-v0.7.6-baseline` is untouched upstream (0f331e0).
 - Push to `upstream` is disabled on purpose.
-- Docs: `memez/`. Test build: `..\MemeZ-native120\vodka-launcher.exe` (rebuild with `scripts\package-memez.ps1`). Current package: build `0f331e0875b1-memez-native120-20261216060212`, runtime from f4f460e (with its `vodka.pdb`), launcher from 914d2dc. The store of built pipelines is tied to the runtime's file, so the first start on a new runtime builds them again once.
+- Docs: `memez/`. Test build: `..\MemeZ-native120\vodka-launcher.exe` (rebuild with `scripts\package-memez.ps1`). Current package: build `0f331e0875b1-memez-native120-20261216082506`, runtime from 7d1c783 (with its `vodka.pdb`), launcher from 8033c63. The store of built pipelines is tied to the runtime's file, so the first start on a new runtime builds them again once.
 - Checks before every commit: `scripts\check.ps1` with `VODKA_SHADER_REPLACE_DIR=%LOCALAPPDATA%\VODKA\shader-replace`; see decision D6.
+
+## Ready for John's test (2026-12-16, 11am CDT)
+
+- Run `memez/TESTPLAN.md` from `..\MemeZ-native120` in order; runs 1 to 4 are the ones that matter, the rest are optional.
+- The first game start rebuilds the pipeline store once (new runtime), so run 1 will hitch; numbers count from run 2.
+- Native frames everywhere: no preset, the Settings one-click preset included, turns on frame generation or DLSS 5, and the in-game advisor no longer suggests it (D1, D17, D18).
+- New since the night's first package: the review fixes (REGRESSIONS.md), the private update mode, the Graphics card row asking the card itself, caps of 144, 165 and 240 (an optional run once 120 holds), and instant key reads (run 4 checks them; Advanced > Instant key reads turns them off).
+- New this morning: the MemeZ Loader name and look (run 1 checks it), controller buttons read as they change, menus at the game's own cap except on Quiet (run 1 step 4), and first-run setup picking the display's resolution and a recommended goal. The full list of asks is `memez/BACKLOG.md`.
+- New in the last package before the test: Texture filtering in Quality & World (off by default; an optional check looks at it in game), Saved profiles and Export/Import in Game & Launcher, the recommended goal marked in "Tuned for this PC" with Custom in setup, the crash card without upstream advice, backups taken before an import kept for good, and the Instant key reads switch no longer rebuilding pipelines.
+- New in the 9am package: the Doomsday Launcher by MemeZ name and look (run 1 step 1), the card's temperature and power on F9 with a Compact or Full choice in Graphics, the card's power and temperature in the session report, and the pagefile fix keeping the old setting.
+- Every check passed on this package: `check.ps1` in full (2,715 Rust tests across the runtime and the launcher, 339 of them the launcher's) and 233 front-end tests.
 
 ## Current phase
 
@@ -19,7 +30,7 @@ Phase 0, recon and baseline. Everything that can be done without John at the PC 
 | FEATURE-PARITY.md | done (1,778 items) |
 | RESEARCH.md | R1-R8 |
 | BASELINE.md | first version from John's own session log; the measured one needs TESTPLAN runs 1-3 |
-| Benchmark harness (`bench.ps1`, `LARP_FRAME_LOG`) | done, tested on a synthetic run; not yet run in game |
+| Benchmark harness (`bench.ps1`, `LARP_FRAME_LOG`) | done; the packaged copy summarised a synthetic 10-minute, 120 FPS run in 18 s; not yet run in game |
 | KEYBINDS-REFERENCE.md | first table done; waits on John's approval |
 | Input action dump (`LARP_CONTROL_DUMP`) | done; fills in during TESTPLAN run 4 |
 | TESTPLAN.md | done |
@@ -28,7 +39,7 @@ Phase 0, recon and baseline. Everything that can be done without John at the PC 
 | COMPAT.md | requirements, existing measurements and the tiering; expected FPS per GPU class waits on measured runs |
 | DESIGN.md | launcher budget measured (start, idle CPU, GPU and memory met); today's design and contrast recorded; the design system itself comes with the rebrand |
 | POLISH.md | thirteen entries cleared; two open, both kept for the rebrand (a rail edge case at 130% in the smallest window; a spacing scale) |
-| REGRESSIONS.md | no reports from John yet; two bugs found and fixed here |
+| REGRESSIONS.md | no reports from John yet; eight bugs found and fixed here, each with its cause |
 | OVERHEAD.md | method done, CPU split by thread owner in the frame log and `bench.ps1`; results wait on runs 2-3 |
 
 ## Done
@@ -65,6 +76,24 @@ Each item is one commit on the branch.
 28. Launcher CSS: the 345 `style.css` declarations that `shell.css` always overrides are gone, with no visual change (every element's computed style compared old against new on every screen, at two window sizes), and elevation is two tokens (39a1ffe). The spacing scale waits for the rebrand (POLISH.md).
 29. Pressed states on every launcher control, Windows style: the label dims and the fill sinks below rest (d83d504). Loading states were checked one by one; every slow action already shows one.
 30. A fresh review of every change since the baseline, runtime and launcher backend, by reviewers given the code and not my conclusions. Runtime: nothing that can crash, hang or deadlock on a default path. Five bugs found and fixed (REGRESSIONS.md): the session report could abort the launcher on a damaged log (c76317c), the drive check misnamed a drive mounted in a folder (eecf2a2), the update menu pointed at upstream's releases (9ab5aa2), and the profiler and a failed frame log kept handles of ended threads (f4f460e).
+31. The same kind of review of the launcher's front end (controller navigation, presets, tuning, session report, Animations, the private update mode). One bug, fixed with a test: a section reset could leave the Last session card hidden (6e33acf). Everything else it traced held: the controller's polling stops and restarts as it should, keyboard and mouse are unaffected, and every value drawn into the page is escaped.
+32. Ready for John's 11am test: TESTPLAN checked against this build; `bench.ps1 -Summarize` run on a synthetic 70,000-frame, 10-minute run at 120 (18 s, every figure follows its input). The Settings upscaling preset no longer turns on frame generation (4ee3761, D17), and the Graphics card check asks the card for ray tracing, Direct3D 12 and Shader Model 6.6 so a card that cannot run the game is told before shader preparation (143c73d).
+33. Caps of 144, 165 and 240 beside 90 and 120, under the same engine-clock guard; the in-game advisor's advice is native-frame only (f97a8dd, D18). Keys and mouse buttons wake the input poll as they change instead of waiting up to 4 ms (d798f53, D19), with an off switch in Advanced (11741ce).
+
+34. Controller buttons and triggers wake the input poll as they change, XInput and SDL pads (67f6f89); tests prove every cap above 60 reaches the frame clock (41474f8).
+35. `memez/BACKLOG.md`: every request so far in one list, marked done, waiting on a test, or open (1390211).
+36. MemeZ Loader: name, wordmark, default theme in the launcher and the in-game overlays, donation and community links removed, shortcut renamed (5df1e19, 1d564f0, 8cebce7, D21).
+37. Menus at the game's own cap except on Quiet and Battery (927d12a, D20).
+38. First-run setup ends on the display's resolution and the recommended goal; the Play title line names the profile in force (889091a, 4f6e083, D22).
+
+39. The crash card stops pointing at upstream updates and upstream's issue form (22bcee2); the Instant key reads switch no longer rebuilds pipelines (ad41ed4).
+40. Setup marks the recommended goal and offers Custom (618e47c); settings export and import (2ff201d).
+41. A review of save import, restore and backups and of the bindings.ini and settings.ini writers found no data loss on any path; its one risk is fixed: backups taken before an import, a restore or an update are never aged out (29d3c64).
+42. Texture filtering (Quality & World): 4×, 8× or 16× anisotropic filtering on the game's samplers, which drivers cannot force in Direct3D 12. Runtime-only, so it rebuilds no pipeline. Off by default until seen in game; TESTPLAN has an optional check (7d1c783, a38776e).
+43. Saved profiles: the launcher's and the game's settings under a name, loaded back in one go (8033c63).
+44. The session report's GPU power and temperature, NVIDIA only (ad18aa2); the pagefile fix saves the old setting first (2445a50).
+45. Doomsday Launcher by MemeZ: name, eclipse wordmark, Doomsday theme (night blue, corona gold), Bahnschrift display type, Play's corona; old defaults move to it once (a4c1a16, 09bc47a, D23).
+46. F9 shows the card's temperature and power (NVML, NVIDIA only, read only while shown); Graphics > Overlay detail picks Compact or Full (5e5461b, b4a0356).
 
 ## In progress
 
@@ -117,4 +146,11 @@ Ranked by expected effect on John's goals per unit of risk. Every performance it
 - D14 (2026-12-16) Building the recorded pipelines into blobs during shader preparation is deferred. The blob store is named from the whole play session's identity (the executable, translation settings, post-processing settings read from the game's settings file, shader replacements, sampler set, D3D12 modules and every `LARP_*` variable that is not runtime-only), so a preparation process would have to reproduce the launcher's play environment exactly or its work is thrown away. The startup replay already builds the whole list while the menu shows (about 3.5 minutes for the second batch on 32 threads, per `pipeline/created.rs`), and TESTPLAN now treats a new build's first run as the warm-up. Revisit if John's runs, or a PC with few threads, show stutter in the first minutes of a new build.
 - D15 (2026-12-16) The session report is on by default. It reuses the per-frame log `bench.ps1` already relies on: the present thread only queues a row, a writer thread formats and writes it, and a full queue drops rows rather than wait, so the game never waits on the disk. A row is about 80 bytes, so at 120 FPS the log grows by roughly 35 MB an hour, and each session replaces the last. Settings > Display > Session report turns it off.
 - D16 (2026-12-16) "Tuned for this PC" offers class 1 cards (RTX 3070, 4060, RX 7600 class) at most a 60 cap. Upstream's README measured an RTX 3070 with a Ryzen 5 7600 at 30.4 FPS median in the city and 47 in the prologue at 1080p on the Series S preset, so 90 was never reachable there and only let the card run flat out. Class 2 and up keep their caps until runs on those cards say otherwise.
+- D17 (2026-12-16) The Settings shortcut in Upscaling & Frame Gen ("Apply RTX preset") no longer turns on frame generation 2× and MFG-Unlocker, as upstream's did. It sets the upscaler at Quality with frame generation off, and Reflex on for NVIDIA. D1 says no preset turns on generated frames, and that button was the one left that did. Frame generation is still there as a setting for anyone who wants it; nothing turns it on for them.
+- D18 (2026-12-16) The in-game performance advisor never names frame generation. Upstream told GPU-bound and CPU-bound players to turn it on; D1 says this build shows rendered frames only. GPU-bound it now suggests a lower DLSS mode or resolution, CPU-bound a lower cap, which steadies frames where graphics settings cannot help.
+- D19 (2026-12-16) Instant key reads ship on by default, unlike other untested latency changes (D7, the frame queue limit). They only add reads: the 4 ms schedule, what a read does and the keys it sees are unchanged, and the wait was measured as precise as the sleep it replaces. The keyboard's raw input is taken only when nothing else in the process has it, and given back when the thread stops. One switch turns it off, and run 4 checks it.
+- D20 (2026-12-16) Menus run at the game's own cap by default, which changes D8 for menus. John asked for high frame rates in menus as well as in play. The Quiet and Battery goals keep the 60 menu cap, and the background cap (30) stays: frames there are not seen.
+- D21 (2026-12-16) The launcher is MemeZ Loader, short MemeZ, since the folder is MemeZLoader; John also wrote "MemeZ Launcher", which is a few strings away if preferred. The runtime keeps its VODKA name in its own messages and in "VODKA core", because it still is VODKA's core and the version row credits it. Ko-fi and Fluxer are gone at John's request. A launcher still on upstream's default Ember moves to MemeZ once; Ember stays a choice.
+- D22 (2026-12-16) Setup applies a goal only when none was picked and no picture setting was set by hand, so an existing settings file is never overwritten. The recommendation is Performance where the card holds 90 or more with it, else Balanced: John's ask is high frame rates on a quiet PC, and every goal is capped. Resolution follows the main display only while it is still the console default.
 - D9 (2026-12-16) The game dump backup is a plain copy outside the game's install folder (its uninstaller would remove a backup inside it), checked file by file against SHA-256 hashes of the original.
+- D23 (2026-12-16) The launcher is Doomsday Launcher by MemeZ, as John asked; MemeZ Loader is retired but its theme stays a choice. Display type is Bahnschrift because it ships with every Windows 10 and 11, so no font is downloaded or bundled; Archivo stays for body text and as the fallback. The VODKA-styled contribution copy is dropped at John's word. The folder rename and deleting the old caches and the other VODKA build wait until everything else is done, and each is confirmed first.

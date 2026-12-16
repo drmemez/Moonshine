@@ -173,6 +173,32 @@ test('rendering thread choices save numeric overrides and return to Auto', async
   }
 })
 
+test('a menu cap F10 set in game shows on its launcher row, and a choice there replaces it', async () => {
+  const field = launchFields.find(f => f.key === 'menuFps')
+  assert.equal(field.inGame, 'menu_fps')
+  const names = ['renderLaunchFieldRow', 'getFieldDimState', 'launchChoiceLabel', 'isLaunchModified',
+    'handleLaunchInput', 'setLaunchOptionValue']
+  const functions = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
+  const config = { launch: { menuFps: 0 } }
+  const cleared = []
+  const state = {
+    config, boot: { defaultLaunch: { ...config.launch } }, launchFields, dualsenseFields, hdrSliderFields,
+    getLanguage, t, esc, tx: (...args) => esc(t(...args)), icons: {}, HTMLInputElement: class {},
+    isNvidiaGpu: () => false, settingValue: () => 'default', refreshSettingsViewPreservingFocus() {},
+    saveConfig: async () => {}, values: { menu_fps: '45' },
+    saveTitleSetting(key, value) { cleared.push([key, value]); delete state.values[key] },
+  }
+  runInNewContext(launcherScript(functions.map(node => node.getText()).join('\n')), state)
+  await setLanguage('en', null)
+  assert.ok(state.renderLaunchFieldRow(field).includes('Changed to 45 in game with F10'))
+  state.handleLaunchInput({ value: '30', reportValidity: () => true }, 'menuFps')
+  assert.equal(config.launch.menuFps, 30)
+  assert.deepEqual(cleared, [['menu_fps', 'default']])
+  assert.ok(!state.renderLaunchFieldRow(field).includes('F10'))
+  state.handleLaunchInput({ value: '60', reportValidity: () => true }, 'menuFps')
+  assert.equal(cleared.length, 1)
+})
+
 test('PlayStation input uses one localized select and preserves effects while SDL is selected', async () => {
   const [input, ...effects] = dualsenseFields
   assert.equal(input, 'dsInput')
@@ -234,7 +260,8 @@ test('PlayStation input uses one localized select and preserves effects while SD
 
 test('Graphics groups the F9 size with its switch and translates both the label and hint', async () => {
   assert.equal(graphicsTabFields.filter(key => key === 'panel_scale').length, 1)
-  assert.equal(graphicsTabFields[graphicsTabFields.indexOf('perfOverlay') + 1], 'panel_scale')
+  const overlay = graphicsTabFields.indexOf('perfOverlay')
+  assert.deepEqual(graphicsTabFields.slice(overlay + 1, overlay + 3), ['perfOverlayDetail', 'panel_scale'])
   for (const code of languages) {
     const catalog = (await import('../src/locales/' + code + '.ts')).default
     assert.ok(catalog['Performance overlay size'], code)
@@ -505,7 +532,7 @@ function requiredMessages() {
   const finished = completion.match(/format!\("([^"]+)", kind\.label\(\)\)/)[1]
   const kindLabels = processSource.match(/fn label\(self\).*?match self \{([^}]+)}/s)[1]
   for (const [, label] of kindLabels.matchAll(/Self::\w+ => "([^"]+)"/g)) required.add(finished.replace('{}', label))
-  const brands = /^(?:Xbox|PlayStation|DLSS|XeSS|FSR|RCAS|CAS|NVIDIA Reflex|VODKA|HDR10|Series [XS]|USB|LS\+RS|[LR][SBT]|[A-Z]|MB|GB|MiB|GiB|vodka\.exe)$/
+  const brands = /^(?:Xbox|PlayStation|DLSS|XeSS|FSR|RCAS|CAS|NVIDIA Reflex|VODKA|MemeZ|Doomsday|HDR10|Series [XS]|USB|LS\+RS|[LR][SBT]|[A-Z]|MB|GB|MiB|GiB|vodka\.exe)$/
   return [...required].filter(key => /[a-z]/i.test(key) && !brands.test(key))
 }
 
@@ -887,6 +914,9 @@ test('catalogs cover launcher controls, messages and runtime descriptions', asyn
     assert.equal(backendText('Headlights accepts only one key. Remove extra bindings before saving.'),
       t('{0}: {1}', 'Headlights', t('Keep only one key for this action.')), code)
     assert.ok(backendText('Custom, up to 42 GB.').includes('42'))
+    const card = 'AMD Radeon RX 5700 XT · 8 GB VRAM · AMD Radeon (Experimental) · No hardware ray tracing. The game needs DirectX Raytracing: a GeForce RTX 20, Radeon RX 6000, Intel Arc or newer card.'
+    assert.equal(backendText(card), 'AMD Radeon RX 5700 XT · 8 GB VRAM · ' + t('AMD Radeon (Experimental)') + ' · ' +
+      t('No hardware ray tracing. The game needs DirectX Raytracing: a GeForce RTX 20, Radeon RX 6000, Intel Arc or newer card.'), code)
     assert.notEqual(backendText('Custom, up to 42 GB.'), 'Custom, up to 42 GB.')
     assert.notEqual(backendText('The cache folder does not exist yet. Prepare shaders first.'), 'The cache folder does not exist yet. Prepare shaders first.')
     assert.notEqual(backendText('The game could not read packs.rpf. Verify your game files and try again.'), 'The game could not read packs.rpf. Verify your game files and try again.')

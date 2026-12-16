@@ -289,11 +289,20 @@ impl Runner {
             }
             Kind::Profile => {}
         };
+        // Read-only power and temperature for the session report.
+        #[cfg(windows)]
+        let sensors = (kind == Kind::Play && config.launch.session_report)
+            .then(crate::platform::sensors::start);
         let report = self.execute(
             first,
             output,
             kind == Kind::Play && config.launch.auto_minimize,
-        )?;
+        );
+        #[cfg(windows)]
+        if let Some(sensors) = sensors {
+            crate::session::save_gpu(&config.paths.cache_dir, &sensors.finish());
+        }
+        let report = report?;
         if kind == Kind::Profile
             && report.exit.code() == Some(2)
             && !self.active.lock().unwrap().cancelled

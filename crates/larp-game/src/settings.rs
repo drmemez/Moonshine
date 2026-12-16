@@ -97,6 +97,17 @@ pub enum Target {
     /// (`larp_gpu::overlay::advisor::Mode`): 0 off, 1 auto (problems only,
     /// default), 2 always.
     PerfAlerts,
+    /// The frame-rate cap in pause menus and on the title screen
+    /// (`larp_gpu::frame::ask_menu_fps`): 0 off, else frames a second.
+    /// Default follows the launcher's `LARP_MENU_FPS`.
+    MenuFps,
+    /// The cap while another window has the focus
+    /// (`larp_gpu::frame::ask_background_fps`), the same way.
+    BackgroundFps,
+    /// Presented frames the card may still be working on at the next game
+    /// tick where Reflex is off (`larp_gpu::framequeue::ask`): 0 off, 1 or
+    /// 2. Default follows `LARP_FRAME_QUEUE`.
+    FrameQueue,
 }
 
 impl Target {
@@ -127,6 +138,7 @@ impl Target {
             Target::HdrPaperWhite => Some("150"),
             Target::RainFix => Some("launcher"),
             Target::PerfAlerts => Some("auto"),
+            Target::MenuFps | Target::BackgroundFps | Target::FrameQueue => Some("the launcher's"),
             Target::DrawScale | Target::CrowdDensity | Target::TrafficDensity | Target::PanelScale => Some("100%"),
         }
     }
@@ -159,7 +171,10 @@ impl Target {
             | Target::TrafficDensity
             | Target::PanelScale
             | Target::RainFix
-            | Target::PerfAlerts => false,
+            | Target::PerfAlerts
+            | Target::MenuFps
+            | Target::BackgroundFps
+            | Target::FrameQueue => false,
         }
     }
 }
@@ -377,6 +392,10 @@ const PANEL_SCALES: &[Choice] = &[
 /// `perf_alerts`, in the order the launcher and F10 offer them.
 const PERF_ALERTS: &[Choice] = &[c("auto", 1.0), c("always", 2.0), c("off", 0.0)];
 
+const QUIET_CAPS: &[Choice] = &[c("off", 0.0), c("30", 30.0), c("45", 45.0), c("60", 60.0), c("90", 90.0), c("120", 120.0)];
+
+const FRAME_QUEUES: &[Choice] = &[c("off", 0.0), c("1", 1.0), c("2", 2.0)];
+
 const DENSITY_SCALE: &[Choice] = &[
     c("0%", 0.0),
     c("10%", 0.10),
@@ -540,14 +559,24 @@ pub const SETTINGS: &[Setting] = &[
         key: "frame_rate",
         page: Page::Picture,
         label: "Frame-rate cap",
-        about: "Frames a second the title aims for: the frame interval it asks for and the least step of its game clock. 90 and 120 go past what the console offers; if the game clock runs ahead at them, the cap drops back to 60 on its own.",
+        about: "Frames a second the title aims for: the frame interval it asks for and the least step of its game clock. 90 and up go past what the console offers; if the game clock runs ahead at them, the cap drops back to 60 on its own. 144, 165 and 240 are for displays that fast; the game has not been played above 120.",
         // video.frameRateLimit: frame_settings_apply_display_q makes the
         // target interval and the game timer's least step from it at
         // every apply. Above 60, if the title still asks the device for
         // the console's 60 Hz, larp_gpu::frame paces the configured rate
         // and checks the engine clock against the wall clock.
         target: field(0x660, Kind::U32),
-        choices: &[c("20", 20.0), c("30", 30.0), c("40", 40.0), c("60", 60.0), c("90", 90.0), c("120", 120.0)],
+        choices: &[
+            c("20", 20.0),
+            c("30", 30.0),
+            c("40", 40.0),
+            c("60", 60.0),
+            c("90", 90.0),
+            c("120", 120.0),
+            c("144", 144.0),
+            c("165", 165.0),
+            c("240", 240.0),
+        ],
         when: When::Now,
         env: Some("LARP_FRAME_RATE"),
     },
@@ -689,6 +718,36 @@ pub const SETTINGS: &[Setting] = &[
         choices: &[c("1.0", 1.0), c("1.5", 1.5), c("1.9", 1.9), c("2.5", 2.5), c("3.0", 3.0), c("4.0", 4.0)],
         when: When::Now,
         env: Some("LARP_FRAME_WARP_MAX_DEG"),
+    },
+    Setting {
+        key: "menu_fps",
+        page: Page::Picture,
+        label: "Frame-rate cap in menus",
+        about: "Pause menus and the title screen run no faster than this, so the PC stays quieter. Default follows the launcher. Never above the frame-rate cap.",
+        target: Target::MenuFps,
+        choices: QUIET_CAPS,
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "background_fps",
+        page: Page::Picture,
+        label: "Frame-rate cap in the background",
+        about: "While another window has the focus or the game is minimized. Default follows the launcher.",
+        target: Target::BackgroundFps,
+        choices: QUIET_CAPS,
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "frame_queue",
+        page: Page::Picture,
+        label: "Frame queue limit",
+        about: "Where Reflex is off (AMD, Intel, or Reflex Off): the most frames the card may still be drawing when the game starts the next one. 1 is the least input lag. Default follows the launcher.",
+        target: Target::FrameQueue,
+        choices: FRAME_QUEUES,
+        when: When::Now,
+        env: None,
     },
     Setting {
         key: "texture_detail",

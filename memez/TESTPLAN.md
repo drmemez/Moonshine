@@ -28,10 +28,10 @@ The script opens the launcher. Press Play, do the run, then quit the game normal
 
 Label: `smoke`.
 
-1. In the launcher, check the Play page loads and your settings are still there. Then open System: the PC recommendations should now include Display refresh rate (240 Hz), Power plan (Balanced) and Game drive (NVMe SSD). Tell me if any of them reads wrong. If the launcher prepares shaders before the game starts, glance at its taskbar button: it now fills with the preparation's progress, and clears when it ends.
+1. The launcher is now Doomsday Launcher by MemeZ: night blue with gold, a DD logo (one D white, one gold) beside the DOOMSDAY wordmark and on the taskbar, a faint gold light at the top of each page, a gold glow around Play, no Ko-fi or Fluxer links, and the line under "Play" names the profile in force (or Custom). Your settings should all still be there; Settings > Game & Launcher > Theme still has MemeZ, Ember and the others. The desktop shortcut, if you make one, is now "Doomsday Launcher" and leaves VODKA's alone. Before you play, turn on Graphics > Performance Overlay (Overlay detail: Compact); in game it should show the frame rate, 1% low and a "GPU temp" row with your card's temperature and watts. F9 cycles compact, full and off. Then open System: the PC recommendations should now include Display refresh rate (240 Hz), Power plan (Balanced) and Game drive (NVMe SSD), and the Graphics card row should name your RTX 5080 with no warning after it (it now asks the card whether it can ray trace). Tell me if any of them reads wrong. If the launcher prepares shaders before the game starts, glance at its taskbar button: it now fills with the preparation's progress, and clears when it ends.
 2. Play, load your save, walk around for a minute.
 3. Press P: the map should open. Move the mouse over the map and drag it; scroll to zoom.
-4. Press Esc: the pause menu. Click through two or three tabs with the mouse, then try Q and E: Q should go back a tab and E forward, as in GTA V. With F9 on, the frame rate here should sit at 60 or below (the new pause-menu cap; Graphics > "Frame-rate cap in menus").
+4. Press Esc: the pause menu. Click through two or three tabs with the mouse, then try Q and E: Q should go back a tab and E forward, as in GTA V. With F9 on, the frame rate here should now match your cap: menus run at the game's own cap unless you pick the Quiet profile, which keeps them at 60 (Graphics > "Frame-rate cap in menus"). Then press F10, go to Picture, set "Frame-rate cap in menus" to 60 and close it: the pause menu should drop to 60 at once. Set it back to Default.
 5. Back in the game, Alt-Tab to the desktop for ten seconds, then come back. While away the game runs at 30 at most (Graphics > "Frame-rate cap in the background"); it should go straight back to your cap when you return.
 6. Quit the game from its menu.
 7. Back in the launcher, the Play page now has a Last session card under Graphics: time played, average FPS, 1% low, late frames, and what held the late frames up. Check that the time played is about how long you were in the world (time in the pause menu and on the title screen doesn't count), and send me a screenshot of the card.
@@ -64,6 +64,8 @@ Label: `input`. Not about frame rate: it records which actions the game uses in 
 - the map (P) and the pause menu (Esc)
 - any lockpick or minigame you meet
 
+Keys, mouse buttons, and controller buttons and triggers now reach the game the moment you press them (Advanced > Instant key reads, on). If any key sticks, repeats, or is missed, turn that switch off, check whether the problem goes away, and tell me which key and where.
+
 ## Only if the guard held run 2 at 60
 
 The guard holds 120 back to 60 if the game's clock runs fast. To see what happens without it, start the run from PowerShell like this, and watch the game speed closely:
@@ -74,6 +76,14 @@ powershell -ExecutionPolicy Bypass -File .\bench.ps1 -Label city-120-noguard
 ```
 
 Close the game at once if things move visibly too fast. Close that PowerShell window afterwards: the setting stays on for every run started from it.
+
+## Optional: above 120 (5 minutes)
+
+Only once run 2 kept 120 without the guard holding it. Your display is 239 Hz, so try 144 first, then 240 if 144 holds.
+
+1. FPS cap 144. Label `city-144`. Run 2's route.
+2. Watch the game's speed as in run 2, step 4. The run's `summary.md` says whether the guard held the cap at 60.
+3. If 144 held, the same at 240 with label `city-240`. At 240 the card and CPU run flat out more often, so expect more fan noise than at 120.
 
 ## Optional: limiter A/B (5 minutes)
 
@@ -105,6 +115,12 @@ Run 2's route twice more, picking the goal in "Tuned for this PC" before each:
 
 The summaries' power and temperature columns against run 2 give the watts Quiet really saves on your PC, which the launcher can then show. Tell me how loud the fans were in each, and whether aiming felt sharper in Competitive. Pick Performance again afterwards.
 
+## Optional: saved profiles (2 minutes)
+
+1. Settings > Game & Launcher > Saved profiles: type `Run 2`, press Enter.
+2. Change the frame-rate cap and the theme, then pick `Run 2` and Load. Both must come back, and F10 in game must show the cap you saved.
+3. Delete it again if you don't want it.
+
 ## Optional: the launcher with a controller (3 minutes)
 
 1. With the launcher open and in front, press any button on your pad. Then use only the pad: the d-pad moves (a ring shows where), A selects, B goes back, LB and RB switch between Play, Settings, Saves and the other views, LT and RT switch Settings sections.
@@ -121,6 +137,17 @@ Shows where the CPU time goes inside each frame: the game's own code, our layer,
 3. Send the run folder. It holds `profile.csv`; the report is made from it here, with this build's `vodka.pdb`.
 
 The sampling slows the game's threads a little, so this run's frame rate is not comparable with runs 2 and 3.
+
+## Optional: texture filtering (5 minutes)
+
+New in this build, off by default, and not yet seen in game.
+
+1. Settings > Quality & World > Texture filtering: 16×. Start the game.
+2. Stand on a long straight road or a tiled floor and look along it, then at a car's paint, a chain-link fence, water and a shadow on the ground. With 16× the road should stay sharp further away. Tell me anything that looks wrong: shimmering, seams, blocky or striped shadows, odd edges on foliage or fences.
+3. If it looked right, drive run 2's route once with it at 16×, labelled `city-120-af16`, so its cost shows against run 2.
+4. Set it back to Default if anything looked wrong.
+
+The log has one line counting how many samplers it changed, for comparing runs.
 
 ## Optional: keep built pipelines (10 minutes)
 

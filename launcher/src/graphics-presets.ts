@@ -2,7 +2,7 @@ import { advancedEngineFields, graphicsTabFields, postfxFields, upscalingTabFiel
 import { t } from './i18n'
 import { goals, tuningFor, type Goal } from './pc-tier'
 import { flushSettingWrites, saveConfig } from './persistence'
-import { formatChoiceLabel, isIntelGpu, isNvidiaGpu, settingValue } from './render'
+import { displayResolution, formatChoiceLabel, isIntelGpu, isNvidiaGpu, settingValue } from './render'
 import { state } from './state'
 import { type LaunchOptions, type Values } from './types'
 import { views } from './views'
@@ -29,26 +29,25 @@ function presetOverrides(): [string, string][] {
 }
 
 // Arc cards run XeSS on their own matrix units, ahead of FSR there.
-function presetUpscaler(nvidia: boolean, generated: boolean): string {
-  return nvidia ? 'dlss' : !generated && isIntelGpu() ? 'xess' : 'fsr'
+function presetUpscaler(nvidia: boolean): string {
+  return nvidia ? 'dlss' : isIntelGpu() ? 'xess' : 'fsr'
 }
 
-function upscalingPreset(nvidia: boolean, mode: string, generated = true): GraphicsPreset {
-  const provider = presetUpscaler(nvidia, generated)
-  const settings: Values = generated
-    ? { upscaler: provider, upscaler_mode: mode, frame_generator: provider, frame_generation: '2x' }
-    : { upscaler: provider, upscaler_mode: mode, frame_generation: 'off' }
+// Native frames in every preset, the Settings shortcut included (D1):
+// frame generation stays a setting the player turns on by hand.
+function upscalingPreset(nvidia: boolean, mode: string): GraphicsPreset {
+  const settings: Values = { upscaler: presetUpscaler(nvidia), upscaler_mode: mode, frame_generation: 'off' }
   // Compute the writable subset once. Matching, preview and apply must agree.
   for (const [key] of presetOverrides()) delete settings[key]
   // On, not Boost: Boost holds the GPU at full clocks under any cap.
   if (nvidia) settings.reflex = 'on'
-  return { launch: nvidia && generated ? { useMfgUnlocker: true } : {}, settings }
+  return { launch: {}, settings }
 }
 
 function graphicsPresets() {
   const nvidia = isNvidiaGpu()
   return profiles.map(profile => {
-    const { launch, settings } = upscalingPreset(nvidia, profile.mode, false)
+    const { launch, settings } = upscalingPreset(nvidia, profile.mode)
     launch.console = profile.console
     Object.assign(settings, {
       texture_detail: profile.texture, draw_scale: profile.draw, crowd_density: profile.density,
@@ -58,8 +57,8 @@ function graphicsPresets() {
     const description = [
       profile.console === 'series-s' ? 'Series S' : 'Series X',
       ...(presetOverrides().length
-        ? [upscalingPresetLabel(nvidia, profile.mode, false)]
-        : [t('{0} {1} · native frames', { dlss: 'DLSS', fsr: 'FSR', xess: 'XeSS' }[presetUpscaler(nvidia, false)]!, mode)]),
+        ? [upscalingPresetLabel(nvidia, profile.mode)]
+        : [t('{0} {1} · native frames', upscalerName(nvidia), mode)]),
       t('Textures {0}', formatChoiceLabel(profile.texture)),
       t('Draw distance {0}', profile.draw), t('Crowds and traffic {0}', profile.density),
       t('Motion blur and depth of field {0}', formatChoiceLabel(profile.blur)),
@@ -95,6 +94,8 @@ function matchesPicturePreset({ launch, settings }: GraphicsPreset): boolean {
 }
 
 function applyPreset({ launch, settings }: GraphicsPreset, label?: string): void {
+  // A goal's menu cap replaces one F10 set in game.
+  if ('menuFps' in launch && Object.hasOwn(state.values, 'menu_fps')) settings = { ...settings, menu_fps: 'default' }
   if (Object.keys(launch).length) {
     Object.assign(state.config.launch, launch)
     void saveConfig().catch(() => undefined) // saveConfig reports the error.
@@ -107,32 +108,37 @@ function applyPreset({ launch, settings }: GraphicsPreset, label?: string): void
   void flushSettingWrites(label)
 }
 
-function applyGraphicsPreset(id: string, fps?: string, extra: Values = {}): void {
+function applyGraphicsPreset(id: string, fps?: string, extra: Values = {}, launchExtra: Partial<LaunchOptions> = {}): void {
   const preset = graphicsPresets().find(item => item.id === id)
   if (!preset || state.hardwarePending) return
   const label = presetOverrides().length ? preset.description : t(preset.label)
   const settings = { ...preset.settings, ...extra }
+  const launch = { ...preset.launch, ...launchExtra }
   if (fps && !state.config.linux?.pins?.frame_rate) {
-    applyPreset({ launch: preset.launch, settings: { ...settings, frame_rate: fps } }, t('{0} · {1} FPS cap', label, fps))
-  } else applyPreset({ launch: preset.launch, settings }, label)
+    applyPreset({ launch, settings: { ...settings, frame_rate: fps } }, t('{0} · {1} FPS cap', label, fps))
+  } else applyPreset({ launch, settings }, label)
   snapshot = graphicsSnapshot()
   try { localStorage.setItem(snapshotKey, snapshot) } catch { /* session only */ }
   views.refreshSettingsViewPreservingFocus()
 }
 
-function upscalingPresetLabel(nvidia: boolean, mode = 'quality', generated = true): string {
+function upscalerName(nvidia: boolean): string {
+  return ({ dlss: 'DLSS', fsr: 'FSR', xess: 'XeSS' } as Record<string, string>)[presetUpscaler(nvidia)]
+}
+
+function upscalingPresetLabel(nvidia: boolean, mode = 'quality'): string {
   const overrides = presetOverrides()
+  const reflex = nvidia ? [t('Reflex on')] : []
   if (overrides.length) {
-    const { settings } = upscalingPreset(nvidia, mode, generated)
-    const applied = ['upscaler', 'upscaler_mode', 'frame_generator', 'frame_generation']
+    const { settings } = upscalingPreset(nvidia, mode)
+    const applied = ['upscaler', 'upscaler_mode', 'frame_generation']
       .filter(key => key in settings)
       .map(key => t('{0}: {1}', t(state.definitions.get(key)?.label ?? key), formatChoiceLabel(settings[key])))
-    if (nvidia) applied.push(t(generated ? 'Reflex and MFG-Unlocker on' : 'Reflex on'))
     const excluded = overrides.map(([key, value]) =>
       t('{0}: {1}', t(state.definitions.get(key)?.label ?? key), formatChoiceLabel(value)))
-    return [...applied, t('Unchanged by preset · {0}', excluded.join(', '))].join(' · ')
+    return [...applied, ...reflex, t('Unchanged by preset · {0}', excluded.join(', '))].join(' · ')
   }
-  return nvidia ? t('DLSS Quality + DLSS FG 2× + Reflex + MFG-Unlocker') : t('FSR Quality + FSR FG 2×')
+  return [t('{0} {1} · native frames', upscalerName(nvidia), formatChoiceLabel(mode)), ...reflex].join(' · ')
 }
 
 const goalLabels: Record<Goal, string> = {
@@ -149,6 +155,11 @@ function goalSettings(goal: Goal, nvidia: boolean): Values {
   return {}
 }
 
+// Menus run at the game's own cap unless the goal is to keep the PC quiet.
+function goalLaunch(goal: Goal): Partial<LaunchOptions> {
+  return { menuFps: goal === 'quiet' || goal === 'battery' ? 60 : 0 }
+}
+
 // A goal is a preset plus the FPS cap the scanned hardware can hold with it.
 function pcTunings() {
   const presets = graphicsPresets()
@@ -157,8 +168,9 @@ function pcTunings() {
     const tuning = tuningFor(state.hardware, goal)
     const base = presets.find(item => item.id === tuning.profile)!
     const extra = goalSettings(goal, nvidia)
-    const preset = { ...base, settings: { ...base.settings, ...extra } }
-    return { goal, label: goalLabels[goal], ...tuning, preset, extra, summary: t('{0} · {1} FPS cap', t(base.label), tuning.fps) }
+    const launch = goalLaunch(goal)
+    const preset = { ...base, launch: { ...base.launch, ...launch }, settings: { ...base.settings, ...extra } }
+    return { goal, label: goalLabels[goal], ...tuning, preset, extra, launch, summary: t('{0} · {1} FPS cap', t(base.label), tuning.fps) }
   })
 }
 
@@ -166,23 +178,53 @@ function pcTunings() {
 // is the one shown.
 const tuningKey = 'vodka.pcTuning'
 
+function pickedTuning(): string | null {
+  try { return localStorage.getItem(tuningKey) } catch { return null } // session only
+}
+
 function currentTuning() {
   if (state.hardwarePending) return undefined
   const pinned = !!state.config.linux?.pins?.frame_rate
   const matching = pcTunings().filter(item => matchesPreset(item.preset) && (pinned || settingValue('frame_rate') === item.fps))
-  let picked: string | null = null
-  try { picked = localStorage.getItem(tuningKey) } catch { /* session only */ }
+  const picked = pickedTuning()
   return matching.find(item => item.goal === picked) ?? matching[0]
 }
 
+// The scan's pick for a new install: Performance where the card holds 90 or
+// more with it, Balanced below that.
+function recommendedGoal(): Goal {
+  return Number(tuningFor(state.hardware, 'performance').fps) >= 90 ? 'performance' : 'balanced'
+}
+
+const tunedKeys = ['upscaler', 'upscaler_mode', 'texture_detail', 'draw_scale', 'crowd_density', 'frame_rate']
+
+// Finishing setup: the display's size while the output is still the console
+// default, and the recommended goal unless one was picked or the picture was
+// already set by hand.
+function applyAutoSetup(): void {
+  if (state.hardwarePending || !state.hardware) return
+  const size = displayResolution()
+  if (size && state.config.launch.resolution === 'default' && !state.boot?.platform?.runnerChoices.length) {
+    state.config.launch.resolution = size
+    void saveConfig().catch(() => undefined) // saveConfig reports the error.
+  }
+  if (pickedTuning() || currentTuning() || tunedKeys.some(key => key in state.values)) return
+  applyTuning(recommendedGoal())
+}
+
+// Custom in setup: keep the settings as they are, now and when setup finishes.
 function applyTuning(goal: string): void {
+  if (goal === 'custom') {
+    if (!state.hardwarePending) try { localStorage.setItem(tuningKey, goal) } catch { /* session only */ }
+    return
+  }
   const tuning = pcTunings().find(item => item.goal === goal)
   if (!tuning || state.hardwarePending) return
-  applyGraphicsPreset(tuning.profile, tuning.fps, tuning.extra)
+  applyGraphicsPreset(tuning.profile, tuning.fps, tuning.extra, tuning.launch)
   try { localStorage.setItem(tuningKey, goal) } catch { /* session only */ }
 }
 
-// The Settings shortcut changes only upscaling and frame generation.
+// The Settings shortcut changes only upscaling, frame generation and Reflex.
 function applyBestPreset(): void {
   if (state.hardwarePending) return
   const nvidia = isNvidiaGpu()
@@ -191,6 +233,6 @@ function applyBestPreset(): void {
 }
 
 export {
-  applyBestPreset, applyGraphicsPreset, applyPreset, applyTuning, currentTuning, graphicsPresets, matchesPicturePreset, matchesPreset, pcTunings,
-  presetOverrides, upscalingPresetLabel,
+  applyAutoSetup, applyBestPreset, applyGraphicsPreset, applyPreset, applyTuning, currentTuning, graphicsPresets,
+  matchesPicturePreset, matchesPreset, pcTunings, pickedTuning, presetOverrides, recommendedGoal, upscalingPresetLabel,
 }
