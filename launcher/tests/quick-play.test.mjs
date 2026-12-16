@@ -26,7 +26,7 @@ async function open(startupStatus, duringLoad = []) {
     tab: 'Play', telemetry: {}, window: { addEventListener() {}, setTimeout() {} },
     mountShell() {}, wireEvents() {}, applyThemeToDocument() {}, applyUiScale() {}, applyMotion() {}, startPadNavigation() {},
     renderPane() { mounted = true }, syncWindowMaxState() {}, drawUpdateUi() {},
-    refreshReady() {}, refreshSettings() {}, refreshBindings() {}, refreshSession() {}, refreshSetup() {},
+    refreshReady() {}, refreshSettings() {}, refreshBindings() {}, refreshSession() {}, reviewLastSession() {}, noteSessionEnd() {}, refreshSetup() {},
     async detectHardware() {}, resetLiveMetrics() {},
     setNotice(text, error, actions) { notices.push({ text, error, actions }) },
     updateChrome() {

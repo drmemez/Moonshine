@@ -1,0 +1,101 @@
+# TESTPLAN
+
+What John runs, in order, and what to send back. Every run uses the portable copy in `C:\Users\jglot\Downloads\Moonshine\portable` and records itself with `bench.ps1`.
+
+## Before the first run
+
+- Close Moonshine and the game.
+- Saves and game settings were backed up on 2026-12-16 to `Moonshine\backups\game-data-20261216-024256` (12 files, each checked against its source by SHA-256). This is the way back if anything goes wrong.
+- The game dump is copied to `C:\Games\GTA VI original backup\game`: all 111 files match the original by SHA-256 (`MANIFEST.sha256` beside it). Moonshine never writes to the game's files: every change is made in memory while it runs.
+- Each new `moonshine-runtime.exe` builds the game's graphics pipelines again the first time it runs, because the store of built pipelines is tied to the exact executable. Expect hitches in run 1 while that happens. Frame-rate and stutter numbers count from run 2 on.
+
+## How to start a recorded run
+
+Open PowerShell and run:
+
+```powershell
+cd C:\Users\jglot\Downloads\Moonshine\portable
+powershell -ExecutionPolicy Bypass -File .\bench.ps1 -Label smoke
+```
+
+The script opens Moonshine. Press Play, do the run, then quit the game from its own menu. The results land in `portable\benchmarks\<time>-<label>\`:
+
+- `summary.md`: frame rate, 1% and 0.1% lows, frame-time spread, GPU load, power, temperature, VRAM, CPU and memory.
+- `frames.csv`: one row per frame.
+- `controls\`: the game's input actions per mode.
+
+## Run 1: smoke test (10 minutes)
+
+Label: `smoke`.
+
+1. Moonshine opens with the M logo, black and bottle green, and a yellow Play button. The taskbar shows the M too. Your settings and saves should all still be there.
+2. Open Settings. Every setting has a line under it saying what it does. Display > Resolution names the sizes (4K, 1440p, 1080p) and marks your display's own size. Tell me any setting whose line is unclear or wrong.
+3. On Play, try the Optimizer row under "Tuned for this PC": pick a goal and check that the settings it changes make sense for it. Pick Performance again afterwards.
+4. Play, load your save, walk around for a minute. Press F9 for the performance overlay.
+5. Press Esc for the pause menu.
+   - The prompts for switching tabs now read Q and E (they read Tab and Q before). Q goes back a tab, E forward.
+   - Clicking a tab doesn't switch to it yet; that needs the tab buttons found in the game's menu code. Use Q and E.
+   - On a row with a slider or a list of choices (brightness, a volume, subtitles), hold the left button and drag sideways: it should step with the mouse. Shift with the wheel, or tilting the wheel, steps it too.
+   - Scroll a long list with the wheel. It should feel about three times quicker than in the last test.
+6. Press P for the map. Drag it, scroll to zoom.
+7. Put a browser on your second display and click into it while the game stays in view: the frame rate should stay at your cap (it dropped to 30 in the last test). Then minimize the game for ten seconds: it drops to the background cap while hidden, and comes straight back.
+8. Quit from the game's menu. On Play, the Last session card should show time played, average FPS, 1% low and late frames. Send me a screenshot of it.
+
+## Run 2: 120 FPS in the city (5 minutes)
+
+Label: `city-120`.
+
+1. FPS cap 120 (or the row "Tuned for this PC" recommends).
+2. Drive through the densest part of the city for 3 to 4 minutes. Stop once to stand in a busy street for 30 seconds.
+3. Watch whether the game's speed looks right at 120: cars, people walking, the clock.
+4. Quit normally.
+
+## Run 3: same route at 60 (5 minutes)
+
+Label: `city-60`. Run 2 with the cap at 60. Shows the headroom, and how much quieter the PC is at 60.
+
+## Run 4: where the card's time goes (5 minutes)
+
+Label: `city-card`. Start it with the card timer on:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\bench.ps1 -Label city-card -CardTimes
+```
+
+Same route and settings as run 2. In the last test the card set the pace in the open world (about 70 FPS while Reflex waited on it). This run shows which kinds of work take its time, so the next optimizations go where they matter. The timer costs a little speed, so this run's frame rate doesn't count.
+
+## Run 5: input sweep (10 minutes)
+
+Label: `input`. Spend about 30 seconds in each:
+
+- on foot: walk, sprint, jump, crouch, cover, aim, shoot, reload
+- weapon wheel (hold Tab)
+- phone (Up arrow)
+- a car: drive, handbrake, horn, headlights, radio
+- a boat, a motorbike or a plane if one is handy
+- the map (P) and the pause menu (Esc)
+- any lockpick or minigame you meet
+
+Note any prompt that names the wrong key, and any key that sticks, repeats or is missed.
+
+## Optional: above 120 (5 minutes)
+
+Only once run 2 held 120. Your display is 239 Hz: try 144 (`city-144`), then 240 (`city-240`) if 144 holds. Expect more fan noise at 240.
+
+## Optional: Quiet and Competitive (10 minutes)
+
+Run 2's route twice more, with the Optimizer set to Quiet (`city-quiet`), then Competitive (`city-competitive`). The summaries' power and temperature show what Quiet really saves. Tell me how loud the fans were each time.
+
+## Optional: CPU profile (5 minutes)
+
+`.\bench.ps1 -Label city-profile -CpuProfile`, run 2's settings and route for 3 minutes. Send the folder: `profile.csv` is read here with this build's `moonshine-runtime.pdb`. The sampling slows the game a little, so its frame rate doesn't count.
+
+## Last: a fresh first start
+
+Once everything above is done, Moonshine gets set up from scratch on this PC, as a new player would: the setup file, the first-start steps (game folder, runtimes, hardware scan, profile), shader preparation and the first launch. The old VODKA folders and caches are removed first, after you confirm the list.
+
+## What to send back
+
+- Each run's `summary.md` (or zip the whole `benchmarks` folder).
+- `controls\active.tsv` and `controls\controls.tsv` from run 5.
+- Your notes from runs 1 and 5, and the Last session screenshot.

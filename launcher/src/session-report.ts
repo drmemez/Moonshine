@@ -5,6 +5,7 @@ import { state } from './state'
 import { steadyCap } from './steady-cap'
 import type { SessionCauses, SessionReport } from './types'
 import { esc } from './ui'
+import { views } from './views'
 
 // In order of the advice's priority when two causes hold as many frames.
 const causes: readonly { key: keyof SessionCauses; label: string; description: string }[] = [
@@ -107,6 +108,7 @@ async function refreshSession(): Promise<void> {
     state.session = null
   }
   drawSessionCard()
+  views.updateTopbarLiveChip()
 }
 
 export { drawSessionCard, refreshSession, renderSessionCard, renderSessionInner }

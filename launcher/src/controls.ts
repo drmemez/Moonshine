@@ -29,10 +29,10 @@ export const pathFields: PathFieldMeta[] = [
   },
   {
     key: 'larpExe',
-    label: 'Doomsday core',
-    shortLabel: 'Doomsday core',
+    label: 'Moonshine core',
+    shortLabel: 'Moonshine core',
     ext: 'exe',
-    help: 'Path to the Doomsday core (vodka.exe)',
+    help: 'Path to the Moonshine runtime (moonshine-runtime.exe)',
   },
   {
     key: 'dataDir',
@@ -130,7 +130,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'backgroundFps',
     label: 'Frame-rate cap in the background',
-    description: 'While another window has the focus or the game is minimized.',
+    description: 'While the game is minimized, or another window has the focus on its display. Left in view on a second display, it keeps its full rate.',
     control: 'select',
     inGame: 'background_fps',
     choices: [['0', 'Off'], ...pairChoices('30', '45', '60')],
@@ -181,13 +181,13 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'dsTriggers',
     label: 'DualSense Adaptive Triggers',
-    description: '',
+    description: 'Makes the DualSense triggers push back when you aim, shoot and brake, as on PS5.',
     control: 'toggle',
   },
   {
     key: 'dsTriggerStrength',
     label: 'Trigger Strength',
-    description: '',
+    description: 'How firmly the adaptive triggers push back.',
     control: 'select',
     choices: [
       ['strong', 'Strong (PS5)'],
@@ -199,7 +199,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'dsLightbar',
     label: 'Light Bar',
-    description: '',
+    description: 'The colour of the DualSense light bar. Dynamic lets the game set it.',
     control: 'select',
     choices: [
       ['dynamic', 'Dynamic (game)'],
@@ -220,7 +220,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'ultrawide',
     label: 'Ultrawide',
-    description: '',
+    description: "Plays at your monitor's own shape, such as 21:9 or 32:9, with the HUD and menus laid out to fit.",
     control: 'toggle',
   },
   {
@@ -238,7 +238,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'gameLanguage',
     label: 'Game Language',
-    description: '',
+    description: "The language of the game's text and subtitles. System Default follows Windows.",
     control: 'select',
     choices: [
       ['auto', 'System Default'],
@@ -259,14 +259,14 @@ export const launchFields: LaunchFieldMeta[] = [
   },
   {
     key: 'autoMinimize',
-    label: 'Minimize Launcher While Playing',
-    description: 'Restores the launcher when you quit the game.',
+    label: 'Minimize While Playing',
+    description: 'Restores Moonshine when you quit the game.',
     control: 'toggle',
   },
   {
     key: 'skipIntro',
     label: 'Skip Intro Movies',
-    description: '',
+    description: 'Skips the logo videos when the game starts.',
     control: 'toggle',
   },
   {
@@ -297,7 +297,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'gpuCrashDiagnostics',
     label: 'GPU crash details',
-    description: 'Save extra details in launcher.log after a GPU crash. May reduce performance.',
+    description: 'Save extra details in moonshine.log after a GPU crash. May reduce performance.',
     control: 'toggle',
   },
   {
@@ -366,7 +366,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'streamBudget',
     label: 'Stream Budget',
-    description: '',
+    description: 'Video memory the game aims to use for streamed textures and models. Lower it if you run out of video memory. Leave blank for Default.',
     control: 'integer',
     min: 1,
     placeholder: 'Default',
@@ -375,7 +375,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'cardBudget',
     label: 'Video memory limit',
-    description: '',
+    description: 'The most video memory Moonshine plans for. Set it lower if other programs share your graphics card. Leave blank for Default.',
     control: 'integer',
     min: 1,
     placeholder: 'Default',
@@ -393,7 +393,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'dstorageCacheGb',
     label: 'DirectStorage Cache Cap',
-    description: '',
+    description: 'Disk space for decoded game data, so later loads are faster. 0 turns the cache off.',
     control: 'integer',
     min: 0,
     placeholder: '256',
@@ -427,7 +427,8 @@ export const settingsTabs: { id: SettingsTab; label: string }[] = [
   { id: 'effects', label: 'Effects & Camera' },
   { id: 'keybinds', label: 'Mouse & Keyboard' },
   { id: 'controller', label: 'Controller' },
-  { id: 'game', label: 'Game & Launcher' },
+  { id: 'game', label: 'Game' },
+  { id: 'app', label: 'App' },
   { id: 'folders', label: 'Folders' },
   { id: 'advanced', label: 'Advanced' },
   { id: 'experimental', label: 'Experimental' },
@@ -606,7 +607,8 @@ export const upscalingTabFields: string[] = [
 ]
 
 /** Game & everyday paths tab (launch preference + core user directories). */
-export const gameTabLaunchFields: string[] = ['gameLanguage', 'autoMinimize', 'skipIntro', 'weatherFix', 'rainFix', 'rain_fix']
+export const gameTabLaunchFields: string[] = ['gameLanguage', 'skipIntro', 'weatherFix', 'rainFix', 'rain_fix']
+export const appTabLaunchFields: string[] = ['autoMinimize']
 export const gameTabPathKeys: (keyof Paths)[] = ['gameDir', 'larpExe', 'dataDir', 'cacheDir', 'bindings']
 
 /** Advanced tuning fields moved cleanly out of everyday tabs. */
@@ -637,21 +639,21 @@ export const advancedOverrideFields: string[] = ['mfgUnlocker', 'ultimateEdition
 
 /** Friendly player-facing description overrides for common settings.ini fields. */
 export const friendlyDescriptions: Record<string, string> = {
-  rain_fix: 'Auto follows the launcher toggle. On or Off overrides it and is saved by F10.',
+  rain_fix: 'Auto follows the toggle in Moonshine. On or Off overrides it and is saved by F10.',
   display_mode: 'Press Alt+Enter to switch between windowed and borderless.',
   hdr: 'Turn on HDR in your display settings first.',
   hdr_peak_brightness: 'Set this to the peak brightness of your display.',
   hdr_black_level: 'Lower gives deeper blacks. Raise it if shadows lose detail.',
   hdr_brightness: 'Overall brightness of the picture in HDR.',
   hdr_paper_white: 'Brightness of the HUD, menus and overlays in HDR.',
-  resolution: '',
-  frame_rate: '',
-  upscaler: '',
+  resolution: 'The size of the game image. The size of your display gives the sharpest picture.',
+  frame_rate: 'The highest frame rate the game runs at. A cap a little under your refresh rate keeps play smooth and your PC quieter.',
+  upscaler: 'Renders fewer pixels and rebuilds a sharp image, for much higher FPS. DLSS needs an RTX card. FSR and XeSS work on most GPUs.',
   upscaler_mode: 'Auto selects Quality on Series S and Performance on Series X.',
   ray_reconstruction: 'Uses DLSS to reduce noise in reflections and lighting.',
   neural_rendering: 'Experimental DLSS 5 lighting and detail, off by default. Requires native Windows, a current driver and an active upscaler. Get Runtimes under System. RTX 50 uses NVIDIA-signed dlss/nvngx_dlssnr.dll. RTX 20/30/40 uses unsigned openNR dlss-nr-compat/nvngx_dlssnr.dll, verified by SHA-256. Reduces FPS and uses more VRAM.',
   neural_rendering_scale: 'At 25%, the model processes fewer pixels, but lighting and fine detail may look softer. Display resolution stays the same.',
-  upscaler_sharpening: '',
+  upscaler_sharpening: 'How much the upscaler sharpens the image. Lower it if edges look grainy.',
   upscaler_sharpener: 'RCAS reduces halos. CAS brings out fine detail.',
   frame_generation: 'Adds extra frames for smoother motion.',
   frame_generator: 'DLSS needs an RTX card. FSR works on most GPUs.',
@@ -659,7 +661,7 @@ export const friendlyDescriptions: Record<string, string> = {
   frame_warp: 'Experimental. Adjusts the camera just before display without moving the HUD. Requires an NVIDIA RTX GPU, nvngx_latewarp.dll (install via Get Runtimes under System) and an active upscaler. Works without Frame Generation or with DLSS Frame Generation. FSR and XeSS Frame Generation are unsupported. Off by default.',
   frame_warp_reach: 'Limits how far Frame Warp can rotate each frame. The default of 1.9° matches the NGX single-pass gather kernel. Higher values may cause artifacts at the edges of the screen.',
   texture_detail: 'Lower this if you run out of video memory.',
-  motion_blur: '',
+  motion_blur: 'Blurs fast camera and object movement. Off gives the clearest picture.',
   depth_of_field: 'Blurs objects outside the focus area.',
   vignette: 'Darkens the corners of the screen.',
   aim_vignette: 'Darkens corners when aiming or driving fast.',
@@ -669,11 +671,11 @@ export const friendlyDescriptions: Record<string, string> = {
   crowd_density: 'Fewer pedestrians can improve FPS in busy areas.',
   traffic_density: 'Fewer vehicles can improve FPS in busy areas.',
   panel_scale: 'Size of the F9 performance overlay. Smaller covers less of the HUD.',
-  gamma: '',
+  gamma: 'Picture brightness outside HDR. Raise it if dark scenes lose detail.',
   scaling_mode: 'Sets the render resolution when upscaling is off.',
   taa: 'Smooths jagged edges over several frames.',
-  motion_blur_limit: '',
-  motion_blur_scale: '',
+  motion_blur_limit: 'Limits how far a fast object can smear.',
+  motion_blur_scale: 'How strong motion blur is when it is on.',
   sync_interval: 'How many screen refreshes each frame stays visible.',
 }
 

@@ -5,7 +5,7 @@
 Records a benchmark run: every frame's time plus CPU, GPU, memory, power and temperature samples.
 .DESCRIPTION
 Starts the launcher with a per-frame log (LARP_FRAME_LOG) and samples the system once a second while
-vodka.exe runs. It also records the game's input actions per mode (LARP_CONTROL_DUMP) in controls\. When the game exits it writes summary.md and summary.json beside the raw files in
+moonshine-runtime.exe runs. It also records the game's input actions per mode (LARP_CONTROL_DUMP) in controls\. When the game exits it writes summary.md and summary.json beside the raw files in
 benchmarks\<time>-<label>. Press Play in the launcher, play the route, then close the game normally.
 
 Only frames while the game clock runs (not paused, not in menus or the front end) count toward the
@@ -13,17 +13,23 @@ summary when the build can tell. Real frames only: this build never generates fr
 .PARAMETER Label
 A short name for the run, such as "city-drive-120".
 .PARAMETER Launcher
-The launcher to start. Defaults to vodka-launcher.exe beside this script.
+The launcher to start. Defaults to Moonshine.exe beside this script.
 .PARAMETER Summarize
 Only rebuild the summary of an existing run folder.
 .PARAMETER CpuProfile
 Also samples where the game's threads and the layer's frame threads spend their CPU time
 (LARP_PROFILE), into profile.csv; scripts\profile-report.py names it. Each sample stops a thread
 for a few microseconds, so keep profiling runs apart from benchmark runs.
+.PARAMETER CardTimes
+Also times the graphics card's work by kind (LARP_CARD_TIMES): once a second the game log gets a
+line of where the card's time went and how long it sat idle between submissions. The timestamps
+cost a little card time, so keep these runs apart from benchmark runs too.
 .EXAMPLE
 .\bench.ps1 -Label city-drive-120
 .EXAMPLE
 .\bench.ps1 -Label city-profile -CpuProfile
+.EXAMPLE
+.\bench.ps1 -Label city-card -CardTimes
 .EXAMPLE
 .\bench.ps1 -Summarize .\benchmarks\20261216-101500-city-drive-120
 #>
@@ -33,12 +39,13 @@ param(
     [string]$Launcher,
     [string]$OutDir,
     [string]$Summarize,
-    [switch]$CpuProfile
+    [switch]$CpuProfile,
+    [switch]$CardTimes
 )
 
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-if (-not $Launcher) { $Launcher = Join-Path $here 'vodka-launcher.exe' }
+if (-not $Launcher) { $Launcher = Join-Path $here 'Moonshine.exe' }
 if (-not $OutDir) { $OutDir = Join-Path $here 'benchmarks' }
 $invariant = [Globalization.CultureInfo]::InvariantCulture
 
@@ -340,37 +347,43 @@ if ($Summarize) {
 }
 
 if (-not (Test-Path -LiteralPath $Launcher)) { throw "No launcher at $Launcher." }
-if (Get-Process -Name vodka -ErrorAction SilentlyContinue) { throw 'The game is already running. Close it first.' }
+if (Get-Process -Name moonshine-runtime -ErrorAction SilentlyContinue) { throw 'The game is already running. Close it first.' }
 # A launcher already open would take this start over without the variables below.
-if (Get-Process -Name vodka-launcher -ErrorAction SilentlyContinue) { throw 'A launcher is open. Close it first.' }
+if (Get-Process -Name moonshine -ErrorAction SilentlyContinue) { throw 'A launcher is open. Close it first.' }
 
 $safe = ($Label -replace '[^A-Za-z0-9._-]', '-')
 $run = Join-Path $OutDir ("{0}-{1}" -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $safe)
 New-Item -ItemType Directory -Path $run -Force | Out-Null
 $frameLog = Join-Path $run 'frames.csv'
 
-$launcherLog = Join-Path $env:APPDATA 'app.skuza.vodka\logs\launcher.log'
+# A portable copy keeps its logs beside Moonshine.exe; an installed one in AppData.
+$launcherDir = Split-Path -Parent $Launcher
+$portable = (Test-Path -LiteralPath (Join-Path $launcherDir 'launcher-config.json')) -or
+    (Test-Path -LiteralPath (Join-Path $launcherDir 'moonshine-portable.txt'))
+$logBase = if ($portable) { $launcherDir } else { Join-Path $env:APPDATA 'com.memez.moonshine' }
+$launcherLog = Join-Path $logBase 'logs\moonshine.log'
 $logStart = if (Test-Path -LiteralPath $launcherLog) { (Get-Item -LiteralPath $launcherLog).Length } else { 0 }
 
 $env:LARP_FRAME_LOG = $frameLog
 $env:LARP_CONTROL_DUMP = Join-Path $run 'controls'
 if ($CpuProfile) { $env:LARP_PROFILE = Join-Path $run 'profile.csv' }
+if ($CardTimes) { $env:LARP_CARD_TIMES = '1' }
 try {
     Start-Process -FilePath $Launcher -WorkingDirectory (Split-Path -Parent $Launcher) | Out-Null
 } finally {
-    Remove-Item Env:LARP_FRAME_LOG, Env:LARP_CONTROL_DUMP, Env:LARP_PROFILE -ErrorAction SilentlyContinue
+    Remove-Item Env:LARP_FRAME_LOG, Env:LARP_CONTROL_DUMP, Env:LARP_PROFILE, Env:LARP_CARD_TIMES -ErrorAction SilentlyContinue
 }
 
 Write-Host "Recording to $run"
 Write-Host 'Press Play in the launcher. Close the game normally when the route is done.'
 
-# The launcher also starts vodka.exe to prepare shaders; follow only the one that runs the game.
+# The launcher also starts moonshine-runtime.exe to prepare shaders; follow only the one that runs the game.
 $game = $null
 $deadline = (Get-Date).AddMinutes(15)
 while (-not $game) {
     if ((Get-Date) -gt $deadline) { throw 'The game did not start within 15 minutes.' }
     Start-Sleep -Seconds 1
-    $play = Get-CimInstance Win32_Process -Filter "Name = 'vodka.exe'" -ErrorAction SilentlyContinue |
+    $play = Get-CimInstance Win32_Process -Filter "Name = 'moonshine-runtime.exe'" -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandLine -match '\srun\s' } | Select-Object -First 1
     if ($play) { $game = Get-Process -Id $play.ProcessId -ErrorAction SilentlyContinue }
 }

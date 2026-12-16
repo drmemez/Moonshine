@@ -1,6 +1,6 @@
 # CHANGELOG
 
-Changes in this build against upstream VODKA 0.7.6 (tag `vodka-v0.7.6-baseline`), newest first. Each line names its commit; `git show <commit>` has the detail. Nothing here has been measured in game yet: see `memez/TESTPLAN.md`.
+Changes in this build against upstream VODKA 0.7.6 (tag `vodka-v0.7.6-baseline`), newest first. Each line names its commit; `git show <commit>` has the detail. Nothing here has been measured in game yet: see `docs/dev/TESTPLAN.md`.
 
 ## 2026-12-16
 
@@ -105,9 +105,9 @@ Changes in this build against upstream VODKA 0.7.6 (tag `vodka-v0.7.6-baseline`)
 - `bench.ps1`: starts the launcher, records a run (frame times, GPU and CPU samples, the game log, the game's input actions) and writes a summary with average FPS, 1% and 0.1% lows, p99, frame-time spread, power, temperature, VRAM and RAM. (4b3488d, fa9d940, dccb9b3)
 - `LARP_FRAME_LOG=<file>`: one CSV row per presented frame: frame time, where the frame's time went (translation, present, GPU, pipeline and frame waits), draws, pipelines being built and whether the game was in play. A slow disk drops rows rather than stalling a frame. (4b3488d)
 - `LARP_CONTROL_DUMP=<folder>`: writes the game's input actions with their names, and which key or button drives each, per mode. (dccb9b3)
-- `scripts/package-memez.ps1` assembles the portable test build. (068b07f)
+- `scripts/package-portable.ps1` assembles the portable test build. (068b07f)
 - Three upstream tests that failed in debug builds on this PC now pass. (83c9fce)
 
 ### Notes
 
-- `memez/`: the brief, progress, architecture, graphics, research, baseline, keybinds, feature parity and test plan. (92544a2, 4449134, fa9d940)
+- `docs/dev/`: the brief, progress, architecture, graphics, research, baseline, keybinds, feature parity and test plan. (92544a2, 4449134, fa9d940)

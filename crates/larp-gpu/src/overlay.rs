@@ -256,7 +256,7 @@ impl Look {
 
 /// Theme palette for all in-game overlays (F9 performance HUD, F10 settings
 /// menu, and pipeline compilation banner). Mirrors the launcher's CSS design
-/// tokens (`launcher/src/palette.ts`), defaulting to **Doomsday** (night
+/// tokens (`launcher/src/palette.ts`), defaulting to **Moonshine** (night
 /// blue and corona gold) and overridable via `LARP_OVERLAY_THEME`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct OverlayPalette {
@@ -291,36 +291,20 @@ fn parse_hex_rgb(value: &str) -> Option<[u8; 3]> {
 }
 
 impl OverlayPalette {
-    const DOOMSDAY: Self = Self {
-        bg: [0x10, 0x13, 0x1d],
-        bg_elevated: [0x16, 0x1a, 0x27],
-        surface: [0x1d, 0x22, 0x32],
-        surface_hover: [0x26, 0x2c, 0x40],
-        border: [0x2a, 0x30, 0x46],
-        border_strong: [0x42, 0x4b, 0x69],
-        fg: [0xf1, 0xec, 0xe1],
-        fg_muted: [0xa7, 0xa6, 0xb4],
-        fg_subtle: [0x6f, 0x71, 0x87],
-        accent: [0xff, 0xb5, 0x47],
-        ok: [0x57, 0xd6, 0xa3],
-        warn: [0xff, 0x8a, 0x5c],
-        danger: [0xff, 0x4f, 0x5e],
-    };
-
-    const MEMEZ: Self = Self {
-        bg: [0x0e, 0x0f, 0x1f],
-        bg_elevated: [0x15, 0x17, 0x2b],
-        surface: [0x1d, 0x20, 0x37],
-        surface_hover: [0x27, 0x2b, 0x47],
-        border: [0x2a, 0x2e, 0x4b],
-        border_strong: [0x45, 0x4a, 0x73],
-        fg: [0xef, 0xf0, 0xfa],
-        fg_muted: [0xa4, 0xa8, 0xc9],
-        fg_subtle: [0x70, 0x75, 0x9b],
-        accent: [0xff, 0x3d, 0x8b],
-        ok: [0x3d, 0xdb, 0xb0],
-        warn: [0xff, 0xc1, 0x45],
-        danger: [0xff, 0x5d, 0x52],
+    const MOONSHINE: Self = Self {
+        bg: [0x04, 0x06, 0x05],
+        bg_elevated: [0x08, 0x10, 0x0b],
+        surface: [0x0f, 0x1d, 0x15],
+        surface_hover: [0x16, 0x29, 0x1e],
+        border: [0x13, 0x24, 0x1a],
+        border_strong: [0x2a, 0x5a, 0x3d],
+        fg: [0xee, 0xf2, 0xe8],
+        fg_muted: [0xa3, 0xb4, 0xa7],
+        fg_subtle: [0x64, 0x78, 0x69],
+        accent: [0xf6, 0xc4, 0x45],
+        ok: [0x3f, 0xc4, 0x7f],
+        warn: [0xf0, 0xa0, 0x4b],
+        danger: [0xef, 0x5d, 0x5d],
     };
 
     const EMBER: Self = Self {
@@ -421,8 +405,7 @@ impl OverlayPalette {
 
     fn from_preset(name: &str) -> Option<Self> {
         match name.trim().to_ascii_lowercase().as_str() {
-            "doomsday" => Some(Self::DOOMSDAY),
-            "memez" => Some(Self::MEMEZ),
+            "moonshine" | "doomsday" | "memez" => Some(Self::MOONSHINE),
             "ember" => Some(Self::EMBER),
             "obsidian" => Some(Self::OBSIDIAN),
             "paper" => Some(Self::PAPER),
@@ -434,7 +417,7 @@ impl OverlayPalette {
     }
 
     fn parse(spec: &str) -> Self {
-        let mut p = Self::DOOMSDAY;
+        let mut p = Self::MOONSHINE;
         for part in spec.split(';').map(str::trim).filter(|s| !s.is_empty()) {
             if let Some((key, val)) = part.split_once('=') {
                 if key.eq_ignore_ascii_case("preset") {
@@ -483,7 +466,7 @@ fn palette() -> &'static OverlayPalette {
             .ok()
             .filter(|s| !s.trim().is_empty())
             .map(|s| OverlayPalette::parse(&s))
-            .unwrap_or(OverlayPalette::DOOMSDAY)
+            .unwrap_or(OverlayPalette::MOONSHINE)
     })
 }
 
@@ -1633,12 +1616,12 @@ mod theme_tests {
 
     #[test]
     fn overlay_palette_parses_presets_and_token_overrides() {
-        assert_eq!(OverlayPalette::parse("doomsday"), OverlayPalette::DOOMSDAY);
-        assert_eq!(OverlayPalette::parse("memez"), OverlayPalette::MEMEZ);
+        assert_eq!(OverlayPalette::parse("moonshine"), OverlayPalette::MOONSHINE);
+        assert_eq!(OverlayPalette::parse("doomsday"), OverlayPalette::MOONSHINE);
         assert_eq!(OverlayPalette::parse("ember"), OverlayPalette::EMBER);
         assert_eq!(OverlayPalette::parse("paper"), OverlayPalette::PAPER);
         assert_eq!(OverlayPalette::parse("ink"), OverlayPalette::INK);
-        assert_eq!(OverlayPalette::parse("unknown"), OverlayPalette::DOOMSDAY);
+        assert_eq!(OverlayPalette::parse("unknown"), OverlayPalette::MOONSHINE);
 
         let custom = OverlayPalette::parse("obsidian;accent=#ff5500;bg=#101010;ok=#00ff88");
         assert_eq!(custom.bg, [0x10, 0x10, 0x10]);

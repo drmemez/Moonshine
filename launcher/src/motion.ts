@@ -1,6 +1,6 @@
 import { renderChoices } from './ui'
 
-const MOTION_KEY = 'vodka.motion'
+const MOTION_KEY = 'moonshine.motion'
 
 const MOTION_CHOICES: [string, string][] = [
   ['system', 'System'],

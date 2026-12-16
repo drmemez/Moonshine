@@ -31,7 +31,7 @@ const definitions = [
 
 test('each editable launcher, title, path and binding setting has exactly one section', () => {
   const sections = settingsSections(definitions)
-  assert.equal(sections.length, 11)
+  assert.equal(sections.length, 12)
   assert.equal(raw.length, 81)
   assert.deepEqual(sections.find(s => s.id === 'experimental').keys, raw.map(m => m[1]))
   const actions = [...bindings.match(/const ACTION_KEYS:[^=]+= &(\[[^;]+\]);/)[1].matchAll(/"(\w+)"/g)].map(m => m[1])
@@ -192,7 +192,7 @@ function resetFixture() {
     boot: { defaultLaunch: { console: 'series-s', resolution: 'default' } },
     values: { frame_rate: '30', draw_scale: '85%', bvh_quality: 'high' }, pendingSettingWrites: { frame_rate: '60' },
     bindingChanged, bindingsState: { ...bindingDefaults, invertY: true, keys: defaultKeys },
-    hasCustomTokenOverrides: () => false, detectActivePreset: () => 'doomsday', DEFAULT_PRESET: 'doomsday', readUiScale: () => 'auto', readMotion: () => 'system', readPadNav: () => 'on',
+    hasCustomTokenOverrides: () => false, detectActivePreset: () => 'moonshine', DEFAULT_PRESET: 'moonshine', readUiScale: () => 'auto', readMotion: () => 'system', readPadNav: () => 'on',
     confirmSection: async () => false, saveConfig: () => calls.push('config'),
     flushSettingWrites: () => calls.push({ ...state.pendingSettingWrites }), drawSettingsTabContent() {},
   }

@@ -13,7 +13,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use larp_core::pad::{
     PadControl, VK_BACK, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_TAB, VK_UP,
@@ -281,6 +281,39 @@ const A_ICON: u32 = PAD_ICONS[6];
 const FOOT_LOOK: usize = 3;
 const DRIVE_LOOK: usize = FOOT_LOOK + FOOT_SOURCES.len() - 1;
 const LITERAL_LOOK: usize = DRIVE_LOOK + DRIVE_SOURCES.len();
+/// LB and RB as the keys that switch menu tabs. Past the layout's nibbles,
+/// so it is picked by [`MENU_TABS`] instead.
+const MENU_LOOK: usize = LITERAL_LOOK + 1;
+/// The sources of LB and RB.
+const MENU_TAB_SOURCES: [u8; 2] = [8, 11];
+const LB_ICON: u32 = PAD_ICONS[MENU_TAB_SOURCES[0] as usize];
+const RB_ICON: u32 = PAD_ICONS[MENU_TAB_SOURCES[1] as usize];
+static MENU_TABS: AtomicBool = AtomicBool::new(false);
+
+/// Has LB and RB prompts name the menu tab keys (Q and E) while `on`: the
+/// input sets it while those keys switch tabs.
+pub fn show_menu_tabs(on: bool) {
+    if MENU_TABS.load(Ordering::Relaxed) != on {
+        MENU_TABS.store(on, Ordering::Relaxed);
+    }
+}
+
+/// The look a key cap probe for `source` shows under `layout`.
+fn cap_marker(layout: KeyCapLayout, source: u8) -> usize {
+    if MENU_TABS.load(Ordering::Relaxed) && MENU_TAB_SOURCES.contains(&source) {
+        return MENU_LOOK;
+    }
+    layout.marker(source)
+}
+
+/// The labels of the menu tab keys' caps; other controls have none.
+pub(crate) fn menu_tab_labels(controls: &[PadControl]) -> Option<Vec<&'static str>> {
+    match controls {
+        [PadControl::LeftShoulder] => Some(vec![key_label(b'Q')?]),
+        [PadControl::RightShoulder] => Some(vec![key_label(b'E')?]),
+        _ => None,
+    }
+}
 const _: () = assert!(FOOT_SOURCES[FOOT_SOURCES.len() - 1] == DRIVE_SOURCES[0] && LITERAL_LOOK - 2 <= 15);
 
 pub fn use_driving_keys(keys: Vec<(PadControl, Vec<u8>)>) {
@@ -749,16 +782,17 @@ pub(crate) const LIVE_PLATFORM: &[u8] = b"platform_live";
 /// with the marker of the look picked now ([`LOOK_MARKERS`]).
 pub(crate) const LOOK_PROBE: &[u8] = b"larp_look.Current";
 
-/// Three standard looks plus the current on-foot and driving key caps.
-pub(crate) const LOOK_MARKERS: [&[u8]; LITERAL_LOOK + 1] = [
+/// Three standard looks plus the current on-foot, driving and menu key caps.
+pub(crate) const LOOK_MARKERS: [&[u8]; MENU_LOOK + 1] = [
     b"larp_look.L0", b"larp_look.L1", b"larp_look.L2", b"larp_look.L3", b"larp_look.L4",
     b"larp_look.L5", b"larp_look.L6", b"larp_look.L7", b"larp_look.L8", b"larp_look.L9",
     b"larp_look.L10", b"larp_look.L11", b"larp_look.L12", b"larp_look.L13",
-    b"larp_look.L14", b"larp_look.L15", b"larp_look.L16", b"larp_look.L17",
+    b"larp_look.L14", b"larp_look.L15", b"larp_look.L16", b"larp_look.L17", b"larp_look.L18",
 ];
 
 const CAP_PROBE: &[u8] = b"larp_look.Cap";
 const DRIVE_PLATFORM: &[u8] = b"platform_drive";
+const MENU_PLATFORM: &[u8] = b"platform_menu";
 
 // One ASCII suffix per input keeps the lookup on the UI thread constant time.
 fn cap_probe(number: u32) -> Option<Vec<u8>> {
@@ -947,7 +981,13 @@ fn live_base(
     Some(())
 }
 
-fn add_gameplay_caps(classes: &mut Vec<Vec<u8>>, number: u32, key_icons: u64, driving_icons: u64) {
+fn add_gameplay_caps(
+    classes: &mut Vec<Vec<u8>>,
+    number: u32,
+    key_icons: u64,
+    driving_icons: u64,
+    menu_icons: u64,
+) {
     let keyboard = alternate_platform(Some(Style::KeyCaps));
     for source in FOOT_SOURCES {
         let icon = PAD_ICONS[usize::from(source)];
@@ -970,6 +1010,11 @@ fn add_gameplay_caps(classes: &mut Vec<Vec<u8>>, number: u32, key_icons: u64, dr
         LITERAL_A_ICON => icon_class(keyboard, number),
         _ => driving(number),
     });
+    classes.push(if menu_icons & (1u64 << number) != 0 {
+        icon_class(MENU_PLATFORM, number)
+    } else {
+        icon_class(keyboard, number)
+    });
 }
 
 /// `base` (an icon movie, as the title's or redrawn) with a copy of each
@@ -986,6 +1031,7 @@ pub(crate) fn with_alternates(
     base: &[u8],
     looks: &[(Option<Style>, &[u8])],
     driving: Option<&[u8]>,
+    menu: Option<&[u8]>,
 ) -> Result<(Vec<u8>, Vec<Exported>), Refusal> {
     let movie = Movie::parse(base).ok_or(Refusal::NotIconMovie)?;
     let read: Vec<(Option<Style>, Icons)> = looks
@@ -1048,6 +1094,30 @@ pub(crate) fn with_alternates(
             driving_icons |= 1 << number;
         }
     }
+    // LB and RB drawn as the menu tab keys, when the movie has them as key caps.
+    let menu = menu.and_then(|bytes| read_icons(bytes).ok());
+    let mut menu_icons = 0u64;
+    if let Some(icons) = &menu {
+        for (sprite, name) in icons.movie.classes().ok_or(Refusal::Unreadable)? {
+            let Some(number) = name.strip_prefix(ICON_CLASS).and_then(|_| icon_number(name)) else {
+                continue;
+            };
+            if !matches!(number, LB_ICON | RB_ICON) || menu_icons & (1 << number) != 0 {
+                continue;
+            }
+            let Some((_, shapes)) = icons.icons.iter().find(|&&(n, _)| n == number) else {
+                continue;
+            };
+            // A key without a glyph leaves the title's picture: keep the usual cap then.
+            if let Some((_, original)) = read.iter().find(|(style, _)| style.is_none())
+                && shapes.iter().all(|&id| icons.movie.shape_look(id) == original.movie.shape_look(id))
+            {
+                continue;
+            }
+            copies.push(gfx::SpriteCopy { from: &icons.movie, sprite, class: icon_class(MENU_PLATFORM, number) });
+            menu_icons |= 1 << number;
+        }
+    }
     let mut abc = Abc::new();
     for copy in &copies {
         abc.sprite_asset(&copy.class).ok_or(Refusal::Unreadable)?;
@@ -1072,7 +1142,7 @@ pub(crate) fn with_alternates(
             };
             let mut classes = LOOKS.map(class).to_vec();
             if key_icons & (1 << number) != 0 && PAD_ICONS.contains(&number) {
-                add_gameplay_caps(&mut classes, number, key_icons, driving_icons);
+                add_gameplay_caps(&mut classes, number, key_icons, driving_icons, menu_icons);
             }
             (number, classes)
         })
@@ -1257,7 +1327,7 @@ mod tests {
         assert_eq!(cap_number(b"larp_look.Capx0"), None);
         assert_eq!(cap_number(b"larp_look.Cap"), None);
         let car = KeyCapLayout::driving_with_literals(Some, &[7, 5]);
-        assert_eq!(car.marker(7), super::LOOK_MARKERS.len() - 1);
+        assert_eq!(car.marker(7), super::LITERAL_LOOK);
         assert_eq!(car.driving_label(7), Some(7));
         assert_eq!(car.driving_label(5), Some(5));
         for source in super::DRIVE_SOURCES {
@@ -1308,7 +1378,7 @@ mod tests {
             let labels = [30, 32, 31, 33].map(|number| {
                 let source = cap_number(&cap_probe(number).unwrap()).unwrap();
                 let mut names = super::LOOKS.map(|style| icon_class(alternate_platform(style), number)).to_vec();
-                add_gameplay_caps(&mut names, number, u64::MAX, 0);
+                add_gameplay_caps(&mut names, number, u64::MAX, 0, 0);
                 let class = &names[layout.marker(source)];
                 assert!(class.starts_with(alternate_platform(Some(super::Style::KeyCaps))));
                 let icon = icon_number(class).unwrap();
@@ -1803,7 +1873,7 @@ mod tests {
         ];
         let draw = |glyph: &dyn Fn(char) -> Option<Glyph>| {
             let driving = draw_key_caps(&own, glyph, &|c| labels_for(Some(&bindings), c)).unwrap();
-            super::with_alternates(&keys, &looks, Some(&driving)).unwrap().0
+            super::with_alternates(&keys, &looks, Some(&driving), None).unwrap().0
         };
         let combined = draw(&square);
         let movie = Movie::parse(&combined).unwrap();
@@ -1816,7 +1886,7 @@ mod tests {
             let mut names = super::LOOKS
                 .map(|style| super::icon_class(super::alternate_platform(style), number))
                 .to_vec();
-            super::add_gameplay_caps(&mut names, number, u64::MAX, driving_icons);
+            super::add_gameplay_caps(&mut names, number, u64::MAX, driving_icons, 0);
             let name = &names[layout.marker(source)];
             let &(id, _) = classes.iter().find(|(_, class)| *class == name.as_slice()).unwrap();
             let sprite = sprites.iter().find(|s| s.id == id).unwrap();
@@ -1857,6 +1927,72 @@ mod tests {
     }
 
     #[test]
+    fn menu_tab_prompts_name_q_and_e_only_while_they_switch_tabs() {
+        use super::{
+            KeyCapLayout, LB_ICON, MENU_LOOK, MENU_PLATFORM, RB_ICON, Style, add_gameplay_caps,
+            alternate_platform, cap_marker, draw_key_caps, icon_class, labels_for, menu_tab_labels,
+            show_menu_tabs,
+        };
+        use larp_formats::gfx::Movie;
+
+        assert_eq!(menu_tab_labels(&[PadControl::LeftShoulder]), Some(vec!["Q"]));
+        assert_eq!(menu_tab_labels(&[PadControl::RightShoulder]), Some(vec!["E"]));
+        assert_eq!(menu_tab_labels(&[PadControl::A]), None);
+
+        // Each letter its own width, so that caps of different keys differ.
+        let letter = |character: char| {
+            let width = 0.2 + f64::from(u32::from(character) % 5) * 0.08;
+            Some(Glyph {
+                contours: vec![larp_formats::gfx::Contour {
+                    start: [0.0, 0.0],
+                    edges: [[0.0, 0.5], [width, 0.5], [width, 0.0], [0.0, 0.0]]
+                        .map(larp_formats::gfx::Edge::Line)
+                        .to_vec(),
+                }],
+                advance_ems: width + 0.1,
+            })
+        };
+        let own = super::playstation::tests::title_like();
+        let bound = [
+            (PadControl::LeftShoulder, vec![larp_core::pad::VK_TAB]),
+            (PadControl::RightShoulder, vec![b'Q']),
+        ];
+        let keys = draw_key_caps(&own, &letter, &|c| labels_for(Some(&bound), c)).unwrap();
+        let looks: [(Option<Style>, &[u8]); 2] = [(None, &own), (Some(Style::KeyCaps), &keys)];
+        let menu = draw_key_caps(&own, &letter, &menu_tab_labels).unwrap();
+        let (combined, _) = super::with_alternates(&keys, &looks, None, Some(&menu)).unwrap();
+        let movie = Movie::parse(&combined).unwrap();
+        let classes = movie.classes().unwrap();
+        let sprites = movie.sprites().unwrap();
+        let front = |name: &[u8]| {
+            let &(id, _) = classes.iter().find(|(_, class)| *class == name).unwrap();
+            let sprite = sprites.iter().find(|s| s.id == id).unwrap();
+            movie.shape_look(super::still_shapes(sprite).unwrap()[1]).unwrap()
+        };
+        let menu_icons = classes.iter().filter(|(_, name)| name.starts_with(MENU_PLATFORM))
+            .fold(0u64, |bits, (_, name)| bits | (1 << icon_number(name).unwrap()));
+        assert_eq!(menu_icons, (1 << LB_ICON) | (1 << RB_ICON));
+        let keyboard = alternate_platform(Some(Style::KeyCaps));
+        for number in [LB_ICON, RB_ICON] {
+            let mut names = super::LOOKS.map(|style| icon_class(alternate_platform(style), number)).to_vec();
+            add_gameplay_caps(&mut names, number, u64::MAX, 0, menu_icons);
+            assert_eq!(names.len(), super::LOOK_MARKERS.len());
+            assert_eq!(names[MENU_LOOK], icon_class(MENU_PLATFORM, number));
+            // Tab and Q in the world, Q and E in menus.
+            assert_ne!(front(&names[MENU_LOOK]), front(&icon_class(keyboard, number)));
+        }
+        // Q in menus is the same cap as Q on RB in the world.
+        assert_eq!(front(&icon_class(MENU_PLATFORM, LB_ICON)), front(&icon_class(keyboard, RB_ICON)));
+
+        let layout = KeyCapLayout::default();
+        show_menu_tabs(true);
+        let in_menu = [8, 11, 6].map(|source| cap_marker(layout, source));
+        show_menu_tabs(false);
+        assert_eq!(in_menu, [MENU_LOOK, MENU_LOOK, 1]);
+        assert_eq!([8, 11].map(|source| cap_marker(layout, source)), [1, 1]);
+    }
+
+    #[test]
     fn the_served_icon_movie_exports_every_look_under_its_own_classes() {
         use larp_formats::gfx::{Change, Movie};
 
@@ -1867,7 +2003,7 @@ mod tests {
         let keys = Style::KeyCaps.redraw(&own, &square).unwrap();
         let looks: [(Option<Style>, &[u8]); 2] = [(None, &own), (Some(Style::KeyCaps), &keys)];
 
-        let (combined, exported) = with_alternates(&keys, &looks, Some(&keys)).unwrap();
+        let (combined, exported) = with_alternates(&keys, &looks, Some(&keys), None).unwrap();
 
         let movie = Movie::parse(&combined).expect("a whole movie, its length in its header");
         let classes = movie.classes().unwrap();

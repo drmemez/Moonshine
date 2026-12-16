@@ -27,7 +27,7 @@ function fixture() {
     configQueue: Promise.resolve(), savingCount: 0, updateRevision: 0, structuredClone,
     t: (key, ...args) => key.replace(/\{(\d+)\}/g, (_, pos) => String(args[pos])),
     backendText: String, saveDate: String, shadersReady: () => false, el: id => elements[id], updateChrome() {}, renderPane() {}, renderSetupTuning: () => '',
-    updateFactsBar() {}, refreshSettingsViewPreservingFocus() {}, refreshSettings() {},
+    updateFactsBar() {}, refreshSettingsViewPreservingFocus() {}, refreshSettings() {}, updateTopbarLiveChip() {},
     settingsQueue: Promise.resolve(), pendingSettingWrites: {}, settingsRequest: 0,
     setNotice(text, error = false, actions) { state.notice = text ? { text: String(text), error, actions } : undefined },
     document: {
@@ -51,7 +51,7 @@ test('first install keeps optional steps on Play without blocking it or requirin
   assert.equal(s.showFirstRun(), true)
   assert.equal(s.firstRunReady(), true)
   assert.equal(s.firstRunPlayHint(), 'Finish setup to play')
-  assert.equal(s.firstRunSubtitle(), 'Doomsday Launcher finds most things on its own.')
+  assert.equal(s.firstRunSubtitle(), 'Moonshine finds most things on its own.')
   const html = s.renderFirstRunSetup()
   assert.equal(html.match(/<li /g).length, 4)
   assert.equal(html.match(/aria-current="step"/g).length, 1)
@@ -303,10 +303,10 @@ test('shortcut actions wait for pending settings, prevent double clicks and repo
   flush.resolve()
   await creating
   assert.deepEqual(calls, ['create'])
-  assert.equal(s.toast.textContent, 'Shortcut "Doomsday Launcher" created on the desktop')
+  assert.equal(s.toast.textContent, 'Shortcut "Moonshine" created on the desktop')
   s.createDesktopShortcut = async () => 'updated'
   await s.editShortcut('create', () => {})
-  assert.equal(s.toast.textContent, 'Shortcut "Doomsday Launcher" updated on the desktop')
+  assert.equal(s.toast.textContent, 'Shortcut "Moonshine" updated on the desktop')
   for (const [result, expected] of [['removed', 'Desktop shortcut removed'], ['absent', 'No quick-play shortcut found']]) {
     s.removeDesktopShortcut = async () => result
     await s.editShortcut('remove', () => {})

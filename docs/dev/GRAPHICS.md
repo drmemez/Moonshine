@@ -1,6 +1,6 @@
 # Graphics path: what runs every frame, and how native it can get
 
-Internal notes for branch `memez/native-120`. Paths are relative to the repo root; line numbers are
+Internal notes for branch `main`. Paths are relative to the repo root; line numbers are
 as of this branch and will drift. Figures quoted from code comments, README or CHANGELOG are
 measurements made by whoever wrote them, on their hardware; none were re-measured for these notes.
 Anything marked "uncertain" was not confirmed from the code.

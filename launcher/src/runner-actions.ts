@@ -145,7 +145,7 @@ export async function runRunnerAction(action: string): Promise<void> {
     if (!await confirmAction(t('Microsoft shader compiler'), `<p>${tx('Review the Microsoft Windows SDK license before continuing.')}</p>
       <button type="button" class="link-btn" data-link="sdk-license">${tx('Read the Windows SDK license')}</button>
       <p role="alert"></p>
-      <p>${tx('Download the compiler from Microsoft, verify both checksums and install it beside the Doomsday core?')}</p>`, t('Download and install'))) return
+      <p>${tx('Download the compiler from Microsoft, verify both checksums and install it beside the Moonshine core?')}</p>`, t('Download and install'))) return
   } else if (action !== 'check' || !facts.actions.includes('checkSetup')) return
   if (runnerBlocked()) return
   state.setupBusy = compiler ? 'runner-compiler' : 'runner-check'
@@ -198,7 +198,7 @@ export async function reviewLauncherImport(): Promise<void> {
   if (!path) return
   const problem = facts.messages.find(([id]) => id === 'repairConfig')?.[1]
   const text = problem || t('Import your previous settings? The original file stays unchanged.')
-  const accept = !problem && await confirmAction(t('Previous launcher settings'), `<p>${esc(text)}</p><bdi dir="ltr">${esc(path)}</bdi>`, t('Import settings'), t('More options'))
+  const accept = !problem && await confirmAction(t('Previous app settings'), `<p>${esc(text)}</p><bdi dir="ltr">${esc(path)}</bdi>`, t('Import settings'), t('More options'))
   if (!accept && !await confirmAction(t('Use new settings?'), `<p>${esc(problem || path)}</p><p>${tx('This skips the import and keeps the original file. Cancel to decide later.')}</p>`, t('Use defaults'))) {
     state.boot.notice = t('Review the previous settings before saving or playing.')
     return
@@ -224,7 +224,7 @@ export async function resolvePendingImport(app: HTMLElement): Promise<void> {
     }
     if (!state.boot.platform.importPath) break
     app.innerHTML = `<main class="import-review" data-tauri-drag-region>
-      <h1 class="page-title">${tx('Previous launcher settings')}</h1>
+      <h1 class="page-title">${tx('Previous app settings')}</h1>
       <p role="status">${esc(state.boot.notice ?? '')}</p>
       <p><bdi dir="ltr">${esc(state.boot.platform.importPath)}</bdi></p>
       <button class="btn primary" id="review-import">${tx('Review previous settings')}</button>

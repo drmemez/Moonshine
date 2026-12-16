@@ -36,7 +36,7 @@ pub(crate) fn host_facts(
     if !super::PRIVATE {
         f.update_mode = "manual";
     }
-    f.archive = "vodka-linux-x86_64.tar.gz";
+    f.archive = "moonshine-linux-x86_64.tar.gz";
     f.profile = false;
     f.agility = false;
     f.actions = vec![

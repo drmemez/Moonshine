@@ -15,14 +15,14 @@ Measured in session 2 (`..\recordings\2026-12-16_1136`): 65-77 FPS in busy stree
 - [ ] Log: indirect draws dropped once per signature while their pipeline is made (world load): confirm they draw once it is ready.
 - [ ] Log: root signature over 64 DWORDs (one pipeline made without promoted bindings), unordered and plain buffer views left null, rpcrt4.dll refused by the host policy: find what each costs the picture.
 - [ ] Menus: the pause and settings menus run at 30 (the title waits ~28 ms a frame for its own pacing); lift them to the in-world cap.
-- [ ] Menus: a click on a tab switches to it; click and drag on a slider sets it; the wheel on a slider changes it.
-- [ ] Menus: Q and E switch tabs and the prompts say so, as in GTA V on PC (now LB and RB, bound to Tab and Q for the weapon wheel and cover).
-- [ ] Rename: no VODKA anywhere a player sees it: executables, folders, the config and data folder (moved once, kept readable), the package folder (not "native120"). Wire strings the launcher matches stay until both sides change together.
-- [ ] Our own version numbers, shown in the launcher and on vodka.exe's successor.
-- [ ] Setup file for new players (the NSIS script upstream has, rebuilt for Doomsday).
-- [ ] Launcher: the game's own key art and logo from the player's game folder (`xbs_splash.png`, `xbs_logo_480.png`), read at run time, never bundled.
-- [ ] Launcher: a new type pairing; the Play page's empty space holds the last session (time, FPS, 1% low, stability), the active profile and whether pipelines are ready.
-- [ ] Launcher: Optimizer under Tuned for this PC: picks the settings for a goal (FPS, quiet, picture) from this PC's hardware and its last sessions.
+- [~] Menus: dragging across a row with the left button held steps it left or right, once per 1/80 of the window's width (sliders, option lists); Shift + wheel and a tilting wheel do the same. Presses and wheel steps now last two of the game's frames (16 ms at least, the old lengths at most), so the wheel steps about three times faster at 120 FPS. Still open: a click on a tab switching to it (needs the tab widgets found in the menus' code).
+- [~] Menus: Q and E switch tabs and the prompts say so, as in GTA V on PC. The LB and RB prompts show Q and E while those keys switch tabs (a menu look of their key caps), and Tab and Q again in the world.
+- [x] Rename: Moonshine everywhere a player sees it: `Moonshine.exe`, `moonshine-runtime.exe`, the folders and the package. Settings pointing at `vodka.exe` move over on their own.
+- [x] Our own version numbers: 1.0.0-beta.1, in the app and on `moonshine-runtime.exe`.
+- [~] Setup file for new players: `scripts/moonshine-setup.nsi`, built by `build-release.ps1` where NSIS is installed.
+- [x] The game's own key art from the player's game folder on Play, read at run time, never bundled.
+- [x] Archivo for type; the Play page holds the last session (time, FPS, 1% low, stability), the active profile and whether pipelines are ready.
+- [x] Optimizer under Tuned for this PC: aims for 60, 90, 120 or 144 FPS from this PC's hardware, then tunes from each session of three minutes or more.
 - [ ] Profiles and per-hardware tuning checked against real sessions on each card class.
 
 ## Frame rate and smoothness

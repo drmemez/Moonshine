@@ -1,10 +1,10 @@
 # Architecture
 
-Internal notes on how the VODKA baseline (branch `memez/native-120`) runs the Xbox
+Internal notes on how the VODKA baseline (branch `main`) runs the Xbox
 Series build of the title on Windows. Everything here is read from the code; paths are
 relative to the repository root and line numbers are as of this branch. Items marked
 **Uncertain** could not be settled from the code alone. Graphics is covered in
-`memez/GRAPHICS.md` and only touched here where other subsystems depend on it.
+`docs/dev/GRAPHICS.md` and only touched here where other subsystems depend on it.
 
 ## 0. Map of the code
 
@@ -625,7 +625,7 @@ creates a console-shaped device on desktop D3D12 (Agility SDK exported from `vod
 `apps/larp/src/agility.rs`), console shaders are translated to DXIL by `larp-shader` and
 cached, many title graphics functions are detoured to feed the layer (section 1.11), and
 frame pacing, card memory budgeting and upscaler/frame-generation substitution live there.
-See `memez/GRAPHICS.md`.
+See `docs/dev/GRAPHICS.md`.
 
 ## 9. Non-native pieces (each place runtime code sits between the title and Windows)
 

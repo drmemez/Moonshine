@@ -349,7 +349,7 @@ pub(crate) fn check_nvprofile(facts: &Facts, exe: &Path, root: &Path) -> Option<
 pub(crate) fn nvprofile_check(code: Option<i32>) -> Check {
     let title = "NVIDIA shader cache profile";
     match code {
-        Some(0) => Check::new("nvprofile", title, Status::Ok, "The driver's shader heap is raised for vodka.exe (fewer 0x887A0005 device resets)."),
+        Some(0) => Check::new("nvprofile", title, Status::Ok, "The driver's shader heap is raised for moonshine-runtime.exe (fewer 0x887A0005 device resets)."),
         Some(2) => Check::new("nvprofile", title, Status::Warn, "The driver's shader heap is at its default 512 MB: 8 GB cards can hit 0x887A0005 device resets.")
             .fix("Apply NVIDIA profile", true, false),
         _ => Check::new("nvprofile", title, Status::Info, "Could not be checked."),
@@ -456,7 +456,7 @@ pub(crate) fn check_gpu_preference(facts: &Facts, exe: &Path) -> Option<Check> {
 }
 
 pub(crate) fn gpu_pref_check(value: Option<&str>) -> Check {
-    let title = "GPU used by vodka.exe";
+    let title = "GPU used by moonshine-runtime.exe";
     let Some(value) = value else {
         return Check::new("gpupref", title, Status::Info, "Could not be checked.");
     };
@@ -820,7 +820,7 @@ pub(crate) fn check_controllers(procs: &[String]) -> Check {
             "remappers",
             title,
             Status::Ok,
-            "None running. If buttons still feel swapped, turn off Steam Input for VODKA (when added to Steam) and the controller's own remap app (e.g. SCUF).",
+            "None running. If buttons still feel swapped, turn off Steam Input for Moonshine (when added to Steam) and the controller's own remap app (e.g. SCUF).",
         )
     } else {
         Check::new(
@@ -828,7 +828,7 @@ pub(crate) fn check_controllers(procs: &[String]) -> Check {
             title,
             Status::Warn,
             format!(
-                "{} running: it can swap triggers and bumpers or send each button twice. Close it while playing (VODKA reads Xbox, PlayStation and most pads directly).",
+                "{} running: it can swap triggers and bumpers or send each button twice. Close it while playing (Moonshine reads Xbox, PlayStation and most pads directly).",
                 found.join(", ")
             ),
         )
@@ -965,7 +965,7 @@ pub(crate) fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
         SetupFix::Pagefile => {
             let sys_drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
             elevated_powershell(&pagefile_fix_script(&sys_drive, &root.join(PAGEFILE_BEFORE)))?;
-            Ok("Pagefile set to System Managed. Restart Windows to apply it. The previous setting is in pagefile-before.txt in the launcher's folder.".into())
+            Ok("Pagefile set to System Managed. Restart Windows to apply it. The previous setting is in pagefile-before.txt in Moonshine's folder.".into())
         }
         SetupFix::Hags => {
             elevated_powershell(
@@ -990,7 +990,7 @@ pub(crate) fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
         }
         SetupFix::GpuPref(exe) => {
             set_gpu_pref_high(exe).context("Windows refused the GPU preference.")?;
-            Ok("vodka.exe now runs on the High performance GPU.".into())
+            Ok("moonshine-runtime.exe now runs on the High performance GPU.".into())
         }
         SetupFix::Shaders => crate::pcsetup::shaders::clean_shaders(config, root),
     }
@@ -1044,13 +1044,13 @@ mod tests {
 
     #[test]
     fn pagefile_fix_script_sanitizes_system_drive_and_elevated_quotes_unicode() {
-        let before = Path::new(r"C:\Games\Bob's MemeZ\pagefile-before.txt");
+        let before = Path::new(r"C:\Games\Bob's Games\pagefile-before.txt");
         let clean = pagefile_fix_script(r"d:\", before);
         assert!(clean.contains(r"-Value 'D:\pagefile.sys 0 0'"), "{clean}");
         // The old value is kept before anything changes, and never over an earlier copy.
-        let kept = clean.find("Set-Content -LiteralPath 'C:\\Games\\Bob''s MemeZ\\pagefile-before.txt'").expect(&clean);
+        let kept = clean.find("Set-Content -LiteralPath 'C:\\Games\\Bob''s Games\\pagefile-before.txt'").expect(&clean);
         assert!(kept < clean.find("Set-ItemProperty").unwrap(), "{clean}");
-        assert!(clean.contains("-not (Test-Path -LiteralPath 'C:\\Games\\Bob''s MemeZ\\pagefile-before.txt')"), "{clean}");
+        assert!(clean.contains("-not (Test-Path -LiteralPath 'C:\\Games\\Bob''s Games\\pagefile-before.txt')"), "{clean}");
 
         let tainted = pagefile_fix_script("'; calc.exe; #", before);
         assert!(tainted.contains(r"-Value 'C:\pagefile.sys 0 0'"), "{tainted}");

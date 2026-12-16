@@ -7,7 +7,7 @@ import { state } from './state'
 import { views } from './views'
 import './vram-fit.css'
 
-const storageKey = 'vodka.dismissedVramFit'
+const storageKey = 'moonshine.dismissedVramFit'
 let dismissed: string | null = null
 try { dismissed = localStorage.getItem(storageKey) } catch { /* session only */ }
 let lastTrim: { signature: string; dataDir: string; undo: ReturnType<typeof trimEdits>['undo'] } | undefined

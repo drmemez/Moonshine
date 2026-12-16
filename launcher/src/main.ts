@@ -58,7 +58,9 @@ import { beginPreparation, finishPreparation } from './preparation'
 import { applyMotion, writeMotion } from './motion'
 import { startPadNavigation, writePadNav } from './padnav'
 import { applyUiScale, writeUiScale } from './scale'
+import { reviewLastSession } from './optimizer'
 import { refreshSession } from './session-report'
+import { noteSessionEnd } from './stability'
 import {
   app,
   applyTokenColorChange,
@@ -493,10 +495,10 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
       !state.process.failed && !state.process.cancelled && state.shaderStats.newlyTranslated != null
     if (!hasSummary) showProcessResult(state.process)
     if (state.process.kind === 'play') {
+      if (wasActive) noteSessionEnd(state.process)
       if (state.tab === 'Saves') void refreshSaveSources()
-      void refreshSettings()
       void refreshBindings()
-      void refreshSession()
+      void Promise.all([refreshSettings(), refreshSession()]).then(reviewLastSession)
     }
   }
   if (state.firstRunPending && wasActive !== state.process.active) firstRunProcessChanged()
@@ -555,9 +557,8 @@ async function main(): Promise<void> {
   deliverStartupStatus(state.boot.startupStatus)
 
   void refreshReady()
-  void refreshSettings()
   void refreshBindings()
-  void refreshSession()
+  void Promise.all([refreshSettings(), refreshSession()]).then(reviewLastSession)
   if (state.config.paths.larpExe) {
     void refreshRuntimes(false)
   }
@@ -577,6 +578,7 @@ async function detectHardware(): Promise<void> {
     state.hardware = await invoke<Hardware>('hardware_info')
   } finally {
     state.hardwarePending = false
+    reviewLastSession()
     if (state.tab === 'Play') {
       updateFactsBar()
       updateQuickGraphics()

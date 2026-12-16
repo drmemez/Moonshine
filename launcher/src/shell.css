@@ -1,18 +1,18 @@
 /* ============================================================================
- * Doomsday Launcher shell, on the launcher layout VODKA took from Downhill Revived.
+ * Moonshine shell.
  *
  * Loaded after style.css and layered over it. Every colour below comes from
  * the 14 theme tokens (theme.css / Palette Studio), so all presets, light ones
- * included, keep working. The rules this file follows (from Downhill Revived):
- *   - a dark frame (title bar, rail, footer) around a slightly lighter page;
+ * included, keep working. The rules this file follows:
+ *   - a black frame (title bar, rail, footer) around a slightly greener page;
  *   - filled controls with no outlines, one corner radius (--r) for all of them;
  *   - big page title, label then control on hairline-separated rows;
  *   - the main action (Play / Stop) always at the end of the footer;
- *   - display type is Bahnschrift, Windows' own DIN: civil-defence signage
- *     for a launcher called Doomsday; Archivo stays for reading;
- *   - the DD monogram: one D in the text colour, the other in gold, the gold
- *     one cut into the first where they touch; Play wears a gold corona;
- *   - the accent is spent on the Play button and the current page marker.
+ *   - one family, Archivo: expanded for titles and the wordmark, normal
+ *     width for reading, tabular figures wherever numbers change;
+ *   - the M mark: a moonlight stroke, a bottle-green stroke and a lantern
+ *     yellow crescent between the peaks;
+ *   - the yellow accent is spent on Play and the current page marker.
  * Sizes are for a 1040x700 window; main.ts zooms the whole page with the window.
  * ============================================================================ */
 
@@ -36,7 +36,7 @@
 
 :root {
   --font-sans: Archivo, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-display: Bahnschrift, Archivo, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-display: Archivo, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --r: 8px;
   --r-in: 6px;
   --radius-xs: var(--r-in);
@@ -44,6 +44,8 @@
   --radius-md: 10px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --rail-width: 212px;
+  --wide: 125%;
+  --mark-green: #2fa765;
   --titlebar-height: 32px;
   --footer-height: 72px;
 
@@ -71,19 +73,19 @@
 :root[lang="zh-CN"],
 :root[lang="zh-TW"] {
   --font-sans: Archivo, "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft JhengHei UI", system-ui, sans-serif;
-  --font-display: Bahnschrift, Archivo, "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", "Microsoft JhengHei UI", system-ui, sans-serif;
+  --font-display: Archivo, "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", "Microsoft JhengHei UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, "Microsoft YaHei UI", monospace;
 }
 
 :root[lang="ja"] {
   --font-sans: Archivo, "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
-  --font-display: Bahnschrift, Archivo, "Segoe UI Variable Display", "Segoe UI", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+  --font-display: Archivo, "Segoe UI Variable Display", "Segoe UI", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, "Yu Gothic UI", monospace;
 }
 
 :root[lang="ko"] {
   --font-sans: Archivo, "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
-  --font-display: Bahnschrift, Archivo, "Segoe UI Variable Display", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  --font-display: Archivo, "Segoe UI Variable Display", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
 }
 
 html[dir="rtl"] {
@@ -94,7 +96,7 @@ html[dir="rtl"] {
 }
 
 html[dir="rtl"] .wordmark {
-  --font-display: Bahnschrift, Archivo, "Segoe UI", sans-serif;
+  --font-display: Archivo, "Segoe UI", sans-serif;
   font-family: var(--font-display);
 }
 
@@ -212,51 +214,46 @@ select:disabled {
 }
 
 .wordmark {
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
   align-items: center;
-  column-gap: 8px;
-  row-gap: 3px;
-  padding: 6px 10px 28px;
+  gap: 10px;
+  padding: 8px 10px 20px;
+}
+
+.wordmark-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
 }
 
 .wordmark-mark {
-  grid-row: span 2;
-  width: 34px;
-  height: 34px;
+  flex: none;
+  width: 32px;
+  height: 32px;
   overflow: visible;
 }
 
-.wordmark-mark path { fill: none; stroke-width: 3; }
+.wordmark-mark path { fill: none; stroke-width: 3.7; stroke-linecap: round; stroke-linejoin: round; }
 .wordmark-mark .first { stroke: var(--fg); }
-/* The background colour, wider, under the gold D: the cut where they touch. */
-.wordmark-mark .gap { stroke: var(--frame); stroke-width: 5.8; }
-.wordmark-mark .second { stroke: var(--accent); }
+.wordmark-mark .second { stroke: var(--mark-green); }
+.wordmark-mark .moon { fill: var(--accent); stroke: none; }
 
 .wordmark-name {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-stretch: 75%;
-  font-variation-settings: "wdth" 75;
-  font-size: 23px;
-  line-height: 0.9;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-weight: 800;
+  font-stretch: var(--wide);
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: -0.015em;
   color: var(--fg);
 }
 
-.wordmark-kind {
-  font-family: var(--font-sans);
-  font-weight: 500;
-  font-size: 11px;
-  line-height: 1.1;
+.wordmark-by {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
   letter-spacing: 0.02em;
   color: var(--fg-muted);
-}
-
-.wordmark-kind b {
-  font-weight: 700;
-  color: var(--accent);
 }
 
 .rail-nav {
@@ -339,10 +336,14 @@ html[dir="rtl"] .nav-item {
   min-height: 30px;
 }
 
-/* the version card at the bottom of the rail, like DHR's rider card */
+/* The version card at the bottom of the rail: the version over what it is. */
 .rail-update-btn {
   min-height: 46px;
-  padding: 0 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  padding: 7px 12px;
   border: 0;
   border-radius: var(--r);
   background: var(--raise);
@@ -374,8 +375,15 @@ html[dir="rtl"] .nav-item {
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 800;
+  line-height: 16px;
   color: var(--fg);
   opacity: 1;
+}
+
+.rail-update-btn .rail-update-label {
+  max-width: 100%;
+  font-size: 11.5px;
+  line-height: 14px;
 }
 
 /* page */
@@ -391,7 +399,42 @@ html[dir="rtl"] .nav-item {
   background-image: radial-gradient(90% 55% at 20% -22%, color-mix(in srgb, var(--accent) 17%, transparent), transparent 70%);
 }
 
+/* The game's own key art, from the player's game folder, behind the Play
+   title. It fades into the page so the controls below stay on plain ground. */
+.canvas {
+  position: relative;
+}
+
+.play-hero {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 262px;
+  background: 58% 40% / cover no-repeat;
+  opacity: 0.72;
+  pointer-events: none;
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 30%, transparent),
+    linear-gradient(to right, transparent 8%, #000 70%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, #000 30%, transparent),
+    linear-gradient(to right, transparent 8%, #000 70%);
+  mask-composite: intersect;
+}
+
+.canvas.has-art .page-head {
+  min-height: 196px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.canvas.has-art .page-title {
+  text-shadow: 0 2px 18px rgb(0 0 0 / 70%);
+}
+
 .canvas-inner {
+  position: relative;
   max-width: 980px;
   min-height: 100%;
   display: flex;
@@ -416,10 +459,10 @@ html[dir="rtl"] .nav-item {
 
 .page-title {
   font-family: var(--font-display);
-  font-size: 31px;
+  font-size: 30px;
   font-weight: 800;
-  font-stretch: 112%;
-  letter-spacing: -0.025em;
+  font-stretch: var(--wide);
+  letter-spacing: -0.02em;
   line-height: 1.08;
   color: var(--fg);
 }
@@ -486,6 +529,48 @@ html[dir="rtl"] .nav-item {
   text-overflow: ellipsis;
 }
 
+/* The stats wrap onto a hidden second line when the bar runs short, so the
+   ones that fit stay whole and the rest drop off the end. */
+.foot-stats {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  height: 36px;
+  overflow: hidden;
+  margin: 0;
+}
+
+.foot-stat {
+  display: grid;
+  gap: 3px;
+  padding-inline: 18px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.foot-stat:first-child {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+
+.foot-stat dt {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 15px;
+  color: var(--fg-subtle);
+}
+
+.foot-stat dd {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--fg);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .launch-group .btn-launch {
   position: relative;
   height: 46px;
@@ -493,13 +578,13 @@ html[dir="rtl"] .nav-item {
   padding: 0 26px;
   gap: 10px;
   font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font-size: 17px;
+  font-weight: 800;
+  font-stretch: var(--wide);
+  letter-spacing: 0.01em;
 }
 
-/* Ready to play: the corona. A bright rim close in and a wide gold halo
+/* Ready to play: a lantern glow. A bright rim close in and a wide yellow halo
    that breathes; only opacity moves, so it costs the compositor next to
    nothing, and it stops while the game runs. */
 .launch-group .btn-launch:not(:disabled, .is-running)::after {
@@ -852,7 +937,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   font-family: var(--font-display);
   font-size: 15px;
   font-weight: 750;
-  font-stretch: 106%;
+  font-stretch: 112%;
 }
 
 .notice,
@@ -921,8 +1006,8 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .section-title {
   font-family: var(--font-display);
   font-size: 14px;
-  font-weight: 650;
-  font-stretch: 88%;
+  font-weight: 700;
+  font-stretch: 112%;
   color: var(--fg);
 }
 
@@ -1061,7 +1146,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 800;
-  font-stretch: 108%;
+  font-stretch: 112%;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1629,6 +1714,14 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
     --rail-width: 186px;
   }
 
+  .wordmark {
+    gap: 8px;
+    padding-inline: 6px;
+  }
+
+  .wordmark-name { font-size: 17px; }
+  .wordmark-mark { width: 26px; height: 26px; }
+
   .canvas-inner {
     padding: 24px 26px 22px;
   }
@@ -1643,15 +1736,13 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
     --rail-width: 68px;
   }
 
-  /* Only the DD fits the icon rail. */
+  /* Only the M fits the icon rail. */
   .wordmark {
     padding: 4px 0 20px;
-    grid-template-columns: auto;
     justify-content: center;
   }
 
-  .wordmark-name,
-  .wordmark-kind,
+  .wordmark-text,
   .nav-meta {
     display: none;
   }
@@ -1672,7 +1763,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   }
 
   .rail-update-btn {
-    justify-content: center;
+    align-items: center;
     padding: 0 4px;
   }
 
@@ -1783,7 +1874,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 @container rail (min-width: 140px) and (max-height: 430px) {
   .wordmark { padding: 0 0 4px; }
   .wordmark-name { font-size: 18px; }
-  .wordmark-kind { font-size: 10px; }
+  .wordmark-by { display: none; }
   .wordmark-mark { width: 24px; height: 24px; }
   .rail-nav { margin-bottom: 2px; }
   .rail-footer { gap: 2px; }

@@ -607,7 +607,7 @@ mod tests {
     #[test]
     fn fast_requires_hardware_settings_without_creating_a_pipeline_device() {
         let unused = || -> Result<(), String> { panic!("Fast requested pipeline validation") };
-        let message = "VODKA could not initialize Direct3D 12 (0x80004005).";
+        let message = "Moonshine could not initialize Direct3D 12 (0x80004005).";
         let error = preparation_device(PrepareMode::Fast, || Err(message), unused).unwrap_err();
         assert_eq!(error.to_string(), message);
         assert_eq!(preparation_device(PrepareMode::Fast, || Ok(()), unused).unwrap(), None);
@@ -849,7 +849,7 @@ mod tests {
     #[test]
     fn preparation_resolves_the_game_profile_without_creating_it() -> std::io::Result<()> {
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("vodka-prep-{}-{nonce}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("moonshine-prep-{}-{nonce}", std::process::id()));
         std::fs::create_dir(&dir)?;
         let cfg = larp_core::Config {
             game_dir: Some(dir.clone()),
@@ -928,7 +928,7 @@ mod tests {
         use clap::Parser;
         let parse = |args: &[&str]| {
             crate::Cli::try_parse_from(
-                ["vodka", "prepare-shaders"]
+                ["moonshine-runtime", "prepare-shaders"]
                     .into_iter()
                     .chain(args.iter().copied()),
             )
@@ -956,7 +956,7 @@ mod tests {
     #[test]
     fn scan_stops_at_the_first_rejected_job_for_small_and_windowed_files() -> std::io::Result<()> {
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("vodka-stop-{}-{nonce}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("moonshine-stop-{}-{nonce}", std::process::id()));
         for offset in [0, (1 << 20) - 2] {
             let mut data = vec![0; offset];
             for id in 1..=2 {
@@ -986,7 +986,7 @@ mod tests {
     #[test]
     fn scan_submits_each_distinct_container_once() -> std::io::Result<()> {
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("vodka-scan-{}-{nonce}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("moonshine-scan-{}-{nonce}", std::process::id()));
         std::fs::create_dir(&root)?;
         let mut shader = [0u8; 32];
         shader[..4].copy_from_slice(b"DXBC");
@@ -1021,7 +1021,7 @@ mod tests {
     fn scan_finds_packed_shaders_in_nested_files() -> std::io::Result<()> {
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
         let root =
-            std::env::temp_dir().join(format!("vodka-packed-{}-{nonce}", std::process::id()));
+            std::env::temp_dir().join(format!("moonshine-packed-{}-{nonce}", std::process::id()));
         let dir = root.join("nested");
         std::fs::create_dir_all(&dir)?;
         let path = dir.join("archive");
@@ -1264,7 +1264,7 @@ mod tests {
 
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
         let path =
-            std::env::temp_dir().join(format!("vodka-progress-{}-{nonce}", std::process::id()));
+            std::env::temp_dir().join(format!("moonshine-progress-{}-{nonce}", std::process::id()));
         let mut data = Vec::new();
         for id in 1..=4 {
             data.extend_from_slice(&dxbc_fixture(id));
@@ -1408,7 +1408,7 @@ mod tests {
 
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
         let path =
-            std::env::temp_dir().join(format!("vodka-abort-{}-{nonce}", std::process::id()));
+            std::env::temp_dir().join(format!("moonshine-abort-{}-{nonce}", std::process::id()));
         let mut data = Vec::new();
         for id in 1..=3 {
             data.extend_from_slice(&dxbc_fixture(id));

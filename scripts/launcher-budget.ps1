@@ -13,11 +13,11 @@ full working set (which counts DLL pages shared between WebView2's processes onc
 reported beside it. GPU figures come from Windows' English performance counter names and are left
 empty where those are unavailable.
 .PARAMETER Launcher
-The launcher to measure. Defaults to vodka-launcher.exe beside this script.
+The launcher to measure. Defaults to Moonshine.exe beside this script.
 .PARAMETER Seconds
 How long each of the two measurements runs. Default 10.
 .EXAMPLE
-.\launcher-budget.ps1 -Launcher ..\..\MemeZ-native120\vodka-launcher.exe
+.\launcher-budget.ps1 -Launcher ..\..\MemeZ-native120\Moonshine.exe
 #>
 [CmdletBinding()]
 param(
@@ -26,7 +26,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if (-not $Launcher) { $Launcher = Join-Path $PSScriptRoot 'vodka-launcher.exe' }
+if (-not $Launcher) { $Launcher = Join-Path $PSScriptRoot 'Moonshine.exe' }
 if (-not (Test-Path -LiteralPath $Launcher -PathType Leaf)) { throw "No launcher at $Launcher. Pass -Launcher." }
 $Launcher = (Resolve-Path -LiteralPath $Launcher).Path
 $name = [IO.Path]::GetFileNameWithoutExtension($Launcher)

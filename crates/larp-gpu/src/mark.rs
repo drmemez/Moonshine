@@ -1,6 +1,6 @@
-//! The launcher's DD mark on the game's own window: its taskbar button, its
+//! The app's M mark on the game's own window: its taskbar button, its
 //! title bar and Alt+Tab. Without it the window shows Windows' blank
-//! application icon, since vodka.exe carries no icon of its own.
+//! application icon, since moonshine-runtime.exe carries no icon of its own.
 
 use std::sync::OnceLock;
 
@@ -77,7 +77,7 @@ mod tests {
 
     #[test]
     fn the_mark_has_an_image_for_each_size_windows_asks_for() {
-        for (size, png_side) in [(16, 16), (20, 24), (32, 32), (40, 48), (300, 256)] {
+        for (size, png_side) in [(16, 16), (20, 20), (30, 32), (32, 32), (40, 40), (300, 256)] {
             let bytes = image(MARK, size).expect("an image");
             assert_eq!(&bytes[..4], b"\x89PNG", "{size}");
             let width = u32::from_be_bytes(bytes[16..20].try_into().unwrap());

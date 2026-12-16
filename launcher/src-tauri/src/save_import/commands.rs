@@ -19,7 +19,7 @@ async fn change<T: Send + 'static>(
     let state = state.inner().clone();
     read(move || {
         let (_operation, _settings) =
-            begin_operation(&state, "Another launcher operation is in progress")
+            begin_operation(&state, "Another Moonshine operation is in progress")
                 .map_err(anyhow::Error::msg)?;
         ensure!(!state.runner.busy(), busy);
         let _transaction = crate::updater::begin_file_transaction()?;

@@ -22,6 +22,7 @@ import {
   settingValue,
   tx,
 } from '../render'
+import { renderOptimizerRow } from '../optimizer'
 import { playWhenDone, shadersReady } from '../preparation'
 import { renderSessionCard } from '../session-report'
 import { ShaderStats } from '../shaderStats'
@@ -138,7 +139,7 @@ function isPlaying(): boolean {
 
 function playHeading(): [string, string] {
   if (isPlaying()) return [t('Playing'), t('Changes here apply the next time you start the game. Press F10 in game to change settings now.')]
-  if (showFirstRun()) return [t('Set up Doomsday Launcher'), firstRunSubtitle()]
+  if (showFirstRun()) return [t('Set up Moonshine'), firstRunSubtitle()]
   if (state.process?.active && state.process.kind === 'shaders') {
     return [t('Preparing shaders'), playWhenDone()
       ? t('The game starts when preparation finishes.')
@@ -168,7 +169,7 @@ function renderFactsBarInner(): string {
       <span class="dot ${dot}"></span><span>${esc(label)}</span>
     </button>`
   return [
-    fact('game', gameProblem ? 'warn' : 'ok', t('Game folder'), `data-jump-settings="game" data-focus-path="gameDir" title="${esc(state.config.paths.gameDir)}"`),
+    fact('game', gameProblem ? 'warn' : 'ok', t('Game folder'), `data-jump-settings="folders" data-focus-path="gameDir" title="${esc(state.config.paths.gameDir)}"`),
     fact('runtimes', !checked ? 'hollow' : pending.length ? 'warn' : 'ok',
       !checked ? t('Runtimes') : pending.length ? t('Runtimes · {0} pending', pending.length) : t('Runtimes verified'),
       'data-tab="Runtimes"'),
@@ -225,10 +226,11 @@ function renderQuickGraphicsInner(): string {
   const generatorDisabled = getFieldDimState('frame_generator').disabled
   const preset = renderPresetRow()
   const tuning = renderTuningRow()
+  const optimizer = renderOptimizerRow()
   const pins = state.config.linux?.pins
-  const pinned = t('Pinned in Settings → Game & Launcher')
+  const pinned = t('Pinned in Settings → App')
   const overrides = presetOverrides().length
-    ? `<button type="button" class="link-btn" data-jump-settings="game" data-show-overrides>${tx('Launch overrides')}</button>` : ''
+    ? `<button type="button" class="link-btn" data-jump-settings="app" data-show-overrides>${tx('Launch overrides')}</button>` : ''
   const wantsXessFg = !generatorDisabled && gen === 'xess'
   // Launcher writes are loaded on startup. Only the in-game F10 menu
   // queues changes in the running process, even for When::Now settings.
@@ -243,6 +245,7 @@ function renderQuickGraphicsInner(): string {
     </div>`
   return `${renderFitHint()}<div class="quick-grid">
     ${row(t('Tuned for this PC'), tuning.hint, tuning.control)}
+    ${row(t('Optimizer'), optimizer.hint, optimizer.control)}
     ${row(t('Preset'), preset.hint, preset.control, overrides)}
     ${row(t('Console profile'), t('Series S uses less video memory. Series X shows more detail.'),
       renderSegmentedHtml('option', 'console', state.config.launch.console, [
@@ -275,7 +278,7 @@ function renderPlay(): string {
     <div class="play-stack">
       <section id="crash-card" tabindex="-1" aria-labelledby="crash-title" hidden></section>
       ${setup ? renderFirstRunSetup() : ''}
-      <div class="update-banner" id="update-banner" role="region" aria-label="${tx('Doomsday update')}" hidden></div>
+      <div class="update-banner" id="update-banner" role="region" aria-label="${tx('Moonshine update')}" hidden></div>
       <div class="callout" id="shader-result" hidden>
         <p class="callout-text" id="shader-result-text" role="status"></p>
         <button type="button" class="btn sm ghost" data-action="dismiss-shader-result">${tx('Dismiss')}</button>

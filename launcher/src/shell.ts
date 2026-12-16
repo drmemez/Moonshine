@@ -1,6 +1,7 @@
 import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
 import { applyGraphicsPreset, applyTuning } from './graphics-presets'
+import { startOptimizer, stopOptimizer } from './optimizer'
 import { handleFitAction } from './vram-fit'
 import { syncFrameRateCheck } from './frame-rate-check'
 import { setPlayWhenDone } from './preparation'
@@ -67,6 +68,7 @@ import { type Config, type ProcessKind, type Tab } from './types'
 import { esc } from './ui'
 import { connectViews, type Page } from './views'
 import { invoke } from '@tauri-apps/api/core'
+import { refreshGameArt } from './art'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
 const pages: Record<Tab, { label: string; icon: string; page: Page }> = {
@@ -96,7 +98,7 @@ function getTopbarSubtitle(): string {
     case 'Mods':
       return t('Changes apply the next time you play.')
     case 'Saves':
-      return t('Doomsday Launcher backs up your saves before every import or update.')
+      return t('Moonshine backs up your saves before every import or update.')
     case 'Logs':
       return ''
   }
@@ -335,6 +337,7 @@ function renderPane(): void {
   if (!canvas || !pane) return
 
   canvas.classList.toggle('is-console', state.tab === 'Logs')
+  void refreshGameArt()
   pane.setAttribute('aria-labelledby', 'tab-' + state.tab)
 
   const { page } = pages[state.tab]
@@ -563,10 +566,15 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       handleFitAction(name)
       break
     case 'graphics-preset':
+      stopOptimizer()
       applyGraphicsPreset(triggerBtn?.dataset.profile ?? '')
+      break
+    case 'optimizer':
+      startOptimizer(Number(triggerBtn?.dataset.target ?? 0))
       break
     case 'pc-tuning': {
       const goal = triggerBtn?.dataset.goal ?? ''
+      stopOptimizer()
       applyTuning(goal)
       if (goal === 'custom') updateQuickGraphics()
       break
@@ -716,15 +724,17 @@ function mountShell(): void {
       </div>
 
       <div class="shell">
-        <aside class="rail" aria-label="${tx('Launcher navigation')}">
-          <div class="wordmark" data-tauri-drag-region role="img" aria-label="Doomsday Launcher by MemeZ">
+        <aside class="rail" aria-label="${tx('Main navigation')}">
+          <div class="wordmark" data-tauri-drag-region role="img" aria-label="Moonshine, ${tx('by {0}', 'MemeZ')}">
             <svg class="wordmark-mark" viewBox="0 0 32 32" aria-hidden="true" data-tauri-drag-region>
-              <path class="first" d="M4.5 9.5H8.5A6.5 6.5 0 0 1 8.5 22.5H4.5Z"></path>
-              <path class="gap" d="M17 9.5H21A6.5 6.5 0 0 1 21 22.5H17Z"></path>
-              <path class="second" d="M17 9.5H21A6.5 6.5 0 0 1 21 22.5H17Z"></path>
+              <path class="first" d="M5.5 25 9.6 8.6 16 18.6"></path>
+              <path class="second" d="M16 18.6 22.4 8.6 26.5 25"></path>
+              <mask id="mark-bite"><rect width="32" height="32" fill="#fff"></rect><circle cx="14.6" cy="7.2" r="2.45"></circle></mask><circle class="moon" cx="16" cy="8.7" r="2.9" mask="url(#mark-bite)"></circle>
             </svg>
-            <span class="wordmark-name" data-tauri-drag-region>Doomsday</span>
-            <span class="wordmark-kind" data-tauri-drag-region>Launcher by <b>MemeZ</b></span>
+            <span class="wordmark-text" data-tauri-drag-region>
+              <span class="wordmark-name" data-tauri-drag-region>Moonshine</span>
+              <span class="wordmark-by" data-tauri-drag-region>${tx('by {0}', 'MemeZ')}</span>
+            </span>
           </div>
           <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="${tx('Primary views')}">
             ${Object.entries(pages).map(
@@ -747,6 +757,7 @@ function mountShell(): void {
 
         <div class="workspace">
           <main class="canvas" id="canvas">
+            <div class="play-hero" id="play-hero" aria-hidden="true" hidden></div>
             <div class="canvas-inner">
               <header class="page-head">
                 <h1 class="page-title" id="topbar-title">${tx('Play')}</h1>

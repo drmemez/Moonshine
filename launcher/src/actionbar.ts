@@ -1,9 +1,12 @@
 import { icons, pathsReady } from './controls'
+import { currentTuning } from './graphics-presets'
+import { getLanguage, t } from './i18n'
+import { optimizerActive } from './optimizer'
 import { firstRunPlayHint, firstRunReady } from './pages/first-run'
-import { t } from './i18n'
 import { updateShaderDrawer } from './pages/play'
 import { playWhenDone, shadersReady } from './preparation'
-import { el, formatDuration, isBusyProcess, settingValue, tx } from './render'
+import { el, formatDuration, isBusyProcess, replaceContent, settingValue, tx } from './render'
+import { crashFreeSummary } from './stability'
 import { state } from './state'
 import { esc } from './ui'
 
@@ -13,6 +16,7 @@ function actionbar(): string {
       <span class="dot" id="rail-status-dot"></span>
       <span class="rail-status-text" id="rail-status-text"></span>
     </button>
+    <dl class="foot-stats" id="foot-stats" aria-label="${tx('At a glance')}" hidden></dl>
     <div class="shader-progress" id="shader-progress" hidden>
       <div><span id="shader-pct" class="shader-pct">…</span><span id="shader-eta"></span></div>
       <div class="progress-track indeterminate" id="shader-track" role="progressbar" aria-label="${tx('Shader preparation progress')}">
@@ -62,6 +66,35 @@ function statusText(): string {
   return ''
 }
 
+// While nothing runs, the bar's free side shows how the game is set up and
+// how the last sessions went.
+function footStatsInner(): string {
+  const locale = getLanguage()
+  const cap = settingValue('frame_rate')
+  const capText = !cap || cap === 'default' ? t('Game') : t('{0} FPS', cap)
+  const tuning = currentTuning()
+  const profile = tuning ? t(tuning.label) : optimizerActive() ? t('Optimizer') : t('Custom')
+  const whole = (value: number) => Math.round(value).toLocaleString(locale)
+  const stats: [string, string][] = [[t('Profile'), profile + ' · ' + capText]]
+  if (state.config.launch.sessionReport) {
+    const report = state.session
+    if (report) {
+      const ended = new Date(report.endedMs).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+      stats.push(
+        [t('Last session'), ended + ' · ' + formatDuration(report.seconds * 1000)],
+        [t('Average'), t('{0} FPS · 1% low {1}', whole(report.avgFps), whole(report.lowFps))],
+      )
+    } else {
+      stats.push([t('Last session'), t('No sessions yet')])
+    }
+  }
+  const crashFree = crashFreeSummary()
+  if (crashFree) stats.push([t('Crash-free'), crashFree])
+  return stats.map(([label, value]) => `<div class="foot-stat"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')
+}
+
+const footStatsDrawn = new WeakMap<HTMLElement, string>()
+
 function updateTopbarLiveChip(): void {
   const status = el('foot-status')
   if (!status) return
@@ -69,6 +102,15 @@ function updateTopbarLiveChip(): void {
   status.hidden = !text
   el('rail-status-text')!.textContent = text
   el('rail-status-dot')!.className = state.stopping || (!state.ready && !isBusyProcess()) ? 'dot warn' : 'dot live'
+  const stats = el('foot-stats')
+  if (!stats) return
+  stats.hidden = !!text || !!state.process?.active || state.hardwarePending
+  if (stats.hidden) return
+  const inner = footStatsInner()
+  if (inner !== footStatsDrawn.get(stats)) {
+    footStatsDrawn.set(stats, inner)
+    replaceContent(stats, inner)
+  }
 }
 
 let focusAfterStart = false

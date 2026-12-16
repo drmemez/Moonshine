@@ -52,7 +52,7 @@ function fixture() {
     updateChrome() {},
     refreshPcChecks: async () => calls.push('checks'),
     selectedRuntimes: () => ({ pending: [] }), syncFrameRateCheck() {}, setupChecks: [], t: (text, ...args) => text.replace(/\{(\d+)\}/g, (_, i) => args[i]),
-    refreshSettings() {},
+    refreshSettings() {}, refreshGameArt() {},
     refreshRuntimes: () => calls.push('runtimes'),
     refreshSaveSources: () => calls.push('saves'),
   }
@@ -90,7 +90,7 @@ test('same-page and cross-page section selection show the panel named by Reset',
     s.changedOnly = true
     s.settingsTab = 'graphics'
     s.definitions = new Map()
-    s.settingsSections = () => [{ id: 'game', label: 'Game & Launcher' }, { id: 'graphics', label: 'Display' }]
+    s.settingsSections = () => [{ id: 'game', label: 'Game' }, { id: 'graphics', label: 'Display' }]
     s.drawSettingsTabContent = s.settingsPage.mounted = () => { s.panel = s.settingsSections().find(item => item.id === s.settingsTab).label }
     s.confirmSection = label => { s.prompt = label; return false }
     s.selectSettingsSection('game', s.selectTab)
@@ -98,7 +98,7 @@ test('same-page and cross-page section selection show the panel named by Reset',
     assert.equal(s.search, '')
     assert.equal(s.changedOnly, false)
     assert.equal(s.canvas.scrollTop, 0)
-    assert.equal(s.panel, 'Game & Launcher')
+    assert.equal(s.panel, 'Game')
     assert.equal(s.prompt, s.panel)
     assert.equal(s.calls.at(-1), 'focus category-game')
   }

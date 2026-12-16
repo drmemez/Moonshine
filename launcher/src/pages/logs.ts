@@ -26,14 +26,14 @@ function refineFailureNotice({ kind, message: raw, startupError, total }: Proces
   }
   if (startupError === 'enhancedBarriers') {
     return {
-      text: "Doomsday needs Direct3D 12 enhanced barriers, which the graphics card's driver does not offer (0x887A0004). Update the graphics driver, then start the game again.",
+      text: "Moonshine needs Direct3D 12 enhanced barriers, which the graphics card's driver does not offer (0x887A0004). Update the graphics driver, then start the game again.",
       actions: [{ ...logs, primary: true }],
     }
   }
   if (startupError && typeof startupError === 'object' && 'd3d12' in startupError) {
     const code = '0x' + startupError.d3d12.toString(16).toUpperCase().padStart(8, '0')
     return {
-      text: t('Doomsday could not initialize Direct3D 12 ({0}). See launcher.log for details.', code),
+      text: t('Moonshine could not initialize Direct3D 12 ({0}). See moonshine.log for details.', code),
       actions: [{ ...logs, primary: true }],
     }
   }
@@ -56,7 +56,7 @@ function refineFailureNotice({ kind, message: raw, startupError, total }: Proces
   const isPagefileOom = /^Windows ran out of virtual memory \/ pagefile/i.test(raw)
   const gpuCode = /^GPU (?:failure|Driver Reset \/ Device Removed) \(0x(887a000[567])\)/i.exec(raw)?.[1]
   const isVramOom = /^Out of VRAM\b/i.test(raw)
-  if (/internal VODKA error|0xc0000409/i.test(raw) && !isVramOom) {
+  if (/internal Moonshine error|0xc0000409/i.test(raw) && !isVramOom) {
     return { text: raw, actions: [logs] }
   }
   if (gpuCode) {
@@ -167,7 +167,7 @@ const filters = [
   { value: 'all', label: 'All' },
   { value: 'game', label: 'Game' },
   { value: 'shaders', label: 'Shaders' },
-  { value: 'launcher', label: 'Launcher' },
+  { value: 'launcher', label: 'Moonshine' },
   { value: 'problems', label: 'Problems' },
 ] as const
 

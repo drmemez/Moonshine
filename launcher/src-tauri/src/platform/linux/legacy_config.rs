@@ -108,8 +108,8 @@ pub(crate) fn candidate(base: &Path) -> Result<Option<PathBuf>> {
     }
     let dir = Environment::capture().xdg("XDG_CONFIG_HOME", ".config")?;
     for path in [
-        dir.join("vodka/launcher.json"),
-        dir.join("app.skuza.vodka/launcher-config.json"),
+        dir.join("moonshine-runtime/launcher.json"),
+        dir.join("com.memez.moonshine/launcher-config.json"),
     ] {
         if path.try_exists()? {
             return Ok(Some(path));
@@ -162,7 +162,7 @@ pub(crate) fn accept(base: &Path, import: bool) -> Result<Config> {
 pub(crate) fn ready(base: &Path) -> Result<()> {
     ensure!(
         candidate(base)?.is_none(),
-        "Review the previous Linux launcher settings first"
+        "Review the previous Linux settings first"
     );
     Ok(())
 }

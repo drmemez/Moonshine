@@ -31,7 +31,7 @@ function fixture(nvidia = true, intel = false) {
     config: { launch: { console: 'series-s', resolution: '1920x1080' }, paths: { cacheDir: 'cache' } },
     shaderStats: new ShaderStats(), telemetry: { startedAt: 1000 }, Date: { now: () => 11000 },
     setupChecks: [], selectedRuntimes: () => ({ pending: [], recommended: [] }),
-    isNvidiaGpu: () => nvidia, isIntelGpu: () => intel, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},
+    isNvidiaGpu: () => nvidia, isIntelGpu: () => intel, optimizerActive: () => false, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},
     el: id => elements[id], icons: { play: 'play', stop: 'stop' }, esc: String, tx: String,
     t: (key, ...values) => key.replace(/\{(\d+)\}/g, (_, index) => values[index]),
     pathsReady: () => true, getLanguage: () => 'en', formatDuration: ms => String(ms), formatBytes: bytes => (bytes / 2 ** 30).toFixed(1) + ' GiB',
@@ -331,7 +331,7 @@ test('footer has no idle status, can cancel with missing data, and estimates rem
   assert.equal(s.statusText(), '')
   assert.equal(s.playHeading()[0], 'Play')
   s.firstRunPending = true
-  assert.deepEqual([...s.playHeading()], ['Set up Doomsday Launcher', 'Doomsday Launcher finds most things on its own.'])
+  assert.deepEqual([...s.playHeading()], ['Set up Moonshine', 'Moonshine finds most things on its own.'])
   assert.equal(s.statusText(), '')
   s.firstRunPending = false
   s.ready = false

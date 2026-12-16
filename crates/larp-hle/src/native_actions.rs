@@ -1309,7 +1309,7 @@ unsafe fn mapping_chord(base: u64, m: u64, source: u32) -> Option<u32> {
 
 /// Logs each distinct active (`+0x41 == 1`) control hash bound to `RIGHT_X`/`RIGHT_Y`
 /// once per session so any new minigame right-stick control is immediately identifiable
-/// in `launcher.log`.
+/// in `moonshine.log`.
 unsafe fn log_new_right_stick_controls(base: u64, seen: &mut Vec<u32>) {
     if seen.len() >= 64 {
         return;

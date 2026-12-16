@@ -1,8 +1,8 @@
 /* ============================================================================
- * Doomsday Launcher design tokens
+ * Moonshine design tokens
  * ----------------------------------------------------------------------------
  * Edit any block below (or use the in-app Palette Studio) to re-skin the
- * entire desktop launcher. Every surface, border, ink, control, and status
+ * entire app. Every surface, border, ink, control, and status
  * indicator inherits directly from these 14 tokens.
  *
  * Tokens:
@@ -23,40 +23,22 @@
  * ============================================================================ */
 
 :root,
-:root[data-theme="doomsday"] {
+:root[data-theme="moonshine"] {
   color-scheme: dark;
-  --bg: #10131d;
-  --bg-elevated: #161a27;
-  --surface: #1d2232;
-  --surface-hover: #262c40;
-  --border: #2a3046;
-  --border-strong: #424b69;
-  --fg: #f1ece1;
-  --fg-muted: #a7a6b4;
-  --fg-subtle: #6f7187;
-  --accent: #ffb547;
-  --accent-fg: #1a1104;
-  --ok: #57d6a3;
-  --warn: #ff8a5c;
-  --danger: #ff4f5e;
-}
-
-:root[data-theme="memez"] {
-  color-scheme: dark;
-  --bg: #0e0f1f;
-  --bg-elevated: #15172b;
-  --surface: #1d2037;
-  --surface-hover: #272b47;
-  --border: #2a2e4b;
-  --border-strong: #454a73;
-  --fg: #eff0fa;
-  --fg-muted: #a4a8c9;
-  --fg-subtle: #70759b;
-  --accent: #ff3d8b;
-  --accent-fg: #1d0412;
-  --ok: #3ddbb0;
-  --warn: #ffc145;
-  --danger: #ff5d52;
+  --bg: #040605;
+  --bg-elevated: #08100b;
+  --surface: #0f1d15;
+  --surface-hover: #16291e;
+  --border: #13241a;
+  --border-strong: #2a5a3d;
+  --fg: #eef2e8;
+  --fg-muted: #a3b4a7;
+  --fg-subtle: #647869;
+  --accent: #f6c445;
+  --accent-fg: #161004;
+  --ok: #3fc47f;
+  --warn: #f0a04b;
+  --danger: #ef5d5d;
 }
 
 :root[data-theme="ember"] {

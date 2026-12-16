@@ -11,7 +11,7 @@ function renderUpscalingPreset(): string {
   const excluded = presetOverrides().length > 0
   return `<div class="upscaling-preset">
     <span class="setting-desc">${esc(upscalingPresetLabel(nvidia))}
-      ${excluded ? `<button type="button" class="link-btn" data-jump-settings="game" data-show-overrides>${tx('Launch overrides')}</button>` : ''}</span>
+      ${excluded ? `<button type="button" class="link-btn" data-jump-settings="app" data-show-overrides>${tx('Launch overrides')}</button>` : ''}</span>
     <button type="button" class="btn sm" data-action="apply-best-preset">
       ${nvidia ? tx('Apply RTX preset') : isIntelGpu() ? tx('Apply XeSS preset') : tx('Apply FSR preset')}
     </button>

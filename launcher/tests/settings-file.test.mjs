@@ -13,11 +13,11 @@ assert.equal(parts.length, names.length + variables.length)
 // var, so the test can read and seed the page's own state.
 const script = launcherScript(parts.map(node => node.getText().replace(/^export /, '').replace(/^let /, 'var ')).join('\n'))
 
-function fixture({ picked = 'C:/Users/me/Doomsday settings.json', reply, inputs = {}, confirm = true } = {}) {
+function fixture({ picked = 'C:/Users/me/Moonshine settings.json', reply, inputs = {}, confirm = true } = {}) {
   const calls = []
   const s = {
     calls, updateInstalling: false, notice: undefined, values: { frame_rate: '60' }, pendingSettingWrites: {},
-    config: { language: 'en', launch: { menuFps: 0 }, theme: { preset: 'memez', colors: {} }, paths: { gameDir: 'C:/Games/here' } },
+    config: { language: 'en', launch: { menuFps: 0 }, theme: { preset: 'moonshine', colors: {} }, paths: { gameDir: 'C:/Games/here' } },
     t: (key, ...values) => key.replace(/\{(\d+)\}/g, (_, index) => values[index]),
     el: id => inputs[id],
     esc: String, tx: String,
@@ -47,7 +47,7 @@ const language = s => async value => s.calls.push(['language', value])
 test('export writes what is saved, after pending edits, and a cancelled dialog writes nothing', async () => {
   const s = fixture()
   await s.transferSettings('export', flush(s), language(s))
-  assert.deepEqual(s.calls, [['flush'], ['save', 'Doomsday settings.json'], ['export_settings', 'C:/Users/me/Doomsday settings.json']])
+  assert.deepEqual(s.calls, [['flush'], ['save', 'Moonshine settings.json'], ['export_settings', 'C:/Users/me/Moonshine settings.json']])
   const cancelled = fixture({ picked: null })
   await cancelled.transferSettings('export', flush(cancelled), language(cancelled))
   assert.deepEqual(cancelled.calls.map(call => call[0]), ['flush', 'save'])
@@ -68,7 +68,7 @@ test('import applies the options, theme and game settings, then the language if 
   assert.equal(s.config.theme.preset, 'chalk')
   assert.deepEqual(s.values, { frame_rate: '120' })
   assert.deepEqual(s.calls, [
-    ['open'], ['flush'], ['import_settings', 'C:/Users/me/Doomsday settings.json'], ['theme', 'chalk'],
+    ['open'], ['flush'], ['import_settings', 'C:/Users/me/Moonshine settings.json'], ['theme', 'chalk'],
     ['config', 45], ['settings', { frame_rate: '120', motion_blur: 'default' }], ['refresh'],
   ])
   const german = fixture({ reply: { ...reply, config: { ...reply.config, language: 'de' } } })
@@ -77,9 +77,9 @@ test('import applies the options, theme and game settings, then the language if 
 })
 
 test('a refused file shows its reason and changes nothing', async () => {
-  const s = fixture({ reply: new Error('Not a Doomsday settings file.') })
+  const s = fixture({ reply: new Error('Not a Moonshine settings file.') })
   await s.transferSettings('import', flush(s), language(s))
-  assert.equal(s.notice, 'Error: Not a Doomsday settings file.')
+  assert.equal(s.notice, 'Error: Not a Moonshine settings file.')
   assert.equal(s.config.launch.menuFps, 0)
   assert.deepEqual(s.calls.map(call => call[0]), ['open', 'flush', 'import_settings'])
 })

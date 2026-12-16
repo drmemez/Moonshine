@@ -1,6 +1,6 @@
 # Feature parity checklist
 
-Everything VODKA does today, as of branch `memez/native-120`. The rebuilt product must keep each item (same or better behaviour) before it replaces VODKA. Tick an item only once the new build has it and it has been checked.
+Everything VODKA does today, as of branch `main`. The rebuilt product must keep each item (same or better behaviour) before it replaces VODKA. Tick an item only once the new build has it and it has been checked.
 
 - One line per item. The path in brackets is where the current behaviour lives (relative to the repository root).
 - "default" is the value used when the user has changed nothing.
@@ -1153,7 +1153,7 @@ Game side: crates/larp-hle/src/modules/gameinput/mnk.rs (DEFAULT_BINDINGS_INI, C
 - [ ] Per-user NSIS installer VODKA-Setup.exe: installs to %LOCALAPPDATA%\VODKA without admin so the self-updater can replace files (scripts/vodka-setup.nsi)
 - [ ] Installer upgrades never delete user runtimes, mods or bindings.ini; Start Menu and desktop shortcuts; HKCU Add/Remove Programs entry with quiet uninstall (scripts/vodka-setup.nsi)
 - [ ] Uninstaller removes only shipped files and empty folders, keeps user files (scripts/vodka-setup.nsi)
-- [ ] `scripts/package-memez.ps1`: assembles this fork as a portable folder beside an existing install, sharing its data and cache (scripts/package-memez.ps1)
+- [ ] `scripts/package-portable.ps1`: assembles this fork as a portable folder beside an existing install, sharing its data and cache (scripts/package-portable.ps1)
 
 ## 6. Configuration files and folders
 

@@ -3,7 +3,9 @@
 //!
 //! On a menu the item under the cursor is selected (`mouselook`'s screen
 //! hook), left click is A, right click B, the wheel the d-pad's up and
-//! down, the side buttons the shoulders. On the map the cursor is the map's
+//! down, the side buttons the shoulders. Dragging across a row with the left
+//! button held, Shift with the wheel, or tilting the wheel, steps the row
+//! left or right: sliders and option lists. On the map the cursor is the map's
 //! own: dragging with the left (or middle) button pans it 1:1, the wheel
 //! zooms about the cursor, a left click (no drag) is A (a waypoint), right
 //! click B, a middle click X.
@@ -19,7 +21,7 @@ use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::RECT;
 use windows_sys::Win32::UI::WindowsAndMessaging as wm;
 
-use super::{A, B, DOWN, LEFT_SHOULDER, PadState, RIGHT_SHOULDER, UP, X};
+use super::{A, B, DOWN, LEFT, LEFT_SHOULDER, PadState, RIGHT, RIGHT_SHOULDER, UP, X};
 
 /// What the mouse is for now.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -35,18 +37,87 @@ pub enum UiMode {
 const DRAG_THRESHOLD_SQ: i32 = 16;
 // WM_MOUSEMOVE carries the button state at the time of the move.
 const MK_LBUTTON: usize = 0x0001;
+const MK_SHIFT: usize = 0x0004;
 const MK_MBUTTON: usize = 0x0010;
 /// Client-pixel motion squared required on the open map before mouse takes over the map cursor
 /// (ignores stationary/synthetic `WM_MOUSEMOVE` messages when a gamepad user opens the map).
 const MAP_CURSOR_ACTIVATE_SQ: i32 = 4;
-/// How long a click's button is pressed.
+/// How long a click's button is pressed, at most.
 const PULSE: Duration = Duration::from_millis(80);
-/// A wheel notch on a menu: pressed this long, then let go this long.
+/// A wheel notch on a menu: pressed this long, then let go this long, at most.
 const WHEEL_PULSE: Duration = Duration::from_millis(70);
 const WHEEL_GAP: Duration = Duration::from_millis(40);
+/// A press or a gap ends sooner once the title has presented this many
+/// frames since it began (so one whole frame of the title saw it), and no
+/// sooner than [`LEAST`]: at 120 FPS a wheel step takes about a third of
+/// the time the fixed lengths above give it.
+const WHOLE_FRAMES: u64 = 2;
+const LEAST: Duration = Duration::from_millis(16);
 /// Steps waiting, at most: enough for a quick spin down a list, few
 /// enough that the selection stops soon after the wheel does.
 const MENU_WHEEL_MOST: i32 = 8;
+/// Dragging across a row steps it once per this share of the window's
+/// width (24 pixels at 1080p), counted from where the button went down.
+const MENU_DRAG_STEP: f32 = 1.0 / 80.0;
+/// Steps a drag can have waiting: a slider dragged end to end.
+const MENU_DRAG_MOST: i32 = 64;
+
+/// The title's own frames so far.
+fn title_frames() -> u64 {
+    larp_gpu::overlay::perf::title_presents()
+}
+
+/// Whether a press or a gap that began at `since`, `frame` the title's
+/// frame count then, has lasted long enough at `now`.
+fn lasted(now: Instant, since: Instant, frame: u64, most: Duration) -> bool {
+    let held = now.duration_since(since);
+    held >= most || (held >= LEAST && title_frames().wrapping_sub(frame) >= WHOLE_FRAMES)
+}
+
+/// Presses of one of two opposite buttons, one per step, each held and then
+/// let go for long enough that the menus count every one.
+#[derive(Debug, Default)]
+struct Steps {
+    waiting: i32,
+    /// The press now: the positive button or not, since when, at which frame.
+    now: Option<(bool, Instant, u64)>,
+    /// The gap after the last press: since when, at which frame.
+    gap: Option<(Instant, u64)>,
+}
+
+impl Steps {
+    /// A turn of the wheel: one the other way starts over instead of first
+    /// working off the steps still queued.
+    fn turn(&mut self, steps: i32) {
+        let kept = if steps != 0 && (steps < 0) != (self.waiting < 0) { 0 } else { self.waiting };
+        self.waiting = (kept + steps).clamp(-MENU_WHEEL_MOST, MENU_WHEEL_MOST);
+    }
+
+    /// Steps of a drag, which follows the cursor both ways.
+    fn add(&mut self, steps: i32) {
+        self.waiting = (self.waiting + steps).clamp(-MENU_DRAG_MOST, MENU_DRAG_MOST);
+    }
+
+    /// The button pressed now, `Some(true)` for the positive one.
+    fn poll(&mut self, now: Instant) -> Option<bool> {
+        if let Some((_, since, frame)) = self.now
+            && lasted(now, since, frame, WHEEL_PULSE)
+        {
+            self.now = None;
+            self.gap = Some((now, title_frames()));
+        }
+        if self.now.is_none()
+            && self.waiting != 0
+            && self.gap.is_none_or(|(since, frame)| lasted(now, since, frame, WHEEL_GAP))
+        {
+            let positive = self.waiting > 0;
+            self.waiting -= if positive { 1 } else { -1 };
+            self.now = Some((positive, now, title_frames()));
+            self.gap = None;
+        }
+        self.now.map(|(positive, ..)| positive)
+    }
+}
 
 /// One drag step since the map last took one: where the cursor was and is
 /// (normalized to the client area), and by how many pixels it moved.
@@ -174,12 +245,17 @@ struct Ui {
     rmb: bool,
     xb1: bool,
     xb2: bool,
-    pulses: Vec<(u32, Instant)>,
-    wheel_steps: i32,
+    /// Clicks: the button, since when, at which frame of the title.
+    pulses: Vec<(u32, Instant, u64)>,
+    /// The wheel: up is positive.
+    wheel: Steps,
     wheel_rest: i32,
-    /// The wheel's press: up or down, and since when; then a gap until.
-    wheel_now: Option<(bool, Instant)>,
-    wheel_free_at: Option<Instant>,
+    /// Left and right: right is positive.
+    side: Steps,
+    side_wheel_rest: i32,
+    /// A drag across the row the left button went down on: the steps it
+    /// has asked for so far. The selection stays on that row while it lasts.
+    adjusting: Option<i32>,
 }
 
 static UI: Mutex<Ui> = Mutex::new(Ui {
@@ -191,10 +267,11 @@ static UI: Mutex<Ui> = Mutex::new(Ui {
     xb1: false,
     xb2: false,
     pulses: Vec::new(),
-    wheel_steps: 0,
+    wheel: Steps { waiting: 0, now: None, gap: None },
     wheel_rest: 0,
-    wheel_now: None,
-    wheel_free_at: None,
+    side: Steps { waiting: 0, now: None, gap: None },
+    side_wheel_rest: 0,
+    adjusting: None,
 });
 
 impl Ui {
@@ -205,6 +282,7 @@ impl Ui {
         // @hodenbaer in #1201). Use the message order for map gestures.
         if self.mode != UiMode::Map && !held(1) {
             self.lmb = Held::default();
+            self.adjusting = None;
         }
         if !held(2) {
             self.rmb = false;
@@ -247,8 +325,40 @@ impl Ui {
     }
 
     fn pulse(&mut self, button: u32) {
-        self.pulses.retain(|(b, _)| *b != button);
-        self.pulses.push((button, Instant::now()));
+        self.pulses.retain(|(b, ..)| *b != button);
+        self.pulses.push((button, Instant::now(), title_frames()));
+    }
+
+    /// The cursor at `at` (`norm` in the window) with the left button held
+    /// on a menu: once it has gone a step across more than it has gone up
+    /// or down, the row it went down on steps left or right with it.
+    /// Returns whether the drag is adjusting that row.
+    fn drag_across(&mut self, at: (i32, i32), norm: [f32; 2]) -> bool {
+        if !self.lmb.down {
+            return false;
+        }
+        let wanted = ((norm[0] - self.lmb.origin_norm[0]) / MENU_DRAG_STEP) as i32;
+        let sent = match self.adjusting {
+            Some(sent) => sent,
+            None => {
+                let (dx, dy) = (at.0 - self.lmb.origin.0, at.1 - self.lmb.origin.1);
+                if wanted == 0 || dx.abs() <= 2 * dy.abs() {
+                    return false;
+                }
+                0
+            }
+        };
+        self.side.add(wanted - sent);
+        self.adjusting = Some(wanted);
+        true
+    }
+
+    /// Wheel notches from `delta`, with what is left of a notch kept in `rest`.
+    fn notches(rest: &mut i32, delta: i32) -> i32 {
+        *rest += delta;
+        let notches = *rest / 120;
+        *rest %= 120;
+        notches
     }
 
     /// Follows the mode: a new mode starts clean (a button held across
@@ -283,7 +393,12 @@ fn norm_at(x: i32, y: i32, size: (i32, i32)) -> [f32; 2] {
 fn ignored_while_held(message: u32) -> bool {
     matches!(
         message,
-        wm::WM_LBUTTONDOWN | wm::WM_RBUTTONDOWN | wm::WM_MBUTTONDOWN | wm::WM_XBUTTONDOWN | wm::WM_MOUSEWHEEL
+        wm::WM_LBUTTONDOWN
+            | wm::WM_RBUTTONDOWN
+            | wm::WM_MBUTTONDOWN
+            | wm::WM_XBUTTONDOWN
+            | wm::WM_MOUSEWHEEL
+            | wm::WM_MOUSEHWHEEL
     )
 }
 
@@ -336,7 +451,7 @@ pub(super) fn window_message(mode: UiMode, hwnd: *mut std::ffi::c_void, message:
                         None => *drag = Some(DragStep { prev_norm: prev, cur_norm: norm, dx_px: dx, dy_px: dy }),
                     }
                 }
-            } else if size.is_some() {
+            } else if size.is_some() && !ui.drag_across(at, norm) {
                 place(norm);
             }
         }
@@ -354,6 +469,7 @@ pub(super) fn window_message(mode: UiMode, hwnd: *mut std::ffi::c_void, message:
             if ui.lmb.release() && map {
                 ui.pulse(A);
             }
+            ui.adjusting = None;
         }
         wm::WM_MBUTTONDOWN if map => {
             place(norm);
@@ -389,15 +505,19 @@ pub(super) fn window_message(mode: UiMode, hwnd: *mut std::ffi::c_void, message:
             if map && crate::mouselook::map_zoom_hooked() {
                 set_map_cursor_active(true);
                 ZOOM_WHEEL.fetch_add(delta, Ordering::Relaxed);
+            } else if !map && wparam & MK_SHIFT != 0 {
+                // Up raises a slider, as on volume controls.
+                let notches = Ui::notches(&mut ui.side_wheel_rest, delta);
+                ui.side.turn(notches);
             } else {
-                ui.wheel_rest += delta;
-                let notches = ui.wheel_rest / 120;
-                ui.wheel_rest %= 120;
-                // A turn the other way starts over instead of first
-                // working off the steps still queued.
-                let kept = if notches != 0 && (notches < 0) != (ui.wheel_steps < 0) { 0 } else { ui.wheel_steps };
-                ui.wheel_steps = (kept + notches).clamp(-MENU_WHEEL_MOST, MENU_WHEEL_MOST);
+                let notches = Ui::notches(&mut ui.wheel_rest, delta);
+                ui.wheel.turn(notches);
             }
+        }
+        wm::WM_MOUSEHWHEEL if !map => {
+            let delta = i32::from((wparam >> 16) as u16 as i16);
+            let notches = Ui::notches(&mut ui.side_wheel_rest, delta);
+            ui.side.turn(notches);
         }
         _ => return false,
     }
@@ -415,9 +535,9 @@ pub(super) fn pad(mode: UiMode, buttons_held: u32) -> PadState {
     }
     ui.poll_buttons(buttons_held);
     let now = Instant::now();
-    ui.pulses.retain(|(_, at)| now.duration_since(*at) < PULSE);
-    let mut buttons = ui.pulses.iter().fold(0, |v, (b, _)| v | b);
-    if mode == UiMode::Menu && ui.lmb.down {
+    ui.pulses.retain(|&(_, since, frame)| !lasted(now, since, frame, PULSE));
+    let mut buttons = ui.pulses.iter().fold(0, |v, (b, ..)| v | b);
+    if mode == UiMode::Menu && ui.lmb.down && ui.adjusting.is_none() {
         buttons |= A;
     }
     if ui.rmb {
@@ -429,20 +549,14 @@ pub(super) fn pad(mode: UiMode, buttons_held: u32) -> PadState {
     if ui.xb2 {
         buttons |= RIGHT_SHOULDER;
     }
-    // The wheel: one press per notch, a gap between.
-    if let Some((_, since)) = ui.wheel_now
-        && now.duration_since(since) >= WHEEL_PULSE
+    // The wheel and drags across a row: one press per step, a gap between.
+    if mode == UiMode::Menu
+        && let Some(right) = ui.side.poll(now)
     {
-        ui.wheel_now = None;
-        ui.wheel_free_at = Some(now + WHEEL_GAP);
-    }
-    if ui.wheel_now.is_none() && ui.wheel_steps != 0 && ui.wheel_free_at.is_none_or(|t| now >= t) {
-        let up = ui.wheel_steps > 0;
-        ui.wheel_steps -= if up { 1 } else { -1 };
-        ui.wheel_now = Some((up, now));
+        buttons |= if right { RIGHT } else { LEFT };
     }
     let mut pad = PadState { buttons, ..Default::default() };
-    if let Some((up, _)) = ui.wheel_now {
+    if let Some(up) = ui.wheel.poll(now) {
         match mode {
             UiMode::Menu => pad.buttons |= if up { UP } else { DOWN },
             // The map without the zoom hook: the triggers zoom.
@@ -503,12 +617,66 @@ mod tests {
 
     #[test]
     fn presses_and_the_wheel_wait_out_the_pipeline_hold_but_releases_do_not() {
-        for down in [wm::WM_LBUTTONDOWN, wm::WM_RBUTTONDOWN, wm::WM_MBUTTONDOWN, wm::WM_XBUTTONDOWN, wm::WM_MOUSEWHEEL] {
+        for down in [
+            wm::WM_LBUTTONDOWN,
+            wm::WM_RBUTTONDOWN,
+            wm::WM_MBUTTONDOWN,
+            wm::WM_XBUTTONDOWN,
+            wm::WM_MOUSEWHEEL,
+            wm::WM_MOUSEHWHEEL,
+        ] {
             assert!(ignored_while_held(down));
         }
         for other in [wm::WM_LBUTTONUP, wm::WM_RBUTTONUP, wm::WM_MBUTTONUP, wm::WM_XBUTTONUP, wm::WM_MOUSEMOVE] {
             assert!(!ignored_while_held(other));
         }
+    }
+
+    #[test]
+    fn dragging_across_a_row_steps_it_and_keeps_the_selection_on_it() {
+        let mut ui = Ui { mode: UiMode::Menu, ..Default::default() };
+        // Half a step past `steps` steps from where the button went down.
+        let x = |steps: f32| 0.5 + (steps + steps.signum() / 2.0) * MENU_DRAG_STEP;
+        ui.lmb.press((960, 540), [0.5, 0.5]);
+        // Down the list is not across it.
+        assert!(!ui.drag_across((970, 600), [x(0.0), 0.55]));
+        assert!(!ui.drag_across((990, 600), [x(1.0), 0.55]));
+        assert_eq!(ui.side.waiting, 0);
+        ui.lmb.press((960, 540), [0.5, 0.5]);
+        assert!(ui.drag_across((1060, 545), [x(3.0), 0.5]));
+        assert_eq!(ui.side.waiting, 3);
+        // Then it follows the cursor both ways, even straying up or down.
+        assert!(ui.drag_across((1000, 700), [x(1.0), 0.65]));
+        assert_eq!(ui.side.waiting, 1);
+        assert!(ui.drag_across((900, 540), [x(-3.0), 0.5]));
+        assert_eq!(ui.side.waiting, -3);
+        ui.poll_buttons(0);
+        assert_eq!(ui.adjusting, None);
+        assert!(!ui.drag_across((1060, 545), [x(3.0), 0.5]));
+    }
+
+    #[test]
+    fn a_step_is_pressed_then_let_go_before_the_next() {
+        let start = Instant::now();
+        let mut steps = Steps::default();
+        steps.turn(2);
+        steps.turn(1);
+        assert_eq!(steps.waiting, 3);
+        steps.turn(-1);
+        assert_eq!(steps.waiting, -1);
+        steps.turn(2);
+        assert_eq!(steps.poll(start), Some(true));
+        assert_eq!(steps.poll(start + LEAST / 2), Some(true));
+        // With no frames presented, the full lengths.
+        assert_eq!(steps.poll(start + WHEEL_PULSE), None);
+        assert_eq!(steps.poll(start + WHEEL_PULSE + WHEEL_GAP / 2), None);
+        assert_eq!(steps.poll(start + WHEEL_PULSE + WHEEL_GAP), Some(true));
+        assert_eq!(steps.poll(start + 2 * WHEEL_PULSE + WHEEL_GAP), None);
+        assert_eq!(steps.waiting, 0);
+        let mut drag = Steps::default();
+        drag.add(40);
+        drag.add(40);
+        assert_eq!(drag.waiting, MENU_DRAG_MOST);
     }
 
     #[test]

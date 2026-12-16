@@ -678,7 +678,7 @@ fn act_on(s: &mut State, act: u32) {
         match s.opts[o].def.env.filter(|_| s.opts[o].env.is_some()) {
             Some(var) => {
                 s.menu.note = Some(format!(
-                    "Set at launch ({var}): change it in the launcher."
+                    "Set at launch ({var}): change it in Moonshine."
                 ))
             }
             None => {
@@ -1080,7 +1080,7 @@ fn show(s: &mut State) {
     let (effect, effect_tone, state_line) = match selected {
         Some(o) => match (&o.env, o.def.env) {
             (Some((text, _)), Some(var)) => (
-                format!("Set at launch as {var}={text}; change it in the launcher."),
+                format!("Set at launch as {var}={text}; change it in Moonshine."),
                 Tone::Fixed,
                 if o.def.target == Target::UpscalerScale {
                     super::ours_status(o.def)

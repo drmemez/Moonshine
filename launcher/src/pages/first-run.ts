@@ -39,7 +39,7 @@ export function firstRunReady(): boolean {
 }
 
 export function firstRunSubtitle(): string {
-  return t('Doomsday Launcher finds most things on its own.')
+  return t('Moonshine finds most things on its own.')
 }
 
 export function firstRunPlayHint(): string {
@@ -107,12 +107,12 @@ function pathStep(key: SetupPath, current: boolean): string {
   const fixed = !game && facts && !facts.pickers.some(([id]) => id === key)
   const file = game && facts?.pickers.some(([id, type]) => id === key && type === 'fileOrDirectory')
   const path = (game && state.config.linux?.gameFile) || state.config.paths[key]
-  const title = file ? t('Choose your game folder or file') : game ? t('Choose your game folder') : done ? t('Doomsday core found') : t('Doomsday core')
+  const title = file ? t('Choose your game folder or file') : game ? t('Choose your game folder') : done ? t('Moonshine core found') : t('Moonshine core')
   const error = pathError?.key === key ? pathError.message : check.state === 'error' ? check.detail : ''
   const detail = done
     ? `<small><bdi dir="ltr" class="save-path">${esc(path)}</bdi>${check.version ? ' · ' + tx('Version {0}', check.version) : ''}</small>`
     : checking ? `<small>${tx('Checking…')}</small>`
-    : error ? '' : `<small>${file ? tx('Choose the game executable or its folder') : game ? tx('Select the folder where the game is installed.') : tx('Choose the Doomsday core from your installation.')}</small>`
+    : error ? '' : `<small>${file ? tx('Choose the game executable or its folder') : game ? tx('Select the folder where the game is installed.') : tx('Choose the Moonshine core from your installation.')}</small>`
   if (fixed && !done) {
     return step(2, current ? 'now' : 'later', title, checking ? detail : errorLine(error || t('Check the bundled core and extract the complete archive.')),
       facts.runtimeDir && !checking ? `<button type="button" class="btn sm" data-runner-action="repair"${runnerBlocked() ? ' disabled' : ''}>${tx('Use bundled core')}</button>` : '')
@@ -221,7 +221,7 @@ function pcNote(): string {
 }
 
 export function renderFirstRunSetup(): string {
-  return `<section class="onboarding-card guided-setup" aria-label="${tx('Set up Doomsday Launcher')}">
+  return `<section class="onboarding-card guided-setup" aria-label="${tx('Set up Moonshine')}">
     <ol class="setup-steps">
       ${pathStep('gameDir', true)}
       ${pathStep('larpExe', state.pathStates.gameDir.state === 'ok')}

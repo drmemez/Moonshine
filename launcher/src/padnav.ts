@@ -11,7 +11,7 @@ const SCROLL_STICK = 0.25
 const POLL_MS = 16
 const SCROLL_PX = 18
 
-const PAD_NAV_KEY = 'vodka.padNav'
+const PAD_NAV_KEY = 'moonshine.padNav'
 const PAD_NAV_CHOICES: [string, string][] = [
   ['on', 'On'],
   ['off', 'Off'],

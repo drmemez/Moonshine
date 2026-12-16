@@ -1,5 +1,5 @@
 <#
-Records test sessions for reading afterwards. While vodka.exe runs it keeps
+Records test sessions for reading afterwards. While moonshine-runtime.exe runs it keeps
 the game's frame log, the graphics card's sensors and the CPU and memory
 once a second; at any time it notes every change to the game's settings.ini
 and the launcher's config, with the time and the old and new values. It
@@ -23,7 +23,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $Out 'snapshots') | Out-Nul
 
 # The package runs portable: its config and logs sit beside the launcher.
 $configPath = Join-Path $Package 'launcher-config.json'
-$appData = Join-Path $env:APPDATA 'app.skuza.vodka'
+$appData = Join-Path $env:APPDATA 'com.memez.moonshine'
 $config = $null
 try { $config = [IO.File]::ReadAllText($configPath) | ConvertFrom-Json } catch { }
 $cacheDir = Join-Path $appData 'cache'
@@ -31,7 +31,7 @@ $dataDir = Join-Path $appData 'data'
 if ($config -and $config.paths.cacheDir) { $cacheDir = $config.paths.cacheDir }
 if ($config -and $config.paths.dataDir) { $dataDir = $config.paths.dataDir }
 $settingsPath = Join-Path $dataDir '7952987A\settings.ini'
-$logPath = Join-Path $Package 'logs\launcher.log'
+$logPath = Join-Path $Package 'logs\moonshine.log'
 $framesPath = Join-Path $cacheDir 'session-frames.csv'
 $gpuJsonPath = Join-Path $cacheDir 'session-gpu.json'
 $benchDir = Join-Path $Package 'benchmarks'
@@ -182,7 +182,7 @@ function Start-Recording {
     $dir = Join-Path $Out ('session-{0:D2}' -f $script:session)
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $command = ''
-    try { $command = (Get-CimInstance Win32_Process -Filter "Name='vodka.exe'" | Select-Object -First 1).CommandLine } catch { }
+    try { $command = (Get-CimInstance Win32_Process -Filter "Name='moonshine-runtime.exe'" | Select-Object -First 1).CommandLine } catch { }
     $kind = 'play'
     if ($command -match 'prepare-shaders') { $kind = 'shader preparation' }
     $logStart = 0
@@ -191,10 +191,10 @@ function Start-Recording {
     if ($nvml) { Add-Line (Join-Path $dir 'gpu.csv') ([RecorderNvml]::Header) }
     $counters = @(
         '\Processor Information(*)\% Processor Utility',
-        '\Process(vodka)\% Processor Time',
-        '\Process(vodka)\Private Bytes',
-        '\Process(vodka)\Working Set',
-        '\Process(vodka)\IO Read Bytes/sec',
+        '\Process(moonshine-runtime)\% Processor Time',
+        '\Process(moonshine-runtime)\Private Bytes',
+        '\Process(moonshine-runtime)\Working Set',
+        '\Process(moonshine-runtime)\IO Read Bytes/sec',
         '\Memory\Available MBytes'
     ) | ForEach-Object { '"' + $_ + '"' }
     $children += Start-Process -FilePath 'typeperf' -WindowStyle Hidden -PassThru -ArgumentList (
@@ -225,7 +225,7 @@ function Stop-Recording {
         try {
             $start = [Math]::Min($run.LogStart, $stream.Length)
             [void]$stream.Seek($start, 'Begin')
-            $part = [IO.File]::Create((Join-Path $run.Dir 'launcher.log'))
+            $part = [IO.File]::Create((Join-Path $run.Dir 'moonshine.log'))
             try { $stream.CopyTo($part) } finally { $part.Dispose() }
         } finally { $stream.Dispose() }
     }
@@ -269,7 +269,7 @@ Update-Watched $true
 Write-Host "Recording to $Out. Start the game whenever you like; create a file named stop there to end."
 try {
     while ((Get-Date) -lt $deadline -and -not (Test-Path -LiteralPath (Join-Path $Out 'stop'))) {
-        $running = Get-Process -Name vodka -ErrorAction SilentlyContinue
+        $running = Get-Process -Name moonshine-runtime -ErrorAction SilentlyContinue
         if ($running -and -not $current) { Start-Recording }
         elseif (-not $running -and $current) { Stop-Recording }
         Update-Watched $false

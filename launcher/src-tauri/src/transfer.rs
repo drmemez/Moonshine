@@ -20,7 +20,7 @@ use crate::{
 const FORMAT: u32 = 1;
 /// A settings file is a few kilobytes; anything far larger is something else.
 const LIMIT: u64 = 256 * 1024;
-const NOT_SETTINGS: &str = "Not a Doomsday settings file.";
+const NOT_SETTINGS: &str = "Not a Moonshine settings file.";
 const BAD_NAME: &str = "Name a profile with up to 40 letters, digits, spaces, hyphens or underscores.";
 const PROFILES: &str = "profiles";
 const NAME_LIMIT: usize = 40;
@@ -28,7 +28,8 @@ const NAME_LIMIT: usize = 40;
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Bundle {
-    memez_settings: u32,
+    #[serde(alias = "memezSettings")]
+    moonshine_settings: u32,
     launch: LaunchOptions,
     theme: Theme,
     language: String,
@@ -48,7 +49,7 @@ pub fn export(path: &Path, config: &Config) -> Result<()> {
         .and_then(|dir| settings::load(&dir))
         .unwrap_or_default();
     let bundle = Bundle {
-        memez_settings: FORMAT,
+        moonshine_settings: FORMAT,
         launch: LaunchOptions {
             mfg_unlocker: Default::default(),
             ..config.launch.clone()
@@ -75,7 +76,7 @@ pub fn import(path: &Path, current: &Config) -> Result<Imported> {
 
 fn read(text: &str, current: &Config) -> Result<Imported> {
     let bundle: Bundle = serde_json::from_str(text.trim_start_matches('\u{feff}')).context(NOT_SETTINGS)?;
-    ensure!(bundle.memez_settings == FORMAT, NOT_SETTINGS);
+    ensure!(bundle.moonshine_settings == FORMAT, NOT_SETTINGS);
     let mut config = current.clone();
     config.launch = LaunchOptions {
         mfg_unlocker: current.launch.mfg_unlocker.clone(),
@@ -171,7 +172,7 @@ mod tests {
         from.launch.mfg_unlocker = PathBuf::from(r"D:\elsewhere.dll");
         from.theme.preset = "chalk".into();
         settings::save(dir.path(), &Values::from([("frame_rate".into(), "120".into())])).unwrap();
-        let file = dir.path().join("Doomsday settings.json");
+        let file = dir.path().join("Moonshine settings.json");
         export(&file, &from).unwrap();
         let text = fs::read_to_string(&file).unwrap();
         assert!(!text.contains("elsewhere") && !text.contains("paths") && !text.contains("gameDir"));
@@ -187,10 +188,10 @@ mod tests {
     #[test]
     fn other_files_and_unknown_values_are_refused_or_left_out() {
         let here = current();
-        for text in ["", "{}", "[1]", r#"{"memezSettings":2,"launch":{},"theme":{},"language":"en"}"#] {
+        for text in ["", "{}", "[1]", r#"{"moonshineSettings":2,"launch":{},"theme":{},"language":"en"}"#] {
             assert_eq!(read(text, &here).unwrap_err().to_string(), NOT_SETTINGS, "{text}");
         }
-        let bad_cap = r#"{"memezSettings":1,"launch":{"menuFps":7},"theme":{},"language":"en"}"#;
+        let bad_cap = r#"{"moonshineSettings":1,"launch":{"menuFps":7},"theme":{},"language":"en"}"#;
         assert!(read(bad_cap, &here).is_err());
         let game = r#"{"memezSettings":1,"launch":{},"theme":{},"language":"en",
             "game":{"frame_rate":"120","frame_generation":"9x","no_such_setting":"on","resolution":"1920x1080"}}"#;

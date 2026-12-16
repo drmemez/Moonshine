@@ -294,25 +294,25 @@ mod tests {
             save_layout::manifest("SARC0001", "", &["story"]),
         )
         .unwrap();
-        let vodka = temp.path().join("vodka");
-        let own = vodka.join(TITLE).join("saves").join("old");
+        let runtime_dir = temp.path().join("moonshine-runtime");
+        let own = runtime_dir.join(TITLE).join("saves").join("old");
         fs::create_dir_all(&own).unwrap();
 
         // Keep the test independent of any real saves under LOCALAPPDATA.
-        let found = collect_sources(&vodka, vec![(larp.clone(), "fixture".into())], None);
+        let found = collect_sources(&runtime_dir, vec![(larp.clone(), "fixture".into())], None);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].slots, 1);
 
-        let message = crate::save_import::import_saves(&larp, &vodka).unwrap();
+        let message = crate::save_import::import_saves(&larp, &runtime_dir).unwrap();
         assert!(message.contains("Imported 2"), "{message}");
         assert!(
-            vodka
+            runtime_dir
                 .join(TITLE)
                 .join("saves")
                 .join("0009000000000001")
                 .is_dir()
         );
-        let backups = fs::read_dir(vodka.join(TITLE))
+        let backups = fs::read_dir(runtime_dir.join(TITLE))
             .unwrap()
             .flatten()
             .filter(|e| e.file_name().to_string_lossy().starts_with("saves-backup-"))

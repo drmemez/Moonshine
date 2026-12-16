@@ -77,7 +77,7 @@ pub(super) fn diagnose_exit(
     }
     let code = guest_code(&tail).or_else(|| report.exit.code());
     let diagnostics = &report.diagnostics;
-    // Keep the original diagnosis in launcher.log even when the UI offers recovery.
+    // Keep the original diagnosis in moonshine.log even when the UI offers recovery.
     let message = diagnose_run(kind, code, diagnostics.panic.as_deref(), &tail);
     let startup = diagnostics.startup_error(kind, code, &tail);
     let crash = (kind == Kind::Play && !report.exit.success())
@@ -85,7 +85,7 @@ pub(super) fn diagnose_exit(
     (message, startup, crash)
 }
 
-/// VODKA stopped on an internal error of its own (a Rust panic). Those also
+/// Moonshine stopped on an internal error of its own (a Rust panic). Those also
 /// end with 0xC0000409 (a panic on a thread that cannot unwind) or exit code
 /// 101, which must not be reported as a VRAM, pagefile or GPU problem.
 pub(super) fn diagnose_panic(kind: Kind, code: Option<i32>, panic: &str) -> String {
@@ -97,7 +97,7 @@ pub(super) fn diagnose_panic(kind: Kind, code: Option<i32>, panic: &str) -> Stri
         at.push('…');
     }
     format!(
-        "{} stopped on an internal VODKA error{code}: {at}. Update VODKA to the latest version; if it still happens, report it on GitHub with your logs (Logs → Open Logs Folder).",
+        "{} stopped on an internal Moonshine error{code}: {at}. Update Moonshine to the latest version; if it still happens, report it on GitHub with your logs (Logs → Open Logs Folder).",
         kind.label()
     )
 }
@@ -199,7 +199,7 @@ pub(super) fn diagnose_run(
         && let Some(import) = loader_failure_header(crash_tail).and_then(trapped_import)
     {
         return format!(
-            "VODKA could not resolve the import {import} (0xC0000409). See launcher.log for details."
+            "Moonshine could not resolve the import {import} (0xC0000409). See moonshine.log for details."
         );
     }
     // d3d12x::host_gpu_failed exits with DEVICE_REMOVED even when the
@@ -212,7 +212,7 @@ pub(super) fn diagnose_run(
     }
     if matches!(hex, 0x887A_0005..=0x887A_0007) {
         return format!(
-            "GPU failure (0x{hex:08X}). Check the driver and see launcher.log for details."
+            "GPU failure (0x{hex:08X}). Check the driver and see moonshine.log for details."
         );
     }
     let lower = crash_tail.to_ascii_lowercase();
@@ -246,7 +246,7 @@ pub(super) fn diagnose_run(
                 .any(|code| lower.contains(code))
         {
             return format!(
-                "{} stopped after a reported GPU failure (exit 0x{hex:08X}). Check launcher.log for the device error.",
+                "{} stopped after a reported GPU failure (exit 0x{hex:08X}). Check moonshine.log for the device error.",
                 kind.label()
             );
         }
@@ -265,12 +265,12 @@ pub(super) fn diagnose_run(
                 .map(|(name, offset)| format!(" at {name}+0x{offset:x}"))
                 .unwrap_or_default();
             format!(
-                "{} stopped on an illegal instruction (0xC000001D){location}. Include your CPU model and launcher.log in the report (Logs → Open Logs Folder).",
+                "{} stopped on an illegal instruction (0xC000001D){location}. Include your CPU model and moonshine.log in the report (Logs → Open Logs Folder).",
                 kind.label()
             )
         }
         0xC000_0005 if kind == Kind::Shaders && module == "amdxc64.dll" => {
-            "AMD shader compiler crashed (0xC0000005). Update your Radeon driver. If it happens again, share launcher.log.".into()
+            "AMD shader compiler crashed (0xC0000005). Update your Radeon driver. If it happens again, share moonshine.log.".into()
         }
         0xC000_0005 if kind == Kind::Shaders => {
             if crate::platform::WRAPPED {
@@ -283,7 +283,7 @@ pub(super) fn diagnose_run(
             if matches!(game_offset, Some(0x2215c35 | 0x23cf683)) {
                 "30-Second Hang Watchdog (0xC0000005): A game frame or shader/pipeline compile stalled for over 30s. Click Play again — compiled shaders are already saved. If it happens mid-game, close heavy background apps and check crashes.log.".into()
             } else if module == "amdxc64.dll" {
-                "Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, try Series S, and share launcher.log if the crash repeats.".into()
+                "Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, try Series S, and share moonshine.log if the crash repeats.".into()
             } else if matches!(module, "nvwgf2umx.dll" | "sl.interposer.dll") || module.contains("mfgunlocker") {
                 "Crash (0xC0000005 in NVIDIA / Frame Gen driver): Try turning off Built-in MFG-Unlocker or Frame Generation, and update your NVIDIA driver.".into()
             } else if game_offset.is_some() {
@@ -306,7 +306,7 @@ pub(super) fn diagnose_run(
             if let Some((primary, _)) = primary_exception(hex, &lower) {
                 return diagnose_run(kind, Some(primary as i32), panic, crash_tail);
             }
-            format!("{} stopped unexpectedly (0xC0000409). This code alone does not identify the cause. Check launcher.log for the last error (Logs → Open Logs Folder).", kind.label())
+            format!("{} stopped unexpectedly (0xC0000409). This code alone does not identify the cause. Check moonshine.log for the last error (Logs → Open Logs Folder).", kind.label())
         }
         0x8000_0003 => {
             if game_offset == Some(0x3e42541) {
@@ -332,7 +332,7 @@ pub(super) fn diagnose_run(
 }
 
 /// An unhandled C++ exception (0xE06D7363): thrown by the game or by a graphics
-/// component (driver, Streamline, frame generation). VODKA's crash line names
+/// component (driver, Streamline, frame generation). Moonshine's crash line names
 /// what was thrown; it is shown, with a hint for the causes it points to.
 pub(super) fn diagnose_cpp_exception(kind: Kind, crash_tail: &str) -> String {
     let lower = crash_tail.to_ascii_lowercase();
@@ -435,7 +435,7 @@ mod primary_tests {
         // Only a fail-fast exit defers to an exception of another code.
         assert_eq!(primary_exception(0xc000_0005, &tail), None);
         assert_eq!(primary_exception(101, &tail), None);
-        let own = "unhandled exception 0xc0000409 at vodka.exe+0x10";
+        let own = "unhandled exception 0xc0000409 at moonshine-runtime.exe+0x10";
         assert_eq!(primary_exception(0xc000_0409, own), None);
         // First-chance and quoted headers are never the fault.
         for text in [

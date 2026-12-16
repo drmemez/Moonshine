@@ -1,5 +1,6 @@
 import { currentTuning, pcTunings, pickedTuning, recommendedGoal } from '../graphics-presets'
 import { t } from '../i18n'
+import { optimizerActive } from '../optimizer'
 import { compactGpuName, el, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
@@ -32,6 +33,7 @@ export function renderTuningRow(custom = false): { hint: string; control: string
   const pickedLabel = tunings.find(item => item.goal === recommended)?.label
   const status = current ? current.summary
     : custom && !keep && pickedLabel ? t('{0}: {1}', t('Recommended'), t(pickedLabel))
+    : optimizerActive() ? t('Optimizer')
     : t('Custom')
   return {
     hint: state.hardwarePending ? t('Detecting…') : facts.join(' · ') + ' · ' + status,

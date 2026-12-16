@@ -4,15 +4,15 @@ The profile (crates/larp-gpu/src/profiler.rs) holds sampled code addresses
 of the title's threads and of the layer's frame threads. The report splits
 each group's samples by part (game code, the layer, D3D12, the graphics
 driver, Windows), lists the busiest threads, and names the layer's hottest
-functions and source lines from vodka.pdb through Windows' own dbghelp.dll.
+functions and source lines from moonshine-runtime.pdb through Windows' own dbghelp.dll.
 Game code is named by function start, from the title image's unwind table.
 
 Only samples taken while the game was in play count, when the profile knows
 the play state; --all counts every sample.
 
-The layer is named only from the vodka.exe the profile ran: the --exe given
+The layer is named only from the moonshine-runtime.exe the profile ran: the --exe given
 (by default the one the profile names, then the build output) must have the
-same link time, with its vodka.pdb beside it or where it was built.
+same link time, with its moonshine-runtime.pdb beside it or where it was built.
 Exit 0 on a report, 2 on unreadable input.
 """
 
@@ -188,7 +188,7 @@ def system_dir() -> str:
 
 
 class Symbols:
-    """vodka.exe's functions and lines, through dbghelp."""
+    """moonshine-runtime.exe's functions and lines, through dbghelp."""
 
     class SymbolInfo(ctypes.Structure):
         _fields_ = [("SizeOfStruct", ctypes.c_uint32), ("TypeIndex", ctypes.c_uint32),
@@ -239,7 +239,7 @@ class Symbols:
         info.SizeOfStruct = ctypes.sizeof(info)
         d.SymGetModuleInfoW64(self.handle, self.BASE, ctypes.byref(info))
         if info.SymType != 3:
-            raise OSError(f"no vodka.pdb matching {exe}")
+            raise OSError(f"no moonshine-runtime.pdb matching {exe}")
         self.buffer = ctypes.create_string_buffer(ctypes.sizeof(self.SymbolInfo) + 2 * self.NAME_ROOM)
         self.info = ctypes.cast(self.buffer, ctypes.POINTER(self.SymbolInfo)).contents
 
@@ -417,14 +417,14 @@ def report(profile: Profile, exe: Path | None, ours: str, count_all: bool, top: 
     return "\n".join(out)
 
 
-DEFAULT_EXE = Path(__file__).resolve().parent.parent / "target" / "x86_64-pc-windows-msvc" / "release" / "vodka.exe"
+DEFAULT_EXE = Path(__file__).resolve().parent.parent / "target" / "x86_64-pc-windows-msvc" / "release" / "moonshine-runtime.exe"
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("profile", type=Path)
-    parser.add_argument("--exe", type=Path, help="the vodka.exe the profile ran")
-    parser.add_argument("--ours", default="vodka.exe", help="the layer's module name")
+    parser.add_argument("--exe", type=Path, help="the moonshine-runtime.exe the profile ran")
+    parser.add_argument("--ours", default="moonshine-runtime.exe", help="the layer's module name")
     parser.add_argument("--all", action="store_true", help="count samples outside play too")
     parser.add_argument("--top", type=int, default=40, help="layer functions to list")
     parser.add_argument("--out", type=Path, help="write the report here instead of printing it")

@@ -43,8 +43,8 @@ pub fn initial(base: &Path) -> Config {
         .filter(|dir| !dir.as_os_str().is_empty())
         .flat_map(|dir| {
             [
-                dir.join("vodka.exe"),
-                dir.join("bin").join("vodka.exe"),
+                dir.join("moonshine-runtime.exe"),
+                dir.join("bin").join("moonshine-runtime.exe"),
                 dir.join("larp.exe"),
                 dir.join("bin").join("larp.exe"),
             ]
@@ -90,7 +90,11 @@ pub(crate) fn existing_subdir(dir: &Path, name: &str) -> Option<PathBuf> {
 pub(crate) fn save_candidates() -> Vec<(PathBuf, String)> {
     use std::fs;
     let mut candidates: Vec<(PathBuf, String)> = Vec::new();
+    if let Some(roaming) = std::env::var_os("APPDATA").map(PathBuf::from) {
+        candidates.push((roaming.join("app.skuza.vodka").join("data"), "VODKA (AppData)".into()));
+    }
     if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+        candidates.push((local.join("VODKA").join("data"), "VODKA".into()));
         candidates.push((local.join("larp").join("data"), "LarpCity (AppData)".into()));
         for entry in fs::read_dir(&local).into_iter().flatten().flatten() {
             let name = entry.file_name().to_string_lossy().to_ascii_lowercase();

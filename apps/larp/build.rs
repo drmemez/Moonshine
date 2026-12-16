@@ -42,7 +42,7 @@ fn main() {
     resources();
 }
 
-/// The executable's icon (the launcher's DD mark) and version text, for
+/// The executable's icon (the app's M mark) and version text, for
 /// Explorer, shortcuts, a pinned taskbar button and Task Manager, which
 /// names a process by its description. The running window sets its own icon
 /// (`larp_gpu::mark`). Built with the Windows Kits' resource compiler;
@@ -55,14 +55,14 @@ fn resources() {
     let icon = manifest.join("../../launcher/src-tauri/icons/icon.ico");
     println!("cargo:rerun-if-changed={}", icon.display());
     let Some(rc) = kit_tool("rc.exe") else {
-        println!("cargo:warning=no rc.exe in the Windows Kits: vodka.exe is built without its icon");
+        println!("cargo:warning=no rc.exe in the Windows Kits: moonshine-runtime.exe is built without its icon");
         return;
     };
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("set by cargo"));
-    let script = out.join("vodka.rc");
+    let script = out.join("moonshine.rc");
     let quoted = |text: &str| text.replace('\\', "\\\\").replace('"', "\"\"");
     let version = std::env::var("CARGO_PKG_VERSION").unwrap_or_default();
-    let numbers: Vec<u16> = version.split('.').map(|n| n.parse().unwrap_or(0)).chain([0; 4]).take(4).collect();
+    let numbers: Vec<u16> = version.split(['-', '+']).next().unwrap_or_default().split('.').map(|n| n.parse().unwrap_or(0)).chain([0; 4]).take(4).collect();
     let binary = format!("{},{},{},{}", numbers[0], numbers[1], numbers[2], numbers[3]);
     let text = format!(
         "1 ICON \"{icon}\"\n\
@@ -74,11 +74,11 @@ fn resources() {
          BEGIN\n\
          BLOCK \"040904B0\"\n\
          BEGIN\n\
-         VALUE \"FileDescription\", \"Doomsday\"\n\
-         VALUE \"ProductName\", \"Doomsday Launcher by MemeZ\"\n\
+         VALUE \"FileDescription\", \"Moonshine\"\n\
+         VALUE \"ProductName\", \"Moonshine\"\n\
          VALUE \"FileVersion\", \"{version}\"\n\
          VALUE \"ProductVersion\", \"{version}\"\n\
-         VALUE \"OriginalFilename\", \"vodka.exe\"\n\
+         VALUE \"OriginalFilename\", \"moonshine-runtime.exe\"\n\
          END\n\
          END\n\
          BLOCK \"VarFileInfo\"\n\
@@ -89,22 +89,22 @@ fn resources() {
         icon = quoted(&icon.display().to_string()),
     );
     std::fs::write(&script, text).expect("write the resource script");
-    let compiled = out.join("vodka.res");
+    let compiled = out.join("moonshine.res");
     match Command::new(&rc).arg("/nologo").arg("/fo").arg(&compiled).arg(&script).status() {
         Ok(status) if status.success() => println!("cargo:rustc-link-arg-bins={}", compiled.display()),
-        Ok(status) => println!("cargo:warning=rc.exe failed ({status}): vodka.exe is built without its icon"),
-        Err(error) => println!("cargo:warning=rc.exe did not start ({error}): vodka.exe is built without its icon"),
+        Ok(status) => println!("cargo:warning=rc.exe failed ({status}): moonshine-runtime.exe is built without its icon"),
+        Err(error) => println!("cargo:warning=rc.exe did not start ({error}): moonshine-runtime.exe is built without its icon"),
     }
 }
 
-/// Embeds `VODKA_BUILD_ID` (set by `scripts/build-release.ps1` to the commit
+/// Embeds `MOONSHINE_BUILD_ID` (set by `scripts/build-release.ps1` to the commit
 /// and a per-build nonce; `dev` otherwise) as `BUILD_ID` in `main.rs`. The
 /// release script looks for that exact text in the executable it packages,
 /// so it cannot ship an executable left over from an earlier build.
 fn build_id() {
-    println!("cargo:rerun-if-env-changed=VODKA_BUILD_ID");
-    let id = std::env::var("VODKA_BUILD_ID").ok().filter(|v| !v.is_empty());
-    println!("cargo:rustc-env=VODKA_BUILD_ID={}", id.as_deref().unwrap_or("dev"));
+    println!("cargo:rerun-if-env-changed=MOONSHINE_BUILD_ID");
+    let id = std::env::var("MOONSHINE_BUILD_ID").ok().filter(|v| !v.is_empty());
+    println!("cargo:rustc-env=MOONSHINE_BUILD_ID={}", id.as_deref().unwrap_or("dev"));
 }
 
 /// A replacement's stage names and dxc's target profiles.

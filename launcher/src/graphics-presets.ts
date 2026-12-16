@@ -80,7 +80,7 @@ function graphicsSnapshot(): string {
     .map(key => key in state.config.launch ? state.config.launch[key as keyof LaunchOptions] : settingValue(key)))
 }
 
-const snapshotKey = 'vodka.graphicsPreset'
+const snapshotKey = 'moonshine.graphicsPreset'
 let snapshot: string | null = null
 function matchesPreset({ launch, settings }: GraphicsPreset): boolean {
   if (state.hardwarePending) return false
@@ -187,7 +187,7 @@ function pcTunings() {
 
 // On a modest PC two goals can come to the same settings: the one picked
 // is the one shown.
-const tuningKey = 'vodka.pcTuning'
+const tuningKey = 'moonshine.pcTuning'
 
 function pickedTuning(): string | null {
   try { return localStorage.getItem(tuningKey) } catch { return null } // session only
@@ -245,6 +245,6 @@ function applyBestPreset(): void {
 }
 
 export {
-  applyAutoSetup, applyBestPreset, applyGraphicsPreset, applyPreset, applyTuning, currentTuning, graphicsPresets,
-  matchesPicturePreset, matchesPreset, pcTunings, pickedTuning, presetOverrides, recommendedGoal, upscalingPresetLabel,
+  applyAutoSetup, applyBestPreset, applyGraphicsPreset, applyPreset, applyTuning, currentTuning, graphicsPresets, graphicsSnapshot,
+  matchesPicturePreset, matchesPreset, pcTunings, pickedTuning, presetOverrides, recommendedGoal, upscalerName, upscalingPresetLabel,
 }

@@ -92,9 +92,19 @@ pub fn toggle() {
 /// frame generation's own with them).
 static PRESENTS: AtomicU64 = AtomicU64::new(0);
 
+/// The title's own presents, without the frames frame generation adds.
+static TITLE_PRESENTS: AtomicU64 = AtomicU64::new(0);
+
 /// A swap chain present was made.
 pub(crate) fn presented() {
     PRESENTS.fetch_add(1, Ordering::Relaxed);
+    TITLE_PRESENTS.fetch_add(1, Ordering::Relaxed);
+}
+
+/// The title's own presents so far: input that has to last whole frames of
+/// the title counts these.
+pub fn title_presents() -> u64 {
+    TITLE_PRESENTS.load(Ordering::Relaxed)
 }
 
 /// Frames shown by a present beyond the one it was given: those Streamline's
@@ -650,7 +660,7 @@ mod sampler {
         if bytes >= 1 << 30 { format!("{:.1} GB", gb(bytes)) } else { format!("{} MB", bytes >> 20) }
     }
 
-    /// A pool's colour, harmonized with the VODKA launcher theme palette.
+    /// A pool's colour, harmonized with the Moonshine launcher theme palette.
     fn colour(pool: Pool) -> [u8; 3] {
         match pool {
             Pool::Streamed => [0xf9, 0x73, 0x16],   // Ember orange

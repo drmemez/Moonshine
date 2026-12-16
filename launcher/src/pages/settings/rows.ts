@@ -1,7 +1,7 @@
 import { renderPins } from '../../runner-settings'
 import {
   advancedEngineFields, advancedGroup, advancedGroups, advancedOverrideFields, performanceGroups,
-  gameTabLaunchFields, gameTabPathKeys, icons,
+  appTabLaunchFields, gameTabLaunchFields, gameTabPathKeys, icons,
 } from '../../controls'
 import { LAUNCHER_LANGUAGES, t } from '../../i18n'
 import {
@@ -51,8 +51,9 @@ function renderAppearanceSection(): string {
         <div class="setting-row" data-row-key="language">
           <div class="setting-info">
             <div class="setting-label-row">
-              <label class="setting-label" for="launcher-language">${esc(t('Launcher Language'))}</label>
+              <label class="setting-label" for="launcher-language">${esc(t('App Language'))}</label>
             </div>
+            <p class="setting-desc">${esc(t('The language of Moonshine. The game has its own Game Language setting.'))}</p>
           </div>
           <div class="setting-control-cell wide">${langSelectHtml}</div>
         </div>
@@ -61,6 +62,7 @@ function renderAppearanceSection(): string {
             <div class="setting-label-row">
               <span class="setting-label">${esc(t('Interface size'))}</span>
             </div>
+            <p class="setting-desc">${esc(t('Makes everything in Moonshine larger or smaller.'))}</p>
           </div>
           <div class="setting-control-cell">${renderUiScaleControl()}</div>
         </div>
@@ -87,6 +89,7 @@ function renderAppearanceSection(): string {
             <div class="setting-label-row">
               <span class="setting-label">${esc(t('Color Theme'))}</span>
             </div>
+            <p class="setting-desc">${esc(t('Changes colors in Moonshine and the game overlays.'))}</p>
           </div>
           <div class="setting-control-cell">
             <div class="theme-presets-inline" role="group" aria-label="${tx('Color Theme')}">${chips}</div>
@@ -97,6 +100,7 @@ function renderAppearanceSection(): string {
             <div class="setting-label-row">
               <span class="setting-label">${esc(t('Palette Studio'))}</span>
             </div>
+            <p class="setting-desc">${esc(t('Choose your own color for any part of the theme.'))}</p>
           </div>
           <div class="setting-control-cell">
             <button type="button" class="palette-trigger" id="palette-trigger"
@@ -113,36 +117,12 @@ function renderAppearanceSection(): string {
 }
 
 function gameRows(): string {
-  return `
-    ${renderAppearanceSection()}
-    <div class="flat-rows">
-      <div class="setting-row" data-row-key="version">
-        <div class="setting-info">
-          <span class="setting-label">${tx('VODKA version')}</span>
-          ${state.boot?.platform?.updateMode === 'private'
-            ? `<p class="setting-desc">${tx('A private build. An upstream release would replace it, so none is offered here.')}</p>` : ''}
-        </div>
-        <div class="setting-control-cell">
-          ${state.boot?.platform?.updateMode === 'private' ? ''
-            : state.boot?.platform?.updateMode === 'manual'
-            ? `<button type="button" class="btn sm" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>`
-            : `<button type="button" class="btn sm" data-action="previous-versions">
-            ${icons.revert}<span>${tx('Other versions')}</span>
-          </button>`}
-        </div>
-      </div>
-      ${renderLauncherRows()}
-      ${state.boot?.platform?.runnerChoices.length ? renderPins() : ''}
-      ${gameTabLaunchFields.map(renderFieldByKey).join('')}
-    </div>`
-}
-
-function folderRows(): string {
   return `<div class="flat-rows">
-      ${gameTabPathKeys.map(renderPathSettingRow).join('')}
+      ${gameTabLaunchFields.map(renderFieldByKey).join('')}
       <div class="setting-row" data-row-key="importSaves">
         <div class="setting-info">
           <span class="setting-label">${tx('Saves')}</span>
+          <p class="setting-desc">${tx('Bring in saves from another install, or back up the ones you have.')}</p>
         </div>
         <div class="setting-control-cell">
           <button type="button" class="btn sm" data-tab="Saves">
@@ -150,6 +130,36 @@ function folderRows(): string {
           </button>
         </div>
       </div>
+    </div>`
+}
+
+function appRows(): string {
+  return `
+    ${renderAppearanceSection()}
+    <div class="flat-rows">
+      <div class="setting-row" data-row-key="version">
+        <div class="setting-info">
+          <span class="setting-label">${tx('Moonshine version')}</span>
+          ${state.boot?.platform?.updateMode === 'private'
+            ? `<p class="setting-desc">${tx('New versions are published on the Moonshine releases page.')}</p>` : ''}
+        </div>
+        <div class="setting-control-cell">
+          ${state.boot?.platform?.updateMode === 'private' || state.boot?.platform?.updateMode === 'manual'
+            ? `<button type="button" class="btn sm" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>`
+            : `<button type="button" class="btn sm" data-action="previous-versions">
+            ${icons.revert}<span>${tx('Other versions')}</span>
+          </button>`}
+        </div>
+      </div>
+      ${renderLauncherRows()}
+      ${appTabLaunchFields.map(renderFieldByKey).join('')}
+      ${state.boot?.platform?.runnerChoices.length ? renderPins() : ''}
+    </div>`
+}
+
+function folderRows(): string {
+  return `<div class="flat-rows">
+      ${gameTabPathKeys.map(renderPathSettingRow).join('')}
       ${state.boot?.platform?.profile !== false && isNvidiaGpu() ? `<div class="setting-row" data-row-key="driverProfile">
         <div class="setting-info">
           <div class="setting-label-row">
@@ -182,6 +192,8 @@ export function renderSection(section: Section, filtering: boolean): string {
       return renderKeybindsTab()
     case 'game':
       return gameRows()
+    case 'app':
+      return appRows()
     case 'folders':
       return folderRows()
     case 'advanced':

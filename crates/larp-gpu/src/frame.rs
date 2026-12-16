@@ -10,7 +10,7 @@
 //! the clock to presentation if a title paces by them.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -156,6 +156,39 @@ pub(crate) fn foreground() -> bool {
     process == std::process::id()
 }
 
+/// The window the game presents to, once its swap chain is made.
+static GAME_WINDOW: AtomicIsize = AtomicIsize::new(0);
+
+pub(crate) fn note_game_window(window: windows::Win32::Foundation::HWND) {
+    GAME_WINDOW.store(window.0 as isize, Ordering::Relaxed);
+}
+
+/// Whether the game is out of sight: minimized, or another program has the
+/// focus on the display the game is on. A game left in view on another
+/// display, while its player types or watches something there, is not.
+pub(crate) fn out_of_sight() -> bool {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromWindow};
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic};
+    if foreground() {
+        return false;
+    }
+    let game = GAME_WINDOW.load(Ordering::Relaxed);
+    if game == 0 {
+        return true;
+    }
+    let game = HWND(game as *mut std::ffi::c_void);
+    // SAFETY: plain queries; a window that is gone reads as no display.
+    unsafe {
+        if IsIconic(game).as_bool() {
+            return true;
+        }
+        let other = GetForegroundWindow();
+        let shown_on = MonitorFromWindow(game, MONITOR_DEFAULTTONULL);
+        other.0.is_null() || shown_on.is_invalid() || MonitorFromWindow(other, MONITOR_DEFAULTTONULL) == shown_on
+    }
+}
+
 /// F10's quiet caps over the launcher's: [`FOLLOW`] until F10 sets one,
 /// 0 for off.
 static MENU_ASKED: AtomicU32 = AtomicU32::new(FOLLOW);
@@ -189,19 +222,19 @@ fn cap_text(interval: Option<Duration>) -> String {
 
 /// F10's line for the menu cap: what Default means in this run.
 pub fn menu_fps_status() -> String {
-    format!("Default is the launcher's: {}.", cap_text(quiet_caps().menu))
+    format!("Default is Moonshine's: {}.", cap_text(quiet_caps().menu))
 }
 
 /// F10's line for the background cap.
 pub fn background_fps_status() -> String {
-    format!("Default is the launcher's: {}.", cap_text(quiet_caps().background))
+    format!("Default is Moonshine's: {}.", cap_text(quiet_caps().background))
 }
 
 /// The longest frame the quiet caps ask for now, if any applies.
 fn quiet_floor() -> Option<Duration> {
     let caps = quiet_caps();
     let menu = asked(&MENU_ASKED, caps.menu).filter(|_| in_play() == Some(false));
-    let background = asked(&BACKGROUND_ASKED, caps.background).filter(|_| !foreground());
+    let background = asked(&BACKGROUND_ASKED, caps.background).filter(|_| out_of_sight());
     menu.max(background)
 }
 

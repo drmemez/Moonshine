@@ -10,7 +10,6 @@ on:
       - 'crates/larp-hle/src/modules/xgamesave/layout.rs'
       - 'shaders/replace/**'
       - 'scripts/tests/build-release.ps1'
-      - 'scripts/publish-mirror.ps1'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
@@ -71,7 +70,7 @@ jobs:
           npm install --global pnpm@11.21.0
           rustc --version
           echo "CARGO_TARGET_DIR=$RUNNER_TEMP/native-target" >> "$GITHUB_ENV"
-          echo "VODKA_BUILD_ID=${GITHUB_SHA:0:12}-$(date -u +%Y%m%d%H%M%S)" >> "$GITHUB_ENV"
+          echo "MOONSHINE_BUILD_ID=${GITHUB_SHA:0:12}-$(date -u +%Y%m%d%H%M%S)" >> "$GITHUB_ENV"
       - name: Test shared launcher UI
         working-directory: launcher
         run: |
@@ -89,4 +88,4 @@ jobs:
           native="$CARGO_TARGET_DIR/release/larp-launcher"
           hash=$(sha256sum < "$native")
           dbus-run-session -- xvfb-run -a python3 -B linux/tests/native_smoke.py \
-            "$native" "$GITHUB_SHA" "$VODKA_BUILD_ID" "${hash%% *}"
+            "$native" "$GITHUB_SHA" "$MOONSHINE_BUILD_ID" "${hash%% *}"

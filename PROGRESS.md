@@ -1,28 +1,33 @@
 # PROGRESS
 
-Private build of VODKA for John. Read this first at the start of every session, then `memez/MISSION.md` (the brief).
+Moonshine 1.0.0-beta.1, John's private build. Read this first at the start of every session, then `docs/dev/MISSION.md` (the brief).
 
-- Branch: `memez/native-120`. `git log vodka-v0.7.6-baseline..` lists everything we changed. The tag `vodka-v0.7.6-baseline` is untouched upstream (0f331e0).
-- Push to `upstream` is disabled on purpose.
-- Docs: `memez/`. Test build: `..\MemeZ-native120\vodka-launcher.exe` (rebuild with `scripts\package-memez.ps1`). Current package: build `0f331e0875b1-memez-native120-20261216101812`, runtime and launcher from 08cdf0b (with the runtime's `vodka.pdb`). The store of built pipelines is tied to the runtime's file, so the first start on a new runtime builds them again once.
-- Checks before every commit: `scripts\check.ps1` with `VODKA_SHADER_REPLACE_DIR=%LOCALAPPDATA%\VODKA\shader-replace`; see decision D6.
+- Repository: github.com/drmemez/Moonshine (private), branch `main`. Commits and pushes as John only. Remote `upstream` is VODKA (skuza-oss/vodka), push disabled; `git log vodka-v0.7.6-baseline..` lists everything changed since the fork.
+- Version and history: `CHANGELOG.md` (Keep a Changelog); VODKA's own history is in `docs/vodka-changelog.md`.
+- Test build: `..\portable\Moonshine.exe`, rebuilt with `scripts\package-portable.ps1` from a release build. The store of built pipelines is tied to the runtime's file, so the first start on a new runtime builds them again once.
+- Releases: `scripts\build-release.ps1` (needs NSIS for the setup file). pnpm's install record points at this folder since the rename; if it asks to remove `node_modules`, its `.modules.yaml` still names an old path.
 
-## Ready for John's test (2026-12-16, 11am CDT)
+## The 11am test (2026-12-16) and what came of it
 
-- Recording: `scripts/record-session.ps1` runs in the background from 11:36 for 10 hours, writing to `..\recordings\2026-12-16_1136`. Each game start gets a `session-NN` folder with the frame log, the card's readings, every CPU thread's load, the game's memory and that session's launcher log; `changes.csv` has every settings.ini (F10 included) and launcher config change with its time. It reads only. To end it early, create a file named `stop` in that folder.
-- Run `memez/TESTPLAN.md` from `..\MemeZ-native120` in order; runs 1 to 4 are the ones that matter, the rest are optional.
-- The first game start rebuilds the pipeline store once (new runtime), so run 1 will hitch; numbers count from run 2.
-- Native frames everywhere: no preset, the Settings one-click preset included, turns on frame generation or DLSS 5, and the in-game advisor no longer suggests it (D1, D17, D18).
-- New since the night's first package: the review fixes (REGRESSIONS.md), the private update mode, the Graphics card row asking the card itself, caps of 144, 165 and 240 (an optional run once 120 holds), and instant key reads (run 4 checks them; Advanced > Instant key reads turns them off).
-- New this morning: the MemeZ Loader name and look (run 1 checks it), controller buttons read as they change, menus at the game's own cap except on Quiet (run 1 step 4), and first-run setup picking the display's resolution and a recommended goal. The full list of asks is `memez/BACKLOG.md`.
-- New in the last package before the test: Texture filtering in Quality & World (off by default; an optional check looks at it in game), Saved profiles and Export/Import in Game & Launcher, the recommended goal marked in "Tuned for this PC" with Custom in setup, the crash card without upstream advice, backups taken before an import kept for good, and the Instant key reads switch no longer rebuilding pipelines.
-- New in the 9am package: the Doomsday Launcher by MemeZ name and look (run 1 step 1), the card's temperature and power on F9 with a Compact or Full choice in Graphics, the card's power and temperature in the session report, and the pagefile fix keeping the old setting.
-- New in the 10am package (the one to test): F10 changes the menu cap, the background cap and the frame queue while you play, and works with the mouse (hover, click, right-click, wheel, page names); the DD logo in the launcher and on the game's own taskbar button; Add mod on the Mods page; a crash card button that starts once with safe settings; Logs that read as module, message and values; Cinematic at 60 on any console-class card; messages that named VODKA now name Doomsday; the FPS cap's first choice reads Game (the game's own 30) and System says what this PC holds instead; F9's card temperature on AMD and Intel cards too; vodka.exe with the DD icon, listed as Doomsday in Task Manager.
-- Every check passed on this package: `check.ps1` in full (2,725 Rust tests across the runtime and the launcher, 342 of them the launcher's) and 242 front-end tests.
+John played two sessions, recorded in `..\recordings\2026-12-16_1136`. Session 2 (9 minutes, cap 120, DLSS Quality, Reflex Boost, Series X preset):
+
+- Light scenes (under 2,000 draws) held 120. The open world ran 63 to 73 FPS median with Reflex waiting 5 to 7 ms a frame on the card, so the RTX 5080 sets the pace there, not the CPU. The card drew 106 W median (186 W at most, 54 °C at most): far from its limits.
+- The rate jumped between the cap and 30 about 20 times: the background cap took over whenever another window had the focus, even with the game in full view on a second display. Fixed (ba47c12): it now waits until the game is minimized or covered on its own display.
+- Hitches over 65 ms came from translation waits (thin_wait 73 to 429 ms) and one pipeline build (125 ms).
+- John's reports: the mouse was slow in menus, prompts named the wrong keys, and he wanted the frame rate higher and steadier. Menu prompts and mouse were reworked (29a18af); the card's time is the next thing to measure (TESTPLAN run 4).
+- The card read 93% busy in the world but drew 171 W of its 360 W at full clocks: it waits on its own work more than it computes, so the next gain is in what the translation asks of the card, not in CPU time. TESTPLAN run 4 measures it.
+- The warnings in John's log, line by line:
+  - `rpcrt4.dll` refused: the game asks for a Windows DLL the console does not have, and carries on without it as on the console. Now an info line.
+  - View heap slots past 606,782 read null: NVIDIA caps a shader-visible view heap at 1,000,000 slots, and 393,216 of them are the layer's own. Only matters if the game writes views that high; not seen yet.
+  - Root signature over 64 DWORDs: one pipeline falls back to bindings without promotion. Said once; costs a little CPU on that pipeline.
+  - Unordered buffer view refused, buffer view not on an element: the game made a view the PC API rejects (a count of 0, a misaligned offset). Left null, as upstream does.
+  - Indirect execution dropped: the draw's pipeline was still being built or is a known-bad one; the object is missing for that frame. Shader preparation (Full) avoids most of it.
+  - Fed heap waited for title threads (2 ms, said once), and the DualSense haptics endpoint (no USB audio device for the pad): harmless.
+  - The 5-second "send as prepared" statistics line is now debug only.
 
 ## Current phase
 
-Phase 0, recon and baseline. Everything that can be done without John at the PC is done; the measured baseline waits on his first benchmark runs (`memez/TESTPLAN.md`).
+Phase 0, recon and baseline. Everything that can be done without John at the PC is done; the measured baseline waits on his first benchmark runs (`docs/dev/TESTPLAN.md`).
 
 | Item | State |
 |---|---|
@@ -34,10 +39,10 @@ Phase 0, recon and baseline. Everything that can be done without John at the PC 
 | BASELINE.md | first version from John's own session log; the measured one needs TESTPLAN runs 1-3 |
 | Benchmark harness (`bench.ps1`, `LARP_FRAME_LOG`) | done; the packaged copy summarised a synthetic 10-minute, 120 FPS run in 18 s; not yet run in game |
 | KEYBINDS-REFERENCE.md | first table done; waits on John's approval |
-| Input action dump (`LARP_CONTROL_DUMP`) | done; fills in during TESTPLAN run 4 |
+| Input action dump (`LARP_CONTROL_DUMP`) | done; fills in during TESTPLAN run 5 |
 | TESTPLAN.md | done |
 | Backups | saves and settings: `..\backups\game-data-20261216-024256`, verified. Game dump: `C:\Games\GTA VI original backup\game`, all 111 files identical to the original by SHA-256 (`MANIFEST.sha256` beside it). Its `bindings.ini` is written by the launcher, so that one hash will change |
-| Console assumptions list, frame-time-dependent systems list | first version: `memez/CONSOLE-ASSUMPTIONS.md`; the unknowns wait on run 2 |
+| Console assumptions list, frame-time-dependent systems list | first version: `docs/dev/CONSOLE-ASSUMPTIONS.md`; the unknowns wait on run 2 |
 | COMPAT.md | requirements, existing measurements and the tiering; expected FPS per GPU class waits on measured runs |
 | DESIGN.md | launcher budget measured (start, idle CPU, GPU and memory met); today's design and contrast recorded; the design system itself comes with the rebrand |
 | POLISH.md | thirteen entries cleared; two open, both kept for the rebrand (a rail edge case at 130% in the smallest window; a spacing scale) |
@@ -52,7 +57,7 @@ Each item is one commit on the branch.
 2. Input latency: keys, buttons and pads are polled every 4 ms on fixed deadlines at above-normal priority (was 8 ms after each poll). The mouse wheel no longer runs on after a flick. P opens the map, as in GTA V.
 3. The launcher no longer checks for or installs upstream updates, which would overwrite this build.
 4. Launcher "Tuned for this PC": Performance / Balanced / Quality from a GPU and CPU scan, each with a preset and an FPS cap. Presets use native frames only, and Reflex On instead of Boost.
-5. `scripts/package-memez.ps1` assembles the portable test build.
+5. `scripts/package-portable.ps1` assembles the portable test build.
 6. Three upstream tests that failed in debug builds on this PC now pass (top-down test buffers).
 7. Per-frame log (`LARP_FRAME_LOG`) and `scripts/bench.ps1`: one folder per run with frame times, GPU and CPU samples, the game log, a summary (average, 1% and 0.1% lows, p99, variance, watts, temperatures, VRAM, RAM) and what the guard for caps above 60 did.
 8. Phase 0 documents: MISSION (brief, verbatim), ARCHITECTURE, GRAPHICS, RESEARCH, BASELINE, KEYBINDS-REFERENCE, FEATURE-PARITY, TESTPLAN.
@@ -72,7 +77,7 @@ Each item is one commit on the branch.
 22. COMPAT.md, first version: what the runtime needs, the only uncapped measurements that exist (upstream's RTX 3070 figures), and how "Tuned for this PC" sorts hardware. Class 1 cards (RTX 3070 class) are no longer offered a cap above 60.
 23. The brief's launcher budget, measured with the new `scripts/launcher-budget.ps1` (DESIGN.md): window in about 60 ms and start-up done in 0.74 s on a warm start, idle CPU and GPU about zero, 83 MB of memory shown. The launcher now has WebView2 give memory back while it is minimized, as it is during play: 66 MB, CPU from 0.94% of one thread to about zero.
 24. Taskbar progress during shader preparation (brief 12B, "Taskbar progress during setup"), through Tauri's own call: no new dependency. The button is only touched when what it shows changes, so nothing reaches the window during play.
-25. CPU profile without a profiler download (milestone P3's first half): `LARP_PROFILE` samples the game's threads and the layer's frame threads about every 2 ms, and `scripts/profile-report.py` splits their time by part and names the layer's hottest functions and lines from `vodka.pdb` (now in the package). Checked end to end on a busy test thread (caught in its own function 100% of the time, named down to the loop's two lines) and on a synthetic profile over the real title image (299,257 function ranges read from its unwind table). TESTPLAN has an optional profiling run.
+25. CPU profile without a profiler download (milestone P3's first half): `LARP_PROFILE` samples the game's threads and the layer's frame threads about every 2 ms, and `scripts/profile-report.py` splits their time by part and names the layer's hottest functions and lines from `moonshine-runtime.pdb` (now in the package). Checked end to end on a busy test thread (caught in its own function 100% of the time, named down to the loop's two lines) and on a synthetic profile over the real title image (299,257 function ranges read from its unwind table). TESTPLAN has an optional profiling run.
 26. POLISH.md and REGRESSIONS.md started. Launcher polish cleared from them: durations and the fixed colours on tokens, `style.css`'s overridden root tokens gone (8e16eea); an Animations setting, System or Off (ea4e4ca); an audit of focus, disabled states, keyboard use and window sizes from 820 x 560 to 3840 x 2160 on all 15 screens, with nothing found but an upstream trade-off at 130% in the smallest window.
 27. Controller navigation in the launcher (4c0455e): d-pad or stick, A, B, bumpers for views, triggers for Settings sections, right stick to scroll; read only while the launcher is in front. Checked in the preview with a simulated pad; TESTPLAN has an optional run with a real one.
 28. Launcher CSS: the 345 `style.css` declarations that `shell.css` always overrides are gone, with no visual change (every element's computed style compared old against new on every screen, at two window sizes), and elevation is two tokens (39a1ffe). The spacing scale waits for the rebrand (POLISH.md).
@@ -83,8 +88,8 @@ Each item is one commit on the branch.
 33. Caps of 144, 165 and 240 beside 90 and 120, under the same engine-clock guard; the in-game advisor's advice is native-frame only (f97a8dd, D18). Keys and mouse buttons wake the input poll as they change instead of waiting up to 4 ms (d798f53, D19), with an off switch in Advanced (11741ce).
 
 34. Controller buttons and triggers wake the input poll as they change, XInput and SDL pads (67f6f89); tests prove every cap above 60 reaches the frame clock (41474f8).
-35. `memez/BACKLOG.md`: every request so far in one list, marked done, waiting on a test, or open (1390211).
-36. MemeZ Loader: name, wordmark, default theme in the launcher and the in-game overlays, donation and community links removed, shortcut renamed (5df1e19, 1d564f0, 8cebce7, D21).
+35. `docs/dev/BACKLOG.md`: every request so far in one list, marked done, waiting on a test, or open (1390211).
+36. Moonshine: name, wordmark, default theme in the launcher and the in-game overlays, donation and community links removed, shortcut renamed (5df1e19, 1d564f0, 8cebce7, D21).
 37. Menus at the game's own cap except on Quiet and Battery (927d12a, D20).
 38. First-run setup ends on the display's resolution and the recommended goal; the Play title line names the profile in force (889091a, 4f6e083, D22).
 
@@ -94,38 +99,20 @@ Each item is one commit on the branch.
 42. Texture filtering (Quality & World): 4×, 8× or 16× anisotropic filtering on the game's samplers, which drivers cannot force in Direct3D 12. Runtime-only, so it rebuilds no pipeline. Off by default until seen in game; TESTPLAN has an optional check (7d1c783, a38776e).
 43. Saved profiles: the launcher's and the game's settings under a name, loaded back in one go (8033c63).
 44. The session report's GPU power and temperature, NVIDIA only (ad18aa2); the pagefile fix saves the old setting first (2445a50).
-45. Doomsday Launcher by MemeZ: name, eclipse wordmark, Doomsday theme (night blue, corona gold), Bahnschrift display type, Play's corona; old defaults move to it once (a4c1a16, 09bc47a, D23).
+45. Moonshine: name, eclipse wordmark, Moonshine theme (night blue, corona gold), Bahnschrift display type, Play's corona; old defaults move to it once (a4c1a16, 09bc47a, D23).
 46. F9 shows the card's temperature and power (NVML, NVIDIA only, read only while shown); Graphics > Overlay detail picks Compact or Full (5e5461b, b4a0356).
 
 ## In progress
 
-- Waiting on John: TESTPLAN runs 1-4 (smoke, city at 120, city at 60, input sweep).
-
-## For the next package (after the 11am test)
-
-Source has moved on from the tested package; TESTPLAN.md still describes the tested one. When repackaging, update TESTPLAN's paths: the menu and background caps and the Performance Overlay move from Settings > Display to Settings > Performance; NVIDIA Reflex from Upscaling & Frame Gen to Performance; Frame queue limit and Instant key reads from Advanced to Performance.
-
-- b7781cd Settings: the Performance tab; the Reflex hint on AMD and Intel.
-- 340b2db F10: rows set at launch say to change them in the launcher.
-- d64572b FPS cap check: no read of the config before it loads.
-- 945b930 Session report: the card's temperature on AMD and Intel.
-- d298643 Frame log: alt-tab time is not play (runtime and bench.ps1).
-- ac1d337, 5d8e4b9 Last session: the offer of a cap this PC holds; 6eaa93e skips it when the screen may set the pace (found in review).
-- 6de2768 Presets: Frame queue limit 2 (Competitive 1) on AMD and Intel. **Only if TESTPLAN's optional frame queue run came back clean; otherwise revert it before packaging.** The run uses the same code on John's card with Reflex off.
-- 62094e4, f374486 AMD Anti-Lag 2 in the runtime and in Performance > Input lag, off by default.
-- e9cd0d1 Advanced: the AMD car glass shader (Auto, On, Off).
-- f13ff85 System: the AMD driver row.
-- b864186 Logs: the enhanced barriers error says to update the driver.
-- 39d8ad2 Advisor: Upscaler mode instead of DLSS in its hints.
-- a8bb3aa AMD driver row: Adrenalin's version first (found in review).
-
-AMD paths can't run on this PC: its built-in Radeon shows Error in Device Manager and Windows lists only the RTX 5080. Anti-Lag 2 and the AMD rows were checked in tests, in the launcher preview with a mock Radeon, and the driver row against this PC's real AMD driver key.
+- Frame rate in the open world: measure where the card's time goes (TESTPLAN run 4, `bench.ps1 -CardTimes`), then cut the largest share.
+- Release v1.0.0-beta.1 with the setup file, the portable ZIP and checksums.
+- After John's next test: the fresh first start on a clean PC state (TESTPLAN, last section).
 
 ## Next five tasks
 
 1. Read John's TESTPLAN results: fill BASELINE.md with measured numbers, and decide from the guard line whether 120 holds in the city.
-2. From `controls\active.tsv` (run 4): complete the per-mode action list and finish the GTA V mapping table.
-3. P1 pipeline stutter: read the fresh-area A/B (`fresh-keep-off` / `fresh-keep-base`) and decide the default for kept pipelines; see D14 for building blobs ahead of play.
+2. From `controls\active.tsv` (run 5): complete the per-mode action list and finish the GTA V mapping table.
+3. Card time: read run 4 (`city-card`: its log has the card's time by kind of work once a second) and cut the largest share of the card's time in the open world, where the 11am test ran 63 to 73 FPS with the card setting the pace.
 4. Fill CONSOLE-ASSUMPTIONS.md's frame-time unknowns from run 2's notes, and REGRESSIONS.md from anything found.
 5. Fill OVERHEAD.md's results from runs 2 and 3, and read the optional profiling run with `scripts/profile-report.py`: the layer's hottest functions are where P3's fixes start.
 
@@ -158,7 +145,7 @@ Ranked by expected effect on John's goals per unit of risk. Every performance it
 - D3 (2026-12-16) Brief stage 4 (static recompilation) is dropped as a goal. The game's CPU code already runs natively on the PC, so recompiling it changes nothing (RESEARCH R1). The intent (no layer beside the game) is pursued through stages 1 to 3, mainly by moving GPU translation work from per-frame to load time.
 - D4 (2026-12-16) "No translation layer" is not reachable without changing the game's renderer. The title emits console-format GPU work every frame, and re-expressing it on the CPU is inherent (GRAPHICS.md sections 6 and 7). We shrink and cache that work; NATIVE-STATUS.md tracks what is left. This is ground rule 8.
 - D5 (2026-12-16) Upstream update checks are off in this build, because an upstream release would replace our runtime.
-- D6 (2026-12-16) The `shipped_replacements` check runs against the release shader package (`%LOCALAPPDATA%\VODKA\shader-replace`, identical to what we package), not against shaders this checkout compiles. Its DXC differs from upstream's release DXC, so its bytes differ, but it is never shipped.
+- D6 (2026-12-16) The `shipped_replacements` check runs against the release shader package (`%LOCALAPPDATA%\Moonshine\shader-replace`, identical to what we package), not against shaders this checkout compiles. Its DXC differs from upstream's release DXC, so its bytes differ, but it is never shipped.
 - D7 (2026-12-16) The limiter's spin tail stays 1.5 ms until an in-game A/B. The idle measurement (R2) shows 0.55 ms worst-case wake-up lateness, but nothing yet shows the lateness under game load.
 - D8 (2026-12-16) Quiet caps are on by default (60 in pause menus and the title screen, 30 in the background). They only lower the rate where frames are not being played, and each can be turned off in Graphics. Loading screens are not capped: the pause flags the runtime reads do not cover them.
 - D10 (2026-12-16) GTA V menu tabs ship on by default, ahead of John's approval of the full mapping table. The brief's rule is that an action with a GTA V equivalent gets that exact key, and Q/E are GTA V's menu tab keys; one switch turns it off. The rest of the table (new keys, moved keys) still waits for approval.
@@ -172,7 +159,9 @@ Ranked by expected effect on John's goals per unit of risk. Every performance it
 - D18 (2026-12-16) The in-game performance advisor never names frame generation. Upstream told GPU-bound and CPU-bound players to turn it on; D1 says this build shows rendered frames only. GPU-bound it now suggests a lower DLSS mode or resolution, CPU-bound a lower cap, which steadies frames where graphics settings cannot help.
 - D19 (2026-12-16) Instant key reads ship on by default, unlike other untested latency changes (D7, the frame queue limit). They only add reads: the 4 ms schedule, what a read does and the keys it sees are unchanged, and the wait was measured as precise as the sleep it replaces. The keyboard's raw input is taken only when nothing else in the process has it, and given back when the thread stops. One switch turns it off, and run 4 checks it.
 - D20 (2026-12-16) Menus run at the game's own cap by default, which changes D8 for menus. John asked for high frame rates in menus as well as in play. The Quiet and Battery goals keep the 60 menu cap, and the background cap (30) stays: frames there are not seen.
-- D21 (2026-12-16) The launcher is MemeZ Loader, short MemeZ, since the folder is MemeZLoader; John also wrote "MemeZ Launcher", which is a few strings away if preferred. The runtime keeps its VODKA name in its own messages and in "VODKA core", because it still is VODKA's core and the version row credits it. Ko-fi and Fluxer are gone at John's request. A launcher still on upstream's default Ember moves to MemeZ once; Ember stays a choice.
+- D21 (2026-12-16) Superseded by D24.
 - D22 (2026-12-16) Setup applies a goal only when none was picked and no picture setting was set by hand, so an existing settings file is never overwritten. The recommendation is Performance where the card holds 90 or more with it, else Balanced: John's ask is high frame rates on a quiet PC, and every goal is capped. Resolution follows the main display only while it is still the console default.
 - D9 (2026-12-16) The game dump backup is a plain copy outside the game's install folder (its uninstaller would remove a backup inside it), checked file by file against SHA-256 hashes of the original.
-- D23 (2026-12-16) The launcher is Doomsday Launcher by MemeZ, as John asked; MemeZ Loader is retired but its theme stays a choice. Display type is Bahnschrift because it ships with every Windows 10 and 11, so no font is downloaded or bundled; Archivo stays for body text and as the fallback. The VODKA-styled contribution copy is dropped at John's word. The folder rename and deleting the old caches and the other VODKA build wait until everything else is done, and each is confirmed first.
+- D23 (2026-12-16) Superseded by D24.
+- D24 (2026-12-16) The project is Moonshine (John's choice, after MemeZ Loader and Doomsday): an M logo, black and bottle green with a yellow Play button, Archivo type, version 1.0.0-beta.1 on its own scheme. No "Launcher" in its name. VODKA is named only in the credits and as the fork's origin. The runtime's `LARP_*` variables keep their names, so existing guides and settings still work.
+- D25 (2026-12-16) The background cap applies only while the game is minimized or another program has the focus on the game's own display. A game left in view on a second display is still being watched, so it keeps its rate (the 11am test showed it dropping to 30 there).

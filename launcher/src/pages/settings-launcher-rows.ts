@@ -30,6 +30,7 @@ export function renderLauncherRows(): string {
     <div class="setting-row" data-row-key="rememberWindowState">
       <div class="setting-info">
         <label class="setting-label" for="launcher-rememberWindowState">${tx('Remember window size and maximized state')}</label>
+        <p class="setting-desc">${tx('Opens Moonshine at the size you left it.')}</p>
       </div>
       <div class="setting-control-cell">
         ${renderSwitch('launcher', 'rememberWindowState', 'Remember window size and maximized state', checked, savingWindowState !== undefined)}
@@ -38,7 +39,7 @@ export function renderLauncherRows(): string {
     ${state.boot?.platform?.shortcut === false ? '' : `<div class="setting-row" data-row-key="desktopShortcut">
       <div class="setting-info">
         <span class="setting-label" id="shortcut-label">${tx('Desktop shortcut')}</span>
-        <p class="setting-desc">${tx('One click starts the game with these settings, without opening the launcher.')}</p>
+        <p class="setting-desc">${tx('One click starts the game with these settings, without opening Moonshine.')}</p>
       </div>
       <div class="setting-control-cell shortcut-actions" role="group" aria-labelledby="shortcut-label">
         <button type="button" class="btn sm" id="shortcut-create" data-shortcut="create"${disabled}>${tx('Create shortcut')}</button>
@@ -48,7 +49,7 @@ export function renderLauncherRows(): string {
     <div class="setting-row" data-row-key="settingsFile">
       <div class="setting-info">
         <span class="setting-label" id="settings-file-label">${tx('Settings file')}</span>
-        <p class="setting-desc">${tx('Carry the launcher\'s and the game\'s settings to a new install or another PC. Folders stay as they are.')}</p>
+        <p class="setting-desc">${tx('Carry Moonshine\'s and the game\'s settings to a new install or another PC. Folders stay as they are.')}</p>
       </div>
       <div class="setting-control-cell shortcut-actions" role="group" aria-labelledby="settings-file-label">
         <button type="button" class="btn sm" id="settings-export" data-transfer="export"${transferring ? ' disabled' : ''}>${tx('Export…')}</button>
@@ -70,7 +71,7 @@ function renderProfilesRow(): string {
   return `<div class="setting-row" data-row-key="savedProfiles">
       <div class="setting-info">
         <span class="setting-label" id="profiles-label">${tx('Saved profiles')}</span>
-        <p class="setting-desc">${tx('Keep the launcher\'s and the game\'s settings under a name, and switch back to them in one go.')}</p>
+        <p class="setting-desc">${tx('Keep Moonshine\'s and the game\'s settings under a name, and switch back to them in one go.')}</p>
       </div>
       <div class="setting-control-cell profile-actions" role="group" aria-labelledby="profiles-label">
         <div class="profile-line">
@@ -197,14 +198,14 @@ export async function transferSettings(
   changeLanguage: (value: string) => Promise<void>,
 ): Promise<void> {
   if (transferring || state.updateInstalling || (action !== 'export' && action !== 'import')) return
-  const filters = [{ name: t('Doomsday settings'), extensions: ['json'] }]
+  const filters = [{ name: t('Moonshine settings'), extensions: ['json'] }]
   const disable = setTransferring
   disable(true)
   if (shortcutError && state.notice === shortcutError) setNotice()
   try {
     if (action === 'export') {
       await flush()
-      const path = await save({ defaultPath: 'Doomsday settings.json', filters })
+      const path = await save({ defaultPath: 'Moonshine settings.json', filters })
       if (!path) return
       await invoke<void>('export_settings', { config: state.config, path })
       toast(t('Settings exported'))
@@ -251,8 +252,8 @@ export async function setWindowPreference(input: HTMLInputElement, value = input
 
 function shortcutMessage(result: CreateShortcutResult | RemoveShortcutResult): string {
   switch (result) {
-    case 'created': return t('Shortcut "Doomsday Launcher" created on the desktop')
-    case 'updated': return t('Shortcut "Doomsday Launcher" updated on the desktop')
+    case 'created': return t('Shortcut "Moonshine" created on the desktop')
+    case 'updated': return t('Shortcut "Moonshine" updated on the desktop')
     case 'removed': return t('Desktop shortcut removed')
     case 'absent': return t('No quick-play shortcut found')
   }

@@ -20,11 +20,11 @@ const script = launcherScript(functions.map(n => n.getText().replace(/^export /,
 function fixture() {
   const calls = []
   const config = {
-    launch: {}, paths: { larpExe: '/install/vodka.exe', gameDir: '/game' },
+    launch: {}, paths: { larpExe: '/install/moonshine-runtime.exe', gameDir: '/game' },
     linux: { runner: 'proton', wine: '', pins: { frame_generation: 'off' } },
   }
   const platform = {
-    updateMode: 'manual', archive: 'vodka-linux-x86_64.tar.gz', profile: false, agility: false,
+    updateMode: 'manual', archive: 'moonshine-linux-x86_64.tar.gz', profile: false, agility: false,
     defaultPins: { frame_generation: 'off' }, requiredChecks: ['setup'], runnerChoices: ['proton', 'wine'], actions: ['checkSetup', 'installCompiler'],
     pickers: [['gameDir', 'fileOrDirectory'], ['wine', 'file'], ['proton', 'directory']],
     runtimeDir: '/install', core: config.paths.larpExe, messages: [],
@@ -53,14 +53,14 @@ test('System opens the selected component or root by ID and never asks for a dir
   await s.openRuntimeFolder('dlss')
   await s.openRuntimeFolder('')
   assert.deepEqual(structuredClone(s.calls), [
-    ['open_runtime_folder', { larpExe: '/install/vodka.exe', id: 'dlss' }],
-    ['open_runtime_folder', { larpExe: '/install/vodka.exe', id: null }],
+    ['open_runtime_folder', { larpExe: '/install/moonshine-runtime.exe', id: 'dlss' }],
+    ['open_runtime_folder', { larpExe: '/install/moonshine-runtime.exe', id: null }],
   ])
 })
 
 test('manual releases exclude updater calls and Agility even with a stale catalog', async () => {
   const s = fixture()
-  assert.match(s.updateMenu(), /vodka-linux-x86_64\.tar\.gz[^]*data-link="releases"/)
+  assert.match(s.updateMenu(), /moonshine-linux-x86_64\.tar\.gz[^]*data-link="releases"/)
   assert.doesNotMatch(s.updateMenu(), /check-update|previous-versions/)
   await s.checkForUpdates(false)
   await s.checkForUpdates(true)
@@ -78,8 +78,9 @@ test('manual releases exclude updater calls and Agility even with a stale catalo
 test('a private build offers no upstream release and calls no updater', async () => {
   const s = fixture()
   s.boot.platform.updateMode = 'private'
-  assert.match(s.updateMenu(), /A private build/)
-  assert.doesNotMatch(s.updateMenu(), /data-link="releases"|check-update|previous-versions|\.zip|\.tar\.gz/)
+  assert.match(s.updateMenu(), /Moonshine releases page/)
+  assert.match(s.updateMenu(), /data-link="releases"/)
+  assert.doesNotMatch(s.updateMenu(), /check-update|previous-versions|\.zip|\.tar\.gz/)
   await s.checkForUpdates(false)
   await s.checkForUpdates(true)
   await s.showPreviousVersions()
@@ -140,7 +141,7 @@ test('releasing a pin restores the previous value without a title settings write
 
 test('cancelling both import choices leaves the prior settings pending', async () => {
   const s = fixture()
-  s.boot.platform.importPath = '/config/vodka/launcher.json'
+  s.boot.platform.importPath = '/config/moonshine-runtime/launcher.json'
   s.confirmAction = async () => false
   await s.reviewLauncherImport()
   assert.equal(s.calls.length, 0)

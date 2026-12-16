@@ -222,7 +222,7 @@ function runtimeNote(id: 'dlss' | 'xess'): string {
 /** Contextual dimming rules inspired by Downhill Revived (`when` + `offHint`). */
 function getFieldDimState(key: string): { disabled: boolean; offHint?: string } {
   if (state.config?.linux?.pins && Object.hasOwn(state.config.linux.pins, key)) {
-    return { disabled: true, offHint: t('Pinned in Settings → Game & Launcher') }
+    return { disabled: true, offHint: t('Pinned in Settings → App') }
   }
   if (state.config.launch.dsInput === 'sdl' && ['dsTriggers', 'dsTriggerStrength', 'dsLightbar'].includes(key)) {
     return { disabled: true }
@@ -394,13 +394,26 @@ export function displayResolution(): string | undefined {
   return (sizes.find(([, w, h]) => w * height === h * width) ?? sizes[0])?.[0]
 }
 
+// The names displays are sold by, beside the pixel counts.
+const RESOLUTION_NAMES: Record<string, string> = {
+  '3840x2160': '4K', '2560x1440': '1440p · 2K', '1920x1080': '1080p', '1664x936': '936p', '1280x720': '720p',
+}
+
+export function resolutionLabel(choice: string): string {
+  const [width, height] = choice.split('x').map(Number)
+  const name = RESOLUTION_NAMES[choice]
+    ?? (width * 10 === height * 16 ? '16:10' : width / height > 2.2 ? t('Ultrawide') : '')
+  const label = name ? `${formatChoiceLabel(choice)} · ${name}` : formatChoiceLabel(choice)
+  return choice === displayResolution() ? t('{0} · your display', label) : label
+}
+
 function renderResolutionSelectHtml(id: string): string {
   const resDef = state.definitions.get('resolution')
   const choices = resDef?.choices ?? ['1280x720', '1600x900', '1920x1080', '2560x1440', '3840x2160']
   const current = state.config.launch.resolution
   const opts: [string, string][] = [
     ['default', state.boot?.platform?.runnerChoices.length ? t('Inherit') : defaultResolutionLabel()],
-    ...choices.map(c => [c, c === displayResolution() ? t('{0} · your display', formatChoiceLabel(c)) : formatChoiceLabel(c)] as [string, string]),
+    ...choices.map(c => [c, resolutionLabel(c)] as [string, string]),
   ]
   return `
     <div class="select-wrap">
@@ -494,7 +507,7 @@ function renderTitleSettingRow(def: Definition): string {
         : t('Auto')
     const opts: [string, string][] = [
       ['default', defaultLabel],
-      ...def.choices.map(choice => [choice, formatChoiceLabel(choice)] as [string, string]),
+      ...def.choices.map(choice => [choice, isRes ? resolutionLabel(choice) : formatChoiceLabel(choice)] as [string, string]),
     ]
     const attr = isRes ? 'data-option="resolution"' : `data-setting="${esc(def.key)}"`
     controlHtml = `
@@ -515,7 +528,7 @@ function renderTitleSettingRow(def: Definition): string {
             : `<label class="setting-label" for="${id}">${tx(def.label)}</label>`}
           <span class="mod-dot" title="${esc(t('Modified from default'))}"></span>
         </div>
-        ${def.advanced || !desc ? '' : '<p class="setting-desc">' + tx(desc) + '</p>'}
+        ${desc ? '<p class="setting-desc">' + tx(desc) + '</p>' : ''}
       </div>
       <div class="${cellClass}">
         <button type="button" class="btn sm icon-only ghost revert-btn"
@@ -655,7 +668,7 @@ function renderPathSettingRow(key: keyof Paths): string {
   const facts = state.boot?.platform
   const fixed = key === 'larpExe' && facts && !facts.pickers.some(([id]) => id === key)
   const file = key === 'gameDir' && facts?.pickers.some(([id, type]) => id === key && type === 'fileOrDirectory')
-  const help = fixed ? t('The core is bundled with the launcher.') : file ? t('Choose the game executable or its folder') : t(field.help)
+  const help = fixed ? t('The core is bundled with Moonshine.') : file ? t('Choose the game executable or its folder') : t(field.help)
   const val = key === 'cacheDir' && state.cacheEdit ? state.cacheEdit.value : state.config.paths[key]
   const status = pathIndicator(key)
   const clearBtn =

@@ -1,5 +1,5 @@
 import {
-  advancedEngineFields, advancedOverrideFields, dualsenseFields, gameTabLaunchFields,
+  advancedEngineFields, advancedOverrideFields, appTabLaunchFields, dualsenseFields, gameTabLaunchFields,
   gameTabPathKeys, graphicsTabFields, keybindGroups, performanceTabFields, postfxFields, settingsTabs, upscalingTabFields, worldFields,
 } from '../../controls'
 import type { Definition, SettingsTab } from '../../types'
@@ -16,8 +16,9 @@ export function settingsSections(definitions: Iterable<Definition>, overrides: r
     effects: postfxFields,
     keybinds: [...Object.keys(bindingDefaults), ...keybindGroups.flatMap(group => group.actions.map(action => action.key))],
     controller: dualsenseFields,
-    game: ['language', 'uiScale', 'motion', 'padNav', 'theme', 'palette', 'version', 'rememberWindowState', 'desktopShortcut', 'settingsFile', 'savedProfiles', ...overrides.map(id => 'runner-' + id), ...gameTabLaunchFields],
-    folders: [...gameTabPathKeys, 'importSaves', 'driverProfile'],
+    game: [...gameTabLaunchFields, 'importSaves'],
+    app: ['language', 'uiScale', 'motion', 'padNav', 'theme', 'palette', 'version', 'rememberWindowState', 'desktopShortcut', ...appTabLaunchFields, 'settingsFile', 'savedProfiles', ...overrides.map(id => 'runner-' + id)],
+    folders: [...gameTabPathKeys, 'driverProfile'],
     advanced: [...advancedEngineFields, ...advancedOverrideFields, 'shaderReplace'],
     experimental: [...definitions].filter(def => def.advanced).map(def => def.key),
   }

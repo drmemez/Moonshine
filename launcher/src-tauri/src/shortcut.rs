@@ -42,7 +42,7 @@ async fn change(app: AppHandle, remove: bool) -> Reply<Outcome> {
     async_runtime::spawn_blocking(move || {
         let state = app.state::<Launcher>();
         let (_operation, settings) =
-            begin_operation(&state, "Another launcher operation is in progress")?;
+            begin_operation(&state, "Another Moonshine operation is in progress")?;
         drop(settings);
         let desktop = reply(
             app.path()
@@ -136,8 +136,8 @@ mod tests {
         let desktop = tempfile::tempdir().unwrap();
         let exe = desktop
             .path()
-            .join("Portable VODKA 日本語")
-            .join("vodka-launcher.exe");
+            .join("Portable Moonshine 日本語")
+            .join("Moonshine.exe");
         fs::create_dir(exe.parent().unwrap()).unwrap();
         fs::write(&exe, b"fixture").unwrap();
         (desktop, exe)

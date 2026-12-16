@@ -8,9 +8,9 @@
 //! Adapted conceptually from TrustNo1/Darner at revision `04007a3`,
 //! `crates/darner-gpu/src/overlay/display.rs` (GPL-3.0-or-later): naming
 //! the frame's limiter from the GPU's busy share, the frame cap and memory
-//! pressure, with the setting that helps. Rewritten for VODKA's overlay
+//! pressure, with the setting that helps. Rewritten for Moonshine's overlay
 //! and figures; this file is distributed under GPL-3.0-or-later like the
-//! rest of VODKA.
+//! rest of Moonshine.
 //!
 //! Cost: a present adds one relaxed counter ([`frame`], by
 //! `super::perf::frame`). A worker thread, started from the frame line's
@@ -47,7 +47,7 @@ use crate::console::Console;
 
 /// The key that dismisses an alert, as its text says. F8 is taken by the
 /// vehicle auto-center cycle (`larp_hle` mnk) and, in diagnostics builds,
-/// by the pass recorder; F5, F6, F7, F9 and F10 are VODKA's too.
+/// by the pass recorder; F5, F6, F7, F9 and F10 are Moonshine's too.
 pub const DISMISS_KEY: &str = "F11";
 
 /// How often the worker samples and decides.
@@ -797,7 +797,7 @@ pub fn alert_lines(cause: Cause) -> [String; 3] {
         ),
         Cause::Shaders { left } => (
             format!("COMPILING SHADERS ({left} left) - brief stutters or pop-in until done"),
-            "Tip: Clears automatically; run Shader Preparation in the launcher to avoid this",
+            "Tip: Clears automatically; prepare shaders in Moonshine to avoid this",
         ),
     };
     [what, fix.to_owned(), format!("{DISMISS_KEY} to dismiss  |  F10 -> HDR & FX -> Perf Alerts to disable")]

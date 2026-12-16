@@ -35,7 +35,7 @@ pub struct Paths {
     pub cache_dir: PathBuf,
     pub bindings: PathBuf,
     pub shader_replace: PathBuf,
-    /// Extra mods folder (`LARP_MODS_DIR`), searched before `mods` beside vodka.exe.
+    /// Extra mods folder (`LARP_MODS_DIR`), searched before `mods` beside moonshine-runtime.exe.
     pub mods_dir: PathBuf,
 }
 
@@ -214,7 +214,7 @@ pub struct Theme {
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            preset: "doomsday".into(),
+            preset: "moonshine".into(),
             colors: Default::default(),
         }
     }
@@ -260,13 +260,13 @@ pub struct Config {
     pub language: String,
     #[serde(rename = "rememberWindowState")]
     pub remember_window_state: bool,
-    /// Saved as true once the MemeZ theme has had its chance to replace the old
-    /// default, so an Ember picked later is kept.
+    /// Saved as true once an earlier default theme had its chance to give way,
+    /// so an Ember picked later is kept.
     #[serde(rename = "themeMigrated")]
     pub theme_migrated: bool,
-    /// The same for Doomsday, which replaced MemeZ as the default.
-    #[serde(rename = "doomsdayTheme")]
-    pub doomsday_theme: bool,
+    /// The same for the Moonshine theme, which replaced the earlier defaults.
+    #[serde(rename = "moonshineTheme")]
+    pub moonshine_theme: bool,
 }
 
 impl Default for Config {
@@ -280,7 +280,7 @@ impl Default for Config {
             language: default_language(),
             remember_window_state: true,
             theme_migrated: false,
-            doomsday_theme: false,
+            moonshine_theme: false,
         }
     }
 }
@@ -289,7 +289,7 @@ impl Config {
     pub fn initial(base: &Path) -> Self {
         Self {
             theme_migrated: true,
-            doomsday_theme: true,
+            moonshine_theme: true,
             ..crate::platform::initial(base)
         }
     }
@@ -347,20 +347,21 @@ impl Config {
                     config.launch.rt = "hardware".into();
                     dirty = true;
                 }
-                if !config.doomsday_theme {
-                    // Ember and then MemeZ were only ever the default here; a
-                    // choice someone made keeps its colours.
-                    let old_default = match config.theme.preset.as_str() {
-                        "ember" => !config.theme_migrated,
-                        "memez" => true,
-                        _ => false,
-                    };
-                    if old_default && config.theme.colors.is_empty() {
-                        config.theme.preset = "doomsday".into();
+                // Earlier builds' own themes are gone: they become Moonshine, with
+                // any colours someone set on top of them kept.
+                if matches!(config.theme.preset.as_str(), "doomsday" | "memez") {
+                    config.theme.preset = "moonshine".into();
+                    dirty = true;
+                }
+                if !config.moonshine_theme {
+                    // Ember was only ever the default here; a choice someone
+                    // made keeps its colours.
+                    if config.theme.preset == "ember" && !config.theme_migrated && config.theme.colors.is_empty() {
+                        config.theme.preset = "moonshine".into();
                         dirty = true;
                     }
                     config.theme_migrated = true;
-                    config.doomsday_theme = true;
+                    config.moonshine_theme = true;
                 }
                 if !SUPPORTED_LANGUAGES.contains(&config.language.as_str()) {
                     config.language = default_language();
@@ -438,7 +439,7 @@ impl Config {
         );
         ensure!(
             SUPPORTED_LANGUAGES.contains(&self.language.as_str()),
-            "Choose a supported launcher language"
+            "Choose a supported app language"
         );
         ensure!(
             SUPPORTED_GAME_LANGUAGES.contains(&options.game_language.as_str()),
@@ -495,7 +496,7 @@ impl Config {
         ensure!(
             matches!(
                 self.theme.preset.as_str(),
-                "doomsday" | "memez" | "ember" | "obsidian" | "paper" | "zinc" | "chalk"
+                "moonshine" | "ember" | "obsidian" | "paper" | "zinc" | "chalk"
             ),
             "Unknown theme"
         );
@@ -556,15 +557,15 @@ pub fn validate_runner_target(path: &Path) -> Result<()> {
 
 fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
     const LAUNCHER: &str =
-        "That is the launcher itself. Check the VODKA core in Settings → Folders.";
+        "That is the Moonshine app itself. Check the Moonshine core in Settings → Folders.";
     for candidate in std::iter::once(path).chain(resolved) {
         if let Some(name) = candidate.file_name() {
             ensure!(
                 !name.eq_ignore_ascii_case(GAME_EXE),
-                "Check the VODKA core in Settings → Folders."
+                "Check the Moonshine core in Settings → Folders."
             );
             ensure!(
-                !name.eq_ignore_ascii_case("vodka-launcher.exe")
+                !name.eq_ignore_ascii_case("Moonshine.exe")
                     && !name.eq_ignore_ascii_case("larp-launcher.exe"),
                 LAUNCHER
             );
@@ -592,7 +593,7 @@ pub fn validate_path(key: &str, path: &Path) -> Result<()> {
                     && path
                         .extension()
                         .is_some_and(|ext| ext.eq_ignore_ascii_case("exe")),
-                "Check the VODKA core in Settings → Folders."
+                "Check the Moonshine core in Settings → Folders."
             );
             validate_runner_target(path)?;
         }
@@ -636,11 +637,11 @@ pub fn migrate_core_exe(paths: &mut Paths, beside: Option<&Path>) -> bool {
         .larp_exe
         .file_name()
         .and_then(|n| n.to_str())
-        .is_some_and(|n| n.eq_ignore_ascii_case("larp.exe"));
+        .is_some_and(|n| n.eq_ignore_ascii_case("larp.exe") || n.eq_ignore_ascii_case("vodka.exe"));
     if is_legacy_name
         && let Some(parent) = paths.larp_exe.parent()
     {
-        let sibling = parent.join("vodka.exe");
+        let sibling = parent.join("moonshine-runtime.exe");
         if sibling.is_file() {
             paths.larp_exe = sibling;
             return true;
@@ -649,9 +650,9 @@ pub fn migrate_core_exe(paths: &mut Paths, beside: Option<&Path>) -> bool {
     if (paths.larp_exe.as_os_str().is_empty() || !paths.larp_exe.is_file())
         && let Some(dir) = beside
     {
-        let beside_vodka = dir.join("vodka.exe");
-        if beside_vodka.is_file() {
-            paths.larp_exe = beside_vodka;
+        let beside_runtime = dir.join("moonshine-runtime.exe");
+        if beside_runtime.is_file() {
+            paths.larp_exe = beside_runtime;
             return true;
         }
     }
@@ -666,12 +667,12 @@ mod tests {
     fn runner_check_uses_both_selected_and_resolved_names() {
         let alias = Path::new("custom-runner.exe");
         let game = Path::new(GAME_EXE);
-        let launcher = Path::new("VODKA-Launcher.exe");
+        let launcher = Path::new("Moonshine.exe");
         assert!(check_runner_names(alias, Some(game)).is_err());
         assert!(check_runner_names(game, Some(alias)).is_err());
         assert!(check_runner_names(alias, Some(launcher)).is_err());
         assert!(check_runner_names(launcher, None).is_err());
-        assert!(check_runner_names(alias, Some(Path::new("vodka.exe"))).is_ok());
+        assert!(check_runner_names(alias, Some(Path::new("moonshine-runtime.exe"))).is_ok());
     }
 
     #[test]
@@ -816,22 +817,23 @@ mod tests {
     }
 
     #[test]
-    fn the_old_default_themes_move_to_doomsday_once_and_a_chosen_one_stays() {
+    fn the_old_default_themes_move_to_moonshine_once_and_a_chosen_one_stays() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("launcher-config.json");
         for old in [
             r#"{"theme": {"preset": "ember", "colors": {}}}"#,
             r#"{"theme": {"preset": "memez", "colors": {}}, "themeMigrated": true}"#,
+            r#"{"theme": {"preset": "doomsday", "colors": {}}, "themeMigrated": true, "doomsdayTheme": true}"#,
         ] {
             fs::write(&file, old).unwrap();
             let loaded = Config::load(dir.path()).unwrap();
-            assert_eq!(loaded.theme.preset, "doomsday", "{old}");
-            assert!(loaded.theme_migrated && loaded.doomsday_theme);
+            assert_eq!(loaded.theme.preset, "moonshine", "{old}");
+            assert!(loaded.theme_migrated && loaded.moonshine_theme);
         }
         let mut chosen = Config::load(dir.path()).unwrap();
-        chosen.theme.preset = "memez".into();
+        chosen.theme.preset = "obsidian".into();
         chosen.save(dir.path()).unwrap();
-        assert_eq!(Config::load(dir.path()).unwrap().theme.preset, "memez");
+        assert_eq!(Config::load(dir.path()).unwrap().theme.preset, "obsidian");
         for kept in [
             r#"{"theme": {"preset": "paper", "colors": {}}}"#,
             r##"{"theme": {"preset": "ember", "colors": {"accent": "#123456"}}}"##,
@@ -839,24 +841,30 @@ mod tests {
         ] {
             fs::write(&file, kept).unwrap();
             let loaded = Config::load(dir.path()).unwrap();
-            assert_ne!(loaded.theme.preset, "doomsday", "{kept}");
-            assert!(loaded.doomsday_theme);
+            assert_ne!(loaded.theme.preset, "moonshine", "{kept}");
+            assert!(loaded.moonshine_theme);
         }
     }
 
     #[test]
-    fn migrates_legacy_larp_exe_to_vodka_exe() {
+    fn migrates_legacy_larp_exe_to_runtime_exe() {
         let dir = tempfile::tempdir().unwrap();
         let legacy = dir.path().join("larp.exe");
-        let vodka = dir.path().join("vodka.exe");
+        let runtime = dir.path().join("moonshine-runtime.exe");
         fs::write(&legacy, b"old").unwrap();
-        fs::write(&vodka, b"new").unwrap();
+        fs::write(&runtime, b"new").unwrap();
         let mut paths = Paths {
             larp_exe: legacy,
             ..Paths::default()
         };
         assert!(migrate_core_exe(&mut paths, None));
-        assert_eq!(paths.larp_exe, vodka);
+        assert_eq!(paths.larp_exe, runtime);
+
+        let vodka = dir.path().join("vodka.exe");
+        fs::write(&vodka, b"old").unwrap();
+        paths.larp_exe = vodka;
+        assert!(migrate_core_exe(&mut paths, None));
+        assert_eq!(paths.larp_exe, runtime);
     }
 
     #[test]

@@ -415,7 +415,7 @@ fn refuse(file: &str) {
     let file = file.to_ascii_lowercase();
     let mut refused = REFUSED.lock().unwrap_or_else(|e| e.into_inner());
     if !refused.contains(&file) {
-        tracing::warn!(dll = file, "host DLL: outside the host policy, refused");
+        tracing::info!(dll = file, "title: asked for a Windows DLL the console does not have; not loaded, as on the console");
         refused.push(file);
     }
 }

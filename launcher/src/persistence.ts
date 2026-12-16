@@ -96,6 +96,7 @@ function flushSettingWrites(flashLabel?: string): Promise<void> {
     .then(result => {
       if (request !== state.settingsRequest) return
       state.values = result
+      views.updateTopbarLiveChip()
       if (flashLabel) flashSaved(t('Saved · {0}', t(flashLabel)))
     })
     .catch(error => {

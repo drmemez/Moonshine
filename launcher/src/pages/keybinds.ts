@@ -446,7 +446,7 @@ function renderKeybindsTab(): string {
           </div>
         </div>
 
-        ${renderBindingSwitch('invertY', 'Invert Y-Axis')}
+        ${renderBindingSwitch('invertY', 'Invert Y-Axis', 'Moving the mouse up looks down, as in a flight game.')}
 
         ${renderBindingSwitch('menuMouse', 'Menu & Map Mouse Cursor',
           'Enables hover selection, left/right click, wheel scroll, and map dragging with the mouse.')}
@@ -454,6 +454,7 @@ function renderKeybindsTab(): string {
         <div class="setting-row" data-row-key="prompts">
           <div class="setting-info">
             <div class="setting-label-row"><span class="setting-label">${tx('On-Screen Button Prompts')}</span></div>
+            <p class="setting-desc">${tx('Which keys or buttons the game shows in its hints. Auto shows PC keys, and controller buttons while you use a controller.')}</p>
           </div>
           <div class="setting-control-cell">
             ${renderChoices('kb-prompts', 'prompts', 'On-Screen Button Prompts', b.prompts, promptStyleOptions)}
@@ -487,6 +488,7 @@ function renderKeybindsTab(): string {
         <div class="setting-row" data-row-key="sprintMode">
           <div class="setting-info">
             <div class="setting-label-row"><span class="setting-label">${tx('Sprint Mode')}</span></div>
+            <p class="setting-desc">${tx('How the Auto-Sprint key runs: by tapping or holding A, or by clicking or holding the left stick.')}</p>
           </div>
           <div class="setting-control-cell">
             ${renderChoices('kb-sprint', 'sprintMode', 'Sprint Mode', b.sprintMode, sprintModeOptions)}

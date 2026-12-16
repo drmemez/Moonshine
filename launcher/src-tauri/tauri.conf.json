@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Doomsday Launcher",
-  "version": "0.7.6",
-  "identifier": "app.skuza.vodka",
+  "productName": "Moonshine",
+  "version": "1.0.0-beta.1",
+  "identifier": "com.memez.moonshine",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -13,16 +13,16 @@
     "windows": [{
       "label": "main",
       "create": false,
-      "title": "Doomsday Launcher",
+      "title": "Moonshine",
       "decorations": false,
       "width": 1040,
       "height": 700,
       "minWidth": 820,
       "minHeight": 560,
-      "backgroundColor": "#0e0f1f"
+      "backgroundColor": "#040605"
     }],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
     }
   },
   "bundle": { "active": false, "icon": ["icons/icon.ico"] }
