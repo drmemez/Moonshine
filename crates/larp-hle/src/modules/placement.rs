@@ -617,6 +617,7 @@ fn ensure_title_audio(priority: i32, register: impl FnOnce() -> Option<ProAudio>
 pub fn title_thread() {
     console_float_mode();
     bind(current_thread(), Side::Title);
+    larp_gpu::cpu::note(larp_gpu::cpu::Group::Title);
 }
 
 /// MXCSR's flush-to-zero (results) and denormals-are-zero (inputs) bits.
@@ -668,6 +669,7 @@ extern "system" fn title_start(start: *mut c_void) -> u32 {
     // thread alone.
     let Start { start, parameter } = *unsafe { Box::from_raw(start.cast::<Start>()) };
     console_float_mode();
+    larp_gpu::cpu::note(larp_gpu::cpu::Group::Title);
     // The title sets audio priority on suspended threads before ResumeThread.
     // MMCSS is caller-only. Read our own priority here, avoiding stale thread
     // IDs, a cross-thread handshake and checks in the packet or sleep paths.

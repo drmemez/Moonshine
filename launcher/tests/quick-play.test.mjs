@@ -24,9 +24,9 @@ async function open(startupStatus, duringLoad = []) {
       for (const payload of duringLoad) listeners.get('process-status')({ payload })
     },
     tab: 'Play', telemetry: {}, window: { addEventListener() {}, setTimeout() {} },
-    mountShell() {}, wireEvents() {}, applyThemeToDocument() {}, applyUiScale() {},
+    mountShell() {}, wireEvents() {}, applyThemeToDocument() {}, applyUiScale() {}, applyMotion() {}, startPadNavigation() {},
     renderPane() { mounted = true }, syncWindowMaxState() {}, drawUpdateUi() {},
-    refreshReady() {}, refreshSettings() {}, refreshBindings() {}, refreshSetup() {},
+    refreshReady() {}, refreshSettings() {}, refreshBindings() {}, refreshSession() {}, refreshSetup() {},
     async detectHardware() {}, resetLiveMetrics() {},
     setNotice(text, error, actions) { notices.push({ text, error, actions }) },
     updateChrome() {

@@ -33,7 +33,7 @@ test('each goal picks a preset and a cap the PC can hold', () => {
   assert.deepEqual(tune(pc('NVIDIA GeForce RTX 4070', 12, 12)),
     ['medium@90', 'high@60', 'ultra@60', 'medium@60', 'low@90', 'ultra@60', 'low@40'])
   assert.deepEqual(tune(pc('AMD Radeon RX 7600', 8, 12)),
-    ['low@90', 'medium@60', 'high@60', 'low@60', 'low@90', 'high@30', 'low@30'])
+    ['low@60', 'medium@60', 'high@60', 'low@60', 'low@60', 'high@30', 'low@30'])
   assert.deepEqual(tune(pc('NVIDIA GeForce GTX 1660', 6, 8)),
     ['low@60', 'low@60', 'medium@60', 'low@40', 'low@60', 'medium@30', 'low@30'])
   assert.deepEqual(tune(undefined), ['low@60', 'low@60', 'medium@60', 'low@40', 'low@60', 'medium@30', 'low@30'])
@@ -48,7 +48,7 @@ test('a cap above 60 only comes with a CPU and GPU that can feed it', () => {
         assert.ok([30, 40, 60, 90, 120].includes(fps))
         // Only goals meant to stay cool or last longer go under 60.
         if (fps < 60) assert.ok(['quiet', 'cinematic', 'battery'].includes(goal), `${gpu} ${threads} ${goal}`)
-        if (fps > 60) assert.ok(cpuTier(hw) >= 1 && gpuTier(hw) >= 1, `${gpu} ${threads} ${goal}`)
+        if (fps > 60) assert.ok(cpuTier(hw) >= 1 && gpuTier(hw) >= 2, `${gpu} ${threads} ${goal}`)
       }
     }
   }

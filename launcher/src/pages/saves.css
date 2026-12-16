@@ -42,7 +42,7 @@
   color: var(--fg);
   font: inherit;
 }
-.save-confirm::backdrop { background: rgb(0 0 0 / 56%); }
+.save-confirm::backdrop { background: var(--scrim); }
 .save-confirm h2 { font-size: 18px; }
 .save-confirm p, .save-confirm ul {
   margin-top: 12px;

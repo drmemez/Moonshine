@@ -42,10 +42,63 @@ pub(crate) struct Output {
     pub(super) history: Arc<Mutex<crate::diagnostics::History>>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Taskbar {
+    Nothing,
+    Waiting,
+    Percent(u64),
+}
+
+impl Taskbar {
+    pub(super) fn of(status: &Status) -> Self {
+        match (status.kind, status.active, status.done, status.total) {
+            (Kind::Shaders, true, Some(done), Some(total)) if total > 0 => {
+                Self::Percent(done.min(total) * 100 / total)
+            }
+            (Kind::Shaders, true, ..) => Self::Waiting,
+            _ => Self::Nothing,
+        }
+    }
+
+    fn code(self) -> u64 {
+        match self {
+            Self::Nothing => u64::MAX,
+            Self::Waiting => 101,
+            Self::Percent(percent) => percent,
+        }
+    }
+}
+
+/// Shader preparation's progress on the launcher's taskbar button, where it
+/// shows while the window is minimized or behind another. The window is only
+/// touched when what the button shows changes.
+pub(super) fn taskbar(app: &AppHandle, status: &Status) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use tauri::window::{ProgressBarState, ProgressBarStatus};
+    static SHOWN: AtomicU64 = AtomicU64::new(u64::MAX);
+    let shown = Taskbar::of(status);
+    if SHOWN.swap(shown.code(), Ordering::Relaxed) == shown.code() {
+        return;
+    }
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let (status, progress) = match shown {
+        Taskbar::Nothing => (ProgressBarStatus::None, None),
+        Taskbar::Waiting => (ProgressBarStatus::Indeterminate, None),
+        Taskbar::Percent(percent) => (ProgressBarStatus::Normal, Some(percent)),
+    };
+    let _ = window.set_progress_bar(ProgressBarState {
+        status: Some(status),
+        progress,
+    });
+}
+
 impl Output {
     pub(crate) fn message(&mut self, message: impl Into<String>) {
         self.status.message = message.into();
         let _ = self.app.emit("process-status", &self.status);
+        taskbar(&self.app, &self.status);
     }
 
     pub(super) fn lines(&mut self, lines: &[Line]) {

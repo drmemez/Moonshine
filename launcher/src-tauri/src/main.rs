@@ -15,6 +15,7 @@ mod process;
 mod quick_play;
 mod runtimes;
 mod save_import;
+mod session;
 mod settings;
 mod shortcut;
 mod updater;
@@ -549,6 +550,13 @@ async fn pc_fix(state: State<'_, Launcher>, config: Config, id: String) -> Reply
 }
 
 #[tauri::command]
+async fn last_session(config: Config) -> Reply<Option<session::SessionReport>> {
+    async_runtime::spawn_blocking(move || session::last(&config.paths.cache_dir))
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 fn find_saves(data_dir: PathBuf, extra: Option<PathBuf>) -> Vec<pcsetup::SaveSource> {
     pcsetup::find_saves(&data_dir, extra.as_deref())
 }
@@ -692,6 +700,11 @@ fn main() {
             {
                 api.prevent_close();
             }
+            if let WindowEvent::Resized(_) = event
+                && window.label() == "main"
+            {
+                platform::webview_memory(window);
+            }
             window_state::event(window, event);
         })
         .invoke_handler(tauri::generate_handler![
@@ -733,6 +746,7 @@ fn main() {
             pc_checks,
             pc_fix,
             find_saves,
+            last_session,
             save_import::commands::import_saves,
             save_import::commands::current_saves,
             save_import::commands::list_save_backups,

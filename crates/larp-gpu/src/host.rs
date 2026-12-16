@@ -1961,6 +1961,7 @@ fn hitch_threshold_us() -> u64 {
 /// threads (pipeline compiles, writers, watchers, the window) do not call
 /// it.
 pub(crate) fn frame_thread() {
+    crate::cpu::note(crate::cpu::Group::Layer);
     if let Some(start) = ON_FRAME_THREAD.get() {
         start();
     }
@@ -12082,6 +12083,7 @@ impl Host {
             let prep_us = (prepared - started).saturating_sub(settled).as_micros() as u64;
             SUBMISSION_US[0].fetch_add(prep_us, Ordering::Relaxed);
             note_hitch_us(HITCH_PREP, prep_us);
+            crate::cpu::note_submit_us(prep_us);
             submitting(0, 0);
             #[cfg(feature = "diagnostics")]
             crate::copystat::submission_ends(lock, before);
@@ -12217,6 +12219,7 @@ impl Host {
         SUBMISSION_US[0].fetch_add(prep_us, Ordering::Relaxed);
         SUBMISSION_US[1].fetch_add(gpu_us, Ordering::Relaxed);
         note_hitch_us(HITCH_PREP, prep_us);
+        crate::cpu::note_submit_us(prep_us);
         note_hitch_us(HITCH_GPU_WAIT, gpu_us);
         #[cfg(feature = "diagnostics")]
         crate::copystat::card_waited(gpu.as_micros() as u64, || {

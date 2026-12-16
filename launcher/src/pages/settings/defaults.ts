@@ -4,6 +4,8 @@ import { t } from '../../i18n'
 import { applyThemeToDocument, buildThemeForPreset, detectActivePreset, hasCustomTokenOverrides } from '../../palette'
 import { flushSettingWrites, saveConfig } from '../../persistence'
 import { isFieldModified, tx } from '../../render'
+import { applyMotion, readMotion, writeMotion } from '../../motion'
+import { readPadNav, writePadNav } from '../../padnav'
 import { applyUiScale, readUiScale, writeUiScale } from '../../scale'
 import { state } from '../../state'
 import { views } from '../../views'
@@ -26,6 +28,10 @@ export function changedSettings(sections: Section[]): Set<string> {
         if (state.config.language !== 'auto') changed.add(key)
       } else if (key === 'uiScale') {
         if (readUiScale() !== 'auto') changed.add(key)
+      } else if (key === 'motion') {
+        if (readMotion() !== 'system') changed.add(key)
+      } else if (key === 'padNav') {
+        if (readPadNav() !== 'on') changed.add(key)
       } else if (key === 'rememberWindowState') {
         if (state.config.rememberWindowState === false) changed.add(key)
       } else if (key === 'bindings' || key === 'shaderReplace') {
@@ -112,6 +118,13 @@ export async function resetSetting(key: string, hooks: ResetHooks): Promise<void
   } else if (key === 'uiScale') {
     writeUiScale('auto')
     await applyUiScale()
+    flashSaved(t('Saved'))
+  } else if (key === 'motion') {
+    writeMotion('system')
+    applyMotion()
+    flashSaved(t('Saved'))
+  } else if (key === 'padNav') {
+    writePadNav('on')
     flashSaved(t('Saved'))
   } else if (key === 'theme') {
     state.config.theme = buildThemeForPreset('ember')

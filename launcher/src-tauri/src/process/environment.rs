@@ -431,6 +431,12 @@ pub(super) fn build(
     if launch.keep_pipelines != "off" {
         child.env("LARP_KEEP_GRAPHICS_PIPELINES", &launch.keep_pipelines);
     }
+    if kind == Kind::Play
+        && launch.session_report
+        && let Some(log) = crate::session::own_log(&paths.cache_dir)
+    {
+        child.env("LARP_FRAME_LOG", log);
+    }
     if launch.hide_pipeline_banner {
         child.env("LARP_HIDE_PIPELINE_BANNER", "1");
     }

@@ -23,8 +23,13 @@ use tauri::{State, async_runtime};
 /// The Linux shell owns the guest lifecycle, paths and preparation output.
 pub(crate) const WRAPPED: bool = cfg!(target_os = "linux");
 pub(crate) const UPDATES: bool = cfg!(windows);
+/// A private build: an upstream release would replace it, so none is
+/// checked for, listed or installed, whatever the front end asks.
+const PRIVATE: bool = true;
 pub(crate) fn authorize_update() -> Reply<()> {
-    if UPDATES {
+    if PRIVATE {
+        Err("This private build takes no upstream updates".into())
+    } else if UPDATES {
         Ok(())
     } else {
         Err("Use the manual Linux release archive".into())
@@ -61,9 +66,7 @@ pub(crate) struct Capabilities {
 pub(crate) fn capabilities(base: &Path, c: &Config) -> Capabilities {
     let root = c.paths.larp_exe.parent().map(Path::to_owned);
     let facts = Capabilities {
-        // A private build: upstream releases would replace it, so the
-        // launcher neither checks for nor installs them.
-        update_mode: "manual",
+        update_mode: if PRIVATE { "private" } else { "automatic" },
         archive: "vodka-win64.zip",
         profile: true,
         agility: true,

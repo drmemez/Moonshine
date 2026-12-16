@@ -3,7 +3,9 @@
 Assembles the private build as a portable folder beside an existing VODKA install.
 
 .DESCRIPTION
-Takes vodka.exe and the launcher from this checkout's release builds, and the
+Takes vodka.exe (with its vodka.pdb, so a CPU profile from this build can be
+named after the build output has moved on) and the launcher from this
+checkout's release builds, and the
 downloaded runtimes (Agility SDK, DLSS, SDL3) and replacement shaders from the
 existing install, which is left untouched. The folder gets its own
 launcher-config.json (portable mode) that points at the new vodka.exe but keeps
@@ -34,6 +36,7 @@ if (Get-Process -Name vodka, vodka-launcher -ErrorAction SilentlyContinue | Wher
 
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 Copy-Item -LiteralPath $runtime -Destination (Join-Path $Out 'vodka.exe') -Force
+Copy-Item -LiteralPath ([IO.Path]::ChangeExtension($runtime, 'pdb')) -Destination (Join-Path $Out 'vodka.pdb') -Force
 Copy-Item -LiteralPath $launcher -Destination (Join-Path $Out 'vodka-launcher.exe') -Force
 Copy-Item -LiteralPath (Join-Path $repo 'scripts\bench.ps1') -Destination $Out -Force
 

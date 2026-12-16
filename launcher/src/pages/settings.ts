@@ -8,6 +8,7 @@ import { flushSettingWrites, saveConfig } from '../persistence'
 import {
   el, focusPath, formatChoiceLabel, formatSliderReadout, launchChoiceLabel, replaceContent, settingValue, tx,
 } from '../render'
+import { refreshSession } from '../session-report'
 import { state } from '../state'
 import type { LaunchOptions, SettingsTab } from '../types'
 import { esc } from '../ui'
@@ -78,6 +79,7 @@ function setLaunchOptionValue(key: keyof LaunchOptions, value: string | boolean 
     : value == null ? t('Default') : formatChoiceLabel(String(value))
   void saveConfig(`${label}: ${valStr}`).catch(() => undefined)
   refreshSettingsViewPreservingFocus()
+  if (key === 'sessionReport') void refreshSession()
 }
 
 function handleLaunchInput(target: HTMLInputElement | HTMLSelectElement, key: keyof LaunchOptions): void {

@@ -2,7 +2,7 @@ import { advancedEngineFields, graphicsTabFields, postfxFields, upscalingTabFiel
 import { t } from './i18n'
 import { goals, tuningFor, type Goal } from './pc-tier'
 import { flushSettingWrites, saveConfig } from './persistence'
-import { formatChoiceLabel, isNvidiaGpu, settingValue } from './render'
+import { formatChoiceLabel, isIntelGpu, isNvidiaGpu, settingValue } from './render'
 import { state } from './state'
 import { type LaunchOptions, type Values } from './types'
 import { views } from './views'
@@ -28,8 +28,13 @@ function presetOverrides(): [string, string][] {
     .flatMap(key => pins[key] ? [[key, pins[key]]] : [])
 }
 
+// Arc cards run XeSS on their own matrix units, ahead of FSR there.
+function presetUpscaler(nvidia: boolean, generated: boolean): string {
+  return nvidia ? 'dlss' : !generated && isIntelGpu() ? 'xess' : 'fsr'
+}
+
 function upscalingPreset(nvidia: boolean, mode: string, generated = true): GraphicsPreset {
-  const provider = nvidia ? 'dlss' : 'fsr'
+  const provider = presetUpscaler(nvidia, generated)
   const settings: Values = generated
     ? { upscaler: provider, upscaler_mode: mode, frame_generator: provider, frame_generation: '2x' }
     : { upscaler: provider, upscaler_mode: mode, frame_generation: 'off' }
@@ -54,7 +59,7 @@ function graphicsPresets() {
       profile.console === 'series-s' ? 'Series S' : 'Series X',
       ...(presetOverrides().length
         ? [upscalingPresetLabel(nvidia, profile.mode, false)]
-        : [t('{0} {1} · native frames', nvidia ? 'DLSS' : 'FSR', mode), ...(nvidia ? [t('Reflex on')] : [])]),
+        : [t('{0} {1} · native frames', { dlss: 'DLSS', fsr: 'FSR', xess: 'XeSS' }[presetUpscaler(nvidia, false)]!, mode)]),
       t('Textures {0}', formatChoiceLabel(profile.texture)),
       t('Draw distance {0}', profile.draw), t('Crowds and traffic {0}', profile.density),
       t('Motion blur and depth of field {0}', formatChoiceLabel(profile.blur)),
@@ -80,6 +85,13 @@ function matchesPreset({ launch, settings }: GraphicsPreset): boolean {
   return (!snapshot || snapshot === graphicsSnapshot()) &&
     Object.entries(launch).every(([key, value]) => state.config.launch[key as keyof LaunchOptions] === value) &&
     Object.entries(settings).every(([key, value]) => settingValue(key) === value)
+}
+
+// The Preset row is about the picture: Competitive's Reflex Boost leaves
+// its preset showing.
+function matchesPicturePreset({ launch, settings }: GraphicsPreset): boolean {
+  const { reflex: _, ...picture } = settings
+  return matchesPreset({ launch, settings: picture })
 }
 
 function applyPreset({ launch, settings }: GraphicsPreset, label?: string): void {
@@ -179,6 +191,6 @@ function applyBestPreset(): void {
 }
 
 export {
-  applyBestPreset, applyGraphicsPreset, applyPreset, applyTuning, currentTuning, graphicsPresets, matchesPreset, pcTunings,
+  applyBestPreset, applyGraphicsPreset, applyPreset, applyTuning, currentTuning, graphicsPresets, matchesPicturePreset, matchesPreset, pcTunings,
   presetOverrides, upscalingPresetLabel,
 }

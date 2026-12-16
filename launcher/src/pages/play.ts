@@ -2,7 +2,7 @@ import { backendText } from '../backend-text'
 import { icons, segmentedTitleControls } from '../controls'
 import { setNotice } from '../feedback'
 import { updateFrameMetrics, updateHighRate } from '../frameMetrics'
-import { graphicsPresets, matchesPreset, presetOverrides } from '../graphics-presets'
+import { graphicsPresets, matchesPicturePreset, presetOverrides } from '../graphics-presets'
 import { getLanguage, t } from '../i18n'
 import {
   compactGpuName,
@@ -23,6 +23,7 @@ import {
   tx,
 } from '../render'
 import { playWhenDone, shadersReady } from '../preparation'
+import { renderSessionCard } from '../session-report'
 import { ShaderStats } from '../shaderStats'
 import { state } from '../state'
 import { type LogLine, type ProcessKind } from '../types'
@@ -191,7 +192,7 @@ function updateFactsBar(): void {
 
 function renderPresetRow(): { hint: string; control: string } {
   const presets = graphicsPresets()
-  const current = presets.find(matchesPreset)
+  const current = presets.find(matchesPicturePreset)
   const entry = current ?? presets[0]
   const buttons = presets.map(item => `
     <button type="button" class="seg-btn" role="radio" id="graphics-${item.id}" data-action="graphics-preset"
@@ -299,7 +300,8 @@ function renderPlay(): string {
           </button>
         </div>
         <div id="quick-graphics-body">${renderQuickGraphicsInner()}</div>
-      </section>` : ''}
+      </section>
+      ${renderSessionCard()}` : ''}
     </div>`
 }
 

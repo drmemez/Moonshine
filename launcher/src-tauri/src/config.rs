@@ -106,6 +106,8 @@ pub struct LaunchOptions {
     /// Graphics pipelines built at startup that stay in RAM instead of
     /// being rebuilt at first draw: off, base, or all (with quad variants).
     pub keep_pipelines: String,
+    /// Log every frame of a Play session for the Play page's summary of it.
+    pub session_report: bool,
     pub auto_minimize: bool,
     pub game_language: String,
     pub ultrawide: bool,
@@ -152,6 +154,7 @@ impl Default for LaunchOptions {
             background_fps: 30,
             frame_queue: 0,
             keep_pipelines: "off".into(),
+            session_report: true,
             auto_minimize: true,
             game_language: "auto".into(),
             ultrawide: false,

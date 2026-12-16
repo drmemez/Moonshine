@@ -242,6 +242,7 @@ impl Runner {
             output.note(&message);
             operation.finish(output.status, message, |status| {
                 let _ = output.app.emit("process-status", status);
+                output::taskbar(&output.app, status);
             });
         });
         Ok(())

@@ -2,7 +2,7 @@ pub(crate) mod lease;
 pub(crate) mod instance;
 pub(crate) mod shortcut;
 mod desktop;
-pub(crate) use desktop::{open, startup_error};
+pub(crate) use desktop::{open, startup_error, webview_memory};
 pub(crate) mod checks;
 mod launch;
 mod pagefile;

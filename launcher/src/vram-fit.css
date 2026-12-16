@@ -6,7 +6,7 @@
   font-weight: 600;
   color: var(--fg-muted);
   background: color-mix(in srgb, currentColor 9%, transparent);
-  transition: color 160ms, background-color 160ms;
+  transition: color var(--dur), background-color var(--dur);
 }
 .fit-badge.flagged { color: var(--warn); }
 @media (prefers-reduced-motion: no-preference) {

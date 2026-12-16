@@ -312,6 +312,7 @@ test('the Play page keeps preparation results and cancellation available while t
     tx: esc, icons: {}, renderFactsBarInner: () => '', renderFirstRunSetup: () => 'SETUP',
     showFirstRun: () => !state.ready || state.firstRunPending,
     renderQuickGraphicsInner: () => 'QUICK',
+    renderSessionCard: () => 'SESSION',
   }
   const bar = statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'actionbar')
   runInNewContext(launcherScript(render.getText() + '\n' + bar.getText()), state)
@@ -323,6 +324,7 @@ test('the Play page keeps preparation results and cancellation available while t
     const html = state.renderPlay()
     assert.equal(html.includes('SETUP'), !state.ready)
     assert.equal(html.includes('QUICK'), state.ready)
+    assert.equal(html.includes('SESSION'), state.ready)
     const footer = state.actionbar()
     assert.equal(footer.split('data-action="topbar-launch"').length, 2)
     for (const id of ['shader-progress', 'shader-pct', 'shader-track', 'shader-eta', 'play-after']) {
@@ -1018,6 +1020,18 @@ test('updater lines without a version are translated whole, never as a file name
       assert.ok(catalog[message]?.trim(), code + ' has no translation for: ' + message)
       assert.equal(backendText(message), catalog[message], code)
     }
+  }
+  await setLanguage('en', null)
+})
+
+test('refresh rate checks are shown in the selected language', async () => {
+  const sent = 'Windows runs your main display at 60 Hz, but it supports 240 Hz at this resolution. Set it to 240 Hz in Settings > System > Display > Advanced display to see frame rates above 60.'
+  for (const code of languages) {
+    await setLanguage(code, null)
+    const shown = backendText(sent)
+    if (code !== 'en') assert.notEqual(shown, sent, code)
+    assert.ok(shown.includes('60') && shown.includes('240'), code)
+    assert.equal(backendText('240 Hz.'), t('{0} Hz.', '240'), code)
   }
   await setLanguage('en', null)
 })

@@ -55,7 +55,10 @@ import { changePath, pickPath, refreshReady } from './paths'
 import { refreshSettings, saveConfig, saveTitleSetting } from './persistence'
 import { el, formatTimestamp } from './render'
 import { beginPreparation, finishPreparation } from './preparation'
+import { applyMotion, writeMotion } from './motion'
+import { startPadNavigation, writePadNav } from './padnav'
 import { applyUiScale, writeUiScale } from './scale'
+import { refreshSession } from './session-report'
 import {
   app,
   applyTokenColorChange,
@@ -96,6 +99,7 @@ import './mods.css'
 import './theme.css'
 import './style.css'
 import './shell.css'
+import './padnav.css'
 
 function wireEvents(): void {
   app.addEventListener('click', async event => {
@@ -122,6 +126,27 @@ function wireEvents(): void {
         if (state.changedOnly) drawSettingsTabContent()
         else syncSettingsCounts()
         await applyUiScale()
+        return
+      } else if (button.dataset.motion) {
+        writeMotion(button.dataset.motion)
+        for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-motion]')) {
+          const selected = b.dataset.motion === button.dataset.motion
+          b.setAttribute('aria-checked', String(selected))
+          b.tabIndex = selected ? 0 : -1
+        }
+        applyMotion()
+        if (state.changedOnly) drawSettingsTabContent()
+        else syncSettingsCounts()
+        return
+      } else if (button.dataset.padNav) {
+        writePadNav(button.dataset.padNav)
+        for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-pad-nav]')) {
+          const selected = b.dataset.padNav === button.dataset.padNav
+          b.setAttribute('aria-checked', String(selected))
+          b.tabIndex = selected ? 0 : -1
+        }
+        if (state.changedOnly) drawSettingsTabContent()
+        else syncSettingsCounts()
         return
       } else if (handleBindingClick(button)) {
         return
@@ -460,6 +485,7 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
       if (state.tab === 'Saves') void refreshSaveSources()
       void refreshSettings()
       void refreshBindings()
+      void refreshSession()
     }
   }
   if (state.firstRunPending && wasActive !== state.process.active) firstRunProcessChanged()
@@ -468,6 +494,7 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
 }
 
 async function main(): Promise<void> {
+  applyMotion()
   // Quick play can already be running or finishing as the UI opens.
   const deliverStartupStatus = await listenForProcessStatus(handleProcessStatus)
   state.boot = await invoke<Bootstrap>('bootstrap')
@@ -500,6 +527,7 @@ async function main(): Promise<void> {
 
   applyThemeToDocument(state.config.theme)
   wireEvents()
+  startPadNavigation()
   renderPane()
   void syncWindowMaxState()
   void applyUiScale()
@@ -518,11 +546,12 @@ async function main(): Promise<void> {
   void refreshReady()
   void refreshSettings()
   void refreshBindings()
+  void refreshSession()
   if (state.config.paths.larpExe) {
     void refreshRuntimes(false)
   }
   drawUpdateUi()
-  if (state.boot.platform?.updateMode !== 'manual') window.setTimeout(() => {
+  if (state.boot.platform?.updateMode !== 'manual' && state.boot.platform?.updateMode !== 'private') window.setTimeout(() => {
     void checkForUpdates(false)
   }, 1200)
 

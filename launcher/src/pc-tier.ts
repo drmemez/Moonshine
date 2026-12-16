@@ -72,7 +72,10 @@ const goalCaps: Record<Goal, number[]> = {
   cinematic: [60, 60, 60],
   battery: [40, 40, 40],
 }
-const gpuCaps = [60, 90, 120, 120]
+// Upstream's README measured an RTX 3070 (class 1) at about 30 FPS in the
+// city at 1080p on the Series S preset, so a class 1 card is not asked for
+// more than 60.
+const gpuCaps = [60, 60, 120, 120]
 // Goals that keep their look on a weaker card by holding a lower cap.
 const lowCaps: Partial<Record<Goal, number[]>> = {
   quiet: [40, 60, 60, 60],

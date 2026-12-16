@@ -57,6 +57,7 @@ export interface LaunchOptions {
   backgroundFps: number
   frameQueue: number
   keepPipelines: 'off' | 'base' | 'all'
+  sessionReport: boolean
   autoMinimize: boolean
   gameLanguage: string
   ultrawide: boolean
@@ -95,7 +96,7 @@ export interface LinuxOptions {
 }
 
 export interface PlatformFacts {
-  updateMode: 'automatic' | 'manual'
+  updateMode: 'automatic' | 'manual' | 'private'
   archive: string
   profile: boolean
   agility: boolean
@@ -268,4 +269,27 @@ export interface SaveSource {
   label: string
   slots: number
   newest: number
+}
+
+/** Late frames by the measured wait that covered their extra time (`session.rs`). */
+export interface SessionCauses {
+  pipelines: number
+  gpu: number
+  translation: number
+  game: number
+}
+
+/** The last Play session, read back from its frame log. */
+export interface SessionReport {
+  endedMs: number
+  seconds: number
+  frames: number
+  avgFps: number
+  lowFps: number
+  medianMs: number
+  capped: number
+  late: number
+  causes: SessionCauses
+  minutes: number[]
+  playKnown: boolean
 }

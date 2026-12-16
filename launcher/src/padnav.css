@@ -1,0 +1,42 @@
+/* Focus moved by a controller never matches :focus-visible: Chromium grants it
+   after keyboard input only. Pad mode repeats each focus ring for plain :focus. */
+:root.pad-nav button:focus,
+:root.pad-nav input:focus,
+:root.pad-nav select:focus,
+:root.pad-nav summary:focus,
+:root.pad-nav [tabindex]:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:root.pad-nav .nav-item:focus { outline-offset: -2px; }
+
+:root.pad-nav .seg-btn:focus {
+  position: relative;
+  z-index: 1;
+  outline-color: var(--fg);
+  outline-offset: 0;
+}
+
+:root.pad-nav .switch input:focus + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+:root.pad-nav .underline-tab:focus {
+  outline-offset: -2px;
+  border-radius: var(--r-in);
+}
+
+:root.pad-nav .console-output:focus,
+:root.pad-nav .kb-pill button:focus,
+:root.pad-nav .win-btn:focus {
+  outline-offset: -3px;
+}
+
+:root.pad-nav .action-menu button:focus {
+  background: var(--raise-hi);
+}
+
+:root.pad-nav .settings-sections button:focus { outline: 2px solid var(--accent); }
+:root.pad-nav #passed-checks summary:focus { outline: 2px solid var(--accent); }

@@ -19,6 +19,8 @@ const formattedMessages: readonly [RegExp, string][] = [
   [/\b(\d+) GB RAM\./, '{0} GB RAM.'],
   [/Only (\d+) GB free on the shader cache drive: keep at least 20 GB free\.$/, 'Only {0} GB free on the shader cache drive: keep at least 20 GB free.'],
   [/\b(\d+) GB free on the shader cache drive\.$/, '{0} GB free on the shader cache drive.'],
+  [/^Windows runs your main display at (\d+) Hz, but it supports (\d+) Hz at this resolution\. Set it to \2 Hz in Settings > System > Display > Advanced display to see frame rates above \1\.$/, 'Windows runs your main display at {0} Hz, but it supports {1} Hz at this resolution. Set it to {1} Hz in Settings > System > Display > Advanced display to see frame rates above {0}.'],
+  [/^(\d+) Hz\.$/, '{0} Hz.'],
   [/^Fetching checksums for v([^\s]+)…$/, 'Fetching checksums for v{0}…'],
   [/^Downloading VODKA v([^\s]+)…$/, 'Downloading VODKA v{0}…'],
   [/^Installing VODKA v([^\s]+)…$/, 'Installing VODKA v{0}…'],

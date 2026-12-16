@@ -13,7 +13,7 @@ const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGr
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',
   'requestPlayAfterFocus', 'renderFactsBarInner', 'applyTuning', 'pcTunings', 'currentTuning', 'tuningFor', 'gpuTier', 'cpuTier', 'byName', 'gib',
-  'goalSettings']
+  'goalSettings', 'presetUpscaler', 'matchesPicturePreset']
 const variables = ['TITLE_CASE', 'profiles', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart',
   'goalLabels', 'goals', 'goalProfiles', 'goalCaps', 'gpuCaps', 'lowCaps', 'nvidiaTiers', 'amdTiers', 'intelTiers', 'tuningKey']
 const parts = statements.filter(node =>
@@ -22,7 +22,7 @@ const parts = statements.filter(node =>
 assert.equal(parts.length, names.length + variables.length)
 const script = launcherScript(parts.map(node => node.getText().replace(/^export /, '')).join('\n'))
 
-function fixture(nvidia = true) {
+function fixture(nvidia = true, intel = false) {
   const elements = {}
   const writes = []
   const state = {
@@ -31,7 +31,7 @@ function fixture(nvidia = true) {
     config: { launch: { console: 'series-s', resolution: '1920x1080' }, paths: { cacheDir: 'cache' } },
     shaderStats: new ShaderStats(), telemetry: { startedAt: 1000 }, Date: { now: () => 11000 },
     setupChecks: [], selectedRuntimes: () => ({ pending: [], recommended: [] }),
-    isNvidiaGpu: () => nvidia, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},
+    isNvidiaGpu: () => nvidia, isIntelGpu: () => intel, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},
     el: id => elements[id], icons: { play: 'play', stop: 'stop' }, esc: String, tx: String,
     t: (key, ...values) => key.replace(/\{(\d+)\}/g, (_, index) => values[index]),
     pathsReady: () => true, getLanguage: () => 'en', formatDuration: ms => String(ms),
@@ -74,6 +74,20 @@ test('presets use one batch, preserve resolution and cap, and describe actual GP
       if (!nvidia) assert.doesNotMatch(selected.description, /Reflex|DLAA|MFG/)
     }
   }
+})
+
+test('Intel cards get XeSS in the native-frame presets, and the Settings shortcut stays as it was', () => {
+  const s = fixture(false, true)
+  s.applyGraphicsPreset('ultra')
+  const batch = s.writes.splice(0).at(-1)
+  assert.equal(batch.upscaler, 'xess')
+  assert.equal(batch.upscaler_mode, 'native')
+  assert.equal(batch.frame_generation, 'off')
+  const selected = s.graphicsPresets().find(s.matchesPreset)
+  assert.equal(selected.id, 'ultra')
+  assert.match(selected.description, /XeSS Native · native frames/)
+  s.applyBestPreset()
+  assert.equal(s.writes.at(-1).upscaler, 'fsr')
 })
 
 test('a scanned goal applies its preset and cap in one batch and reads back until something changes', () => {
@@ -139,6 +153,7 @@ test('battery shows only on a PC with one, and competitive and cinematic set the
     assert.equal(competitive.motion_blur, 'off')
     assert.equal(competitive.frame_generation, 'off')
     assert.equal(s.currentTuning().goal, 'competitive')
+    assert.equal(s.graphicsPresets().find(s.matchesPicturePreset).id, 'low')
     s.applyTuning('cinematic')
     const cinematic = s.writes.splice(0).at(-1)
     assert.equal(cinematic.motion_blur, 'on')

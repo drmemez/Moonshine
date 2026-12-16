@@ -13,6 +13,42 @@ pub(crate) fn open(target: &OsStr) -> Result<()> {
     Ok(())
 }
 
+/// Asks WebView2 to give memory back while the launcher's window is
+/// minimized, as it is while the game runs, and to stop once it is shown.
+pub(crate) fn webview_memory(window: &tauri::Window) {
+    use std::sync::atomic::{AtomicU8, Ordering};
+    use tauri::Manager;
+    use webview_core::Interface;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+        ICoreWebView2_19,
+    };
+    // 0 not set yet, 1 normal, 2 low.
+    static LEVEL: AtomicU8 = AtomicU8::new(0);
+    let Ok(minimized) = window.is_minimized() else {
+        return;
+    };
+    let level = if minimized { 2 } else { 1 };
+    if LEVEL.swap(level, Ordering::Relaxed) == level {
+        return;
+    }
+    let Some(webview) = window.app_handle().get_webview_window(window.label()) else {
+        return;
+    };
+    let _ = webview.with_webview(move |webview| {
+        let target = if minimized {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+        } else {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+        };
+        // SAFETY: Tauri runs this on the WebView2 objects' own thread. A
+        // runtime too old for the setting has no ICoreWebView2_19 and is left as it is.
+        let _ = unsafe { webview.controller().CoreWebView2() }
+            .and_then(|core| core.cast::<ICoreWebView2_19>())
+            .and_then(|core| unsafe { core.SetMemoryUsageTargetLevel(target) });
+    });
+}
+
 fn window_error_message(error: &str, runtime_available: bool) -> String {
     let mut message = format!("VODKA could not open the launcher window.\n\n{error}");
     if !runtime_available {

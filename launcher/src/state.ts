@@ -16,6 +16,7 @@ import {
   type Paths,
   type RuntimeProgress,
   type SaveSource,
+  type SessionReport,
   type SettingsTab,
   type SetupCheck,
   type Tab,
@@ -35,6 +36,7 @@ class LauncherState {
   tab: Tab = 'Play'
   hardware: Hardware | undefined
   hardwarePending = true
+  session: SessionReport | null = null
   settingsLoaded = false
   values: Values = {}
   definitions = new Map<string, Definition>()

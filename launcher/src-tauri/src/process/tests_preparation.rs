@@ -233,3 +233,34 @@ fn bounded_reader_drains_oversized_records_under_backpressure() {
     );
     worker.join().unwrap();
 }
+
+#[test]
+fn the_taskbar_shows_preparation_only_while_it_runs() {
+    use output::Taskbar;
+    let starting = |kind| Status {
+        kind,
+        active: true,
+        message: String::new(),
+        done: None,
+        total: None,
+        failed: false,
+        cancelled: false,
+        startup_error: None,
+        crash: None,
+    };
+    let mut status = starting(Kind::Shaders);
+    assert_eq!(Taskbar::of(&status), Taskbar::Waiting);
+    status.total = Some(0);
+    status.done = Some(0);
+    assert_eq!(Taskbar::of(&status), Taskbar::Waiting);
+    status.total = Some(3);
+    status.done = Some(1);
+    assert_eq!(Taskbar::of(&status), Taskbar::Percent(33));
+    status.done = Some(9);
+    assert_eq!(Taskbar::of(&status), Taskbar::Percent(100));
+    status.active = false;
+    assert_eq!(Taskbar::of(&status), Taskbar::Nothing);
+    for kind in [Kind::Play, Kind::Profile] {
+        assert_eq!(Taskbar::of(&starting(kind)), Taskbar::Nothing);
+    }
+}

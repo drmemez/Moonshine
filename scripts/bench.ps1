@@ -16,8 +16,14 @@ A short name for the run, such as "city-drive-120".
 The launcher to start. Defaults to vodka-launcher.exe beside this script.
 .PARAMETER Summarize
 Only rebuild the summary of an existing run folder.
+.PARAMETER CpuProfile
+Also samples where the game's threads and the layer's frame threads spend their CPU time
+(LARP_PROFILE), into profile.csv; scripts\profile-report.py names it. Each sample stops a thread
+for a few microseconds, so keep profiling runs apart from benchmark runs.
 .EXAMPLE
 .\bench.ps1 -Label city-drive-120
+.EXAMPLE
+.\bench.ps1 -Label city-profile -CpuProfile
 .EXAMPLE
 .\bench.ps1 -Summarize .\benchmarks\20261216-101500-city-drive-120
 #>
@@ -26,7 +32,8 @@ param(
     [string]$Label = 'run',
     [string]$Launcher,
     [string]$OutDir,
-    [string]$Summarize
+    [string]$Summarize,
+    [switch]$CpuProfile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -74,6 +81,45 @@ function Read-Number([string]$text) {
     return [double]::NaN
 }
 
+# CPU time per counted frame by who owns the thread, from the totals frames.csv carries once a
+# second. A span between two such rows is used only if every frame in it counts. The layer's
+# submissions on game threads are wall time, so the game's share is a lower bound and the
+# layer's an upper one.
+function Get-CpuSplit($rows, [bool]$knowsPlay) {
+    $at = @(for ($i = 0; $i -lt $rows.Count; $i++) { if ($rows[$i].cpu_ms) { $i } })
+    if ($at.Count -lt 2) { return $null }
+    $cpu = 0.0; $cycles = 0.0; $title = 0.0; $layer = 0.0; $submit = 0.0; $frames = 0; $frameMs = 0.0
+    for ($k = 1; $k -lt $at.Count; $k++) {
+        $a = $rows[$at[$k - 1]]; $b = $rows[$at[$k]]
+        $span = @($rows[($at[$k - 1] + 1)..$at[$k]])
+        if ($knowsPlay -and @($span | Where-Object { $_.in_play -ne '1' }).Count -gt 0) { continue }
+        $cpu += (Read-Number $b.cpu_ms) - (Read-Number $a.cpu_ms)
+        $cycles += (Read-Number $b.cycles) - (Read-Number $a.cycles)
+        $title += (Read-Number $b.title_cycles) - (Read-Number $a.title_cycles)
+        $layer += (Read-Number $b.layer_cycles) - (Read-Number $a.layer_cycles)
+        $submit += (Read-Number $b.submit_on_title_ms) - (Read-Number $a.submit_on_title_ms)
+        $frames += $span.Count
+        $frameMs += ($span | ForEach-Object { Read-Number $_.frame_ms } | Measure-Object -Sum).Sum
+    }
+    if ($frames -eq 0 -or -not ($cycles -gt 0)) { return $null }
+    $process = $cpu / $frames
+    $titleMs = $process * $title / $cycles
+    $layerMs = $process * $layer / $cycles
+    $submitMs = $submit / $frames
+    $ours = $layerMs + $submitMs
+    [ordered]@{
+        frames = $frames
+        process_ms = $process
+        game_ms = [Math]::Max(0.0, $titleMs - $submitMs)
+        layer_frame_threads_ms = $layerMs
+        layer_submit_on_game_threads_ms = $submitMs
+        layer_ms = $ours
+        layer_pct_of_frame_time = 100 * $ours / ($frameMs / $frames)
+        layer_pct_of_process_cpu = 100 * $ours / $process
+        other_ms = [Math]::Max(0.0, $process - $titleMs - $layerMs)
+    }
+}
+
 function Get-FrameStats([string]$run) {
     $rows = Import-Csv -LiteralPath (Join-Path $run 'frames.csv')
     if ($rows.Count -eq 0) { throw "No frames in $run\frames.csv." }
@@ -114,6 +160,7 @@ function Get-FrameStats([string]$run) {
         draws_median = Get-Percentile ([double[]]($used | ForEach-Object { Read-Number $_.draws } | Sort-Object)) 0.5
         cap_limited_share = $capped / $used.Count
         frames_waiting_on_pipelines = $psoFrames
+        cpu_split = Get-CpuSplit @($rows) $knowsPlay
     }
 }
 
@@ -125,6 +172,9 @@ function Get-GpuStats([string]$run) {
     $cols = $lines | ForEach-Object { , ($_ -split ',') }
     $col = { param($i) [double[]]($cols | ForEach-Object { Read-Number (($_[$i]) -replace '[^0-9.]', '') } | Where-Object { -not [double]::IsNaN($_) }) }
     $util = & $col 1; $watts = & $col 2; $temp = & $col 3; $clock = & $col 4; $used = & $col 5; $total = & $col 6; $fan = & $col 7
+    # Older runs have no throttle columns. "Active" means the card cut its clocks for heat that second.
+    $known = @($cols | Where-Object { $_.Count -ge 10 })
+    $hot = @($known | Where-Object { $_[8].Trim() -eq 'Active' -or $_[9].Trim() -eq 'Active' }).Count
     [ordered]@{
         gpu_util_avg = Get-Mean $util
         gpu_util_share_95 = if ($util.Count) { @($util | Where-Object { $_ -ge 95 }).Count / $util.Count } else { [double]::NaN }
@@ -135,6 +185,8 @@ function Get-GpuStats([string]$run) {
         vram_mib_max = Get-Max $used
         vram_mib_total = if ($total.Count) { $total[0] } else { [double]::NaN }
         fan_pct_avg = Get-Mean $fan
+        thermal_samples = $known.Count
+        thermal_slowdown_seconds = $hot
     }
 }
 
@@ -233,6 +285,15 @@ function Write-Summary([string]$run) {
         "| Limited by | $bound |",
         "| Guard for caps above 60 | $guard |"
     )
+    if ($f.cpu_split) {
+        $c = $f.cpu_split
+        $lines += @(
+            "| CPU per frame: whole process | $(Format-Number $c.process_ms 2) ms |",
+            "| CPU per frame: game threads | $(Format-Number $c.game_ms 2) ms (at least) |",
+            "| CPU per frame: this layer | $(Format-Number $c.layer_ms 2) ms at most ($(Format-Number $c.layer_frame_threads_ms 2) on its frame threads, $(Format-Number $c.layer_submit_on_game_threads_ms 2) on game threads): $(Format-Number $c.layer_pct_of_frame_time 1)% of frame time, $(Format-Number $c.layer_pct_of_process_cpu 1)% of the process's CPU |",
+            "| CPU per frame: everything else | $(Format-Number $c.other_ms 2) ms (pipeline builds, audio decoding, the driver's and Windows' threads) |"
+        )
+    }
     if ($gpu) {
         $lines += @(
             "| GPU busy (average) | $(Format-Number $gpu.gpu_util_avg 0)% |",
@@ -240,6 +301,7 @@ function Write-Summary([string]$run) {
             "| GPU temperature max | $(Format-Number $gpu.gpu_temp_c_max 0) C |",
             "| GPU clock average | $(Format-Number $gpu.gpu_clock_mhz_avg 0) MHz |",
             "| GPU fan average | $(Format-Number $gpu.fan_pct_avg 0)% |",
+            "| GPU thermal slowdown | $(if ($gpu.thermal_samples -eq 0) { 'n/a' } elseif ($gpu.thermal_slowdown_seconds -eq 0) { 'none' } else { "$($gpu.thermal_slowdown_seconds) of $($gpu.thermal_samples) seconds" }) |",
             "| VRAM max | $(Format-Number $gpu.vram_mib_max 0) of $(Format-Number $gpu.vram_mib_total 0) MiB |",
             "| FPS per GPU watt | $(Format-Number $perWatt 3) |"
         )
@@ -256,6 +318,12 @@ function Write-Summary([string]$run) {
             "| Game memory (private, max) | $(Format-Number $proc.game_private_mib_max 0) MiB |",
             "| Game handles first / last | $(Format-Number $proc.game_handles_first 0) / $(Format-Number $proc.game_handles_last 0) |"
         )
+    }
+    if ($gpu -and $gpu.thermal_slowdown_seconds -gt 0) {
+        $lines += @('', "Warning: the GPU cut its clocks for heat in $($gpu.thermal_slowdown_seconds) second$(if ($gpu.thermal_slowdown_seconds -ne 1) { 's' }) of this run, so these numbers are below what it gives when cool. The Quiet goal or a lower cap keeps it cooler.")
+    }
+    if (Test-Path -LiteralPath (Join-Path $run 'profile.csv')) {
+        $lines += @('', 'This run also sampled CPU time (profile.csv), which slows the sampled threads a little: compare its frame times with other profiling runs only.')
     }
     $lines += @(
         '',
@@ -286,10 +354,11 @@ $logStart = if (Test-Path -LiteralPath $launcherLog) { (Get-Item -LiteralPath $l
 
 $env:LARP_FRAME_LOG = $frameLog
 $env:LARP_CONTROL_DUMP = Join-Path $run 'controls'
+if ($CpuProfile) { $env:LARP_PROFILE = Join-Path $run 'profile.csv' }
 try {
     Start-Process -FilePath $Launcher -WorkingDirectory (Split-Path -Parent $Launcher) | Out-Null
 } finally {
-    Remove-Item Env:LARP_FRAME_LOG, Env:LARP_CONTROL_DUMP -ErrorAction SilentlyContinue
+    Remove-Item Env:LARP_FRAME_LOG, Env:LARP_CONTROL_DUMP, Env:LARP_PROFILE -ErrorAction SilentlyContinue
 }
 
 Write-Host "Recording to $run"
@@ -314,7 +383,8 @@ $samplers += Start-Process -FilePath typeperf -ArgumentList (@($counters | ForEa
 # nvidia-smi's own logging buffers and loses its file when stopped, so it is queried once a sample.
 $smi = Get-Command nvidia-smi -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 $gpuLog = Join-Path $run 'gpu.csv'
-$query = 'timestamp,utilization.gpu,power.draw,temperature.gpu,clocks.gr,memory.used,memory.total,fan.speed'
+# The throttle_reasons names work on old drivers too; newer ones accept them beside clocks_event_reasons.
+$query = 'timestamp,utilization.gpu,power.draw,temperature.gpu,clocks.gr,memory.used,memory.total,fan.speed,clocks_throttle_reasons.sw_thermal_slowdown,clocks_throttle_reasons.hw_thermal_slowdown'
 if ($smi) {
     $query | Set-Content -LiteralPath $gpuLog -Encoding ASCII
 } else {

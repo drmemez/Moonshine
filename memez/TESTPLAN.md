@@ -28,12 +28,13 @@ The script opens the launcher. Press Play, do the run, then quit the game normal
 
 Label: `smoke`.
 
-1. In the launcher, check the Play page loads and your settings are still there.
+1. In the launcher, check the Play page loads and your settings are still there. Then open System: the PC recommendations should now include Display refresh rate (240 Hz), Power plan (Balanced) and Game drive (NVMe SSD). Tell me if any of them reads wrong. If the launcher prepares shaders before the game starts, glance at its taskbar button: it now fills with the preparation's progress, and clears when it ends.
 2. Play, load your save, walk around for a minute.
 3. Press P: the map should open. Move the mouse over the map and drag it; scroll to zoom.
 4. Press Esc: the pause menu. Click through two or three tabs with the mouse, then try Q and E: Q should go back a tab and E forward, as in GTA V. With F9 on, the frame rate here should sit at 60 or below (the new pause-menu cap; Graphics > "Frame-rate cap in menus").
 5. Back in the game, Alt-Tab to the desktop for ten seconds, then come back. While away the game runs at 30 at most (Graphics > "Frame-rate cap in the background"); it should go straight back to your cap when you return.
 6. Quit the game from its menu.
+7. Back in the launcher, the Play page now has a Last session card under Graphics: time played, average FPS, 1% low, late frames, and what held the late frames up. Check that the time played is about how long you were in the world (time in the pause menu and on the title screen doesn't count), and send me a screenshot of the card.
 
 Tell me: did anything look or feel different from upstream VODKA, good or bad?
 
@@ -103,6 +104,23 @@ Run 2's route twice more, picking the goal in "Tuned for this PC" before each:
 2. Competitive. Label `city-competitive`.
 
 The summaries' power and temperature columns against run 2 give the watts Quiet really saves on your PC, which the launcher can then show. Tell me how loud the fans were in each, and whether aiming felt sharper in Competitive. Pick Performance again afterwards.
+
+## Optional: the launcher with a controller (3 minutes)
+
+1. With the launcher open and in front, press any button on your pad. Then use only the pad: the d-pad moves (a ring shows where), A selects, B goes back, LB and RB switch between Play, Settings, Saves and the other views, LT and RT switch Settings sections.
+2. In Settings, change a setting or two with left and right, open Palette Studio with A and close it with B.
+3. Start the game with A on Play. In the game, the launcher must not react to the pad at all.
+4. Tell me anything that was hard to reach or went somewhere you didn't expect. Settings > Game & Launcher > Controller navigation turns it off.
+
+## Optional: CPU profile (5 minutes)
+
+Shows where the CPU time goes inside each frame: the game's own code, our layer, D3D12, the graphics driver or Windows, down to the layer's busiest functions. Most useful straight after run 2.
+
+1. Start the run with `.\bench.ps1 -Label city-profile -CpuProfile`, with the cap and settings of run 2.
+2. Drive run 2's route for 3 minutes, then quit normally.
+3. Send the run folder. It holds `profile.csv`; the report is made from it here, with this build's `vodka.pdb`.
+
+The sampling slows the game's threads a little, so this run's frame rate is not comparable with runs 2 and 3.
 
 ## Optional: keep built pipelines (10 minutes)
 

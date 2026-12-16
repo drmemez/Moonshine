@@ -48,10 +48,20 @@
   --page: color-mix(in srgb, var(--bg-elevated) 82%, var(--surface));
   --raise: var(--surface);
   --raise-hi: var(--surface-hover);
+  --press: color-mix(in srgb, var(--raise) 50%, var(--page));
   --well: var(--bg);
   --line: color-mix(in srgb, var(--fg) 9%, transparent);
-  --accent-hi: color-mix(in srgb, var(--accent) 84%, #ffffff);
+  --accent-hi: color-mix(in srgb, var(--accent) 84%, var(--shine));
+  --shadow-glow: 0 6px 22px color-mix(in srgb, var(--accent) 28%, transparent);
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+
+  /* the same in every theme */
+  --close-bg: #c42b1c;
+  --close-fg: #ffffff;
+  --shine: #ffffff;
+  --scrim: rgb(0 0 0 / 56%);
+  --scrim-soft: rgb(0 0 0 / 46%);
+  --shadow-pop: 0 6px 22px rgb(0 0 0 / 24%);
 }
 
 :root[lang="zh-CN"],
@@ -272,6 +282,11 @@ select:disabled {
   font-weight: 650;
 }
 
+/* The view you are on keeps its fill under the pointer, a step up as other raised controls go. */
+.nav-item[aria-selected="true"]:hover:not(:disabled) {
+  background: var(--raise-hi);
+}
+
 .nav-item[aria-selected="true"]::before {
   display: none;
 }
@@ -315,7 +330,7 @@ select:disabled {
   color: var(--link-fg);
   cursor: pointer;
   text-align: start;
-  transition: background 120ms ease;
+  transition: background var(--dur-fast) ease;
 }
 
 .rail-link.kofi {
@@ -596,7 +611,7 @@ html[dir="rtl"] .nav-item {
 .btn.primary:hover:not(:disabled) {
   background: var(--accent-hi);
   filter: none;
-  box-shadow: 0 6px 22px color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: var(--shadow-glow);
 }
 
 .btn.ghost {
@@ -1810,7 +1825,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   color: var(--fg);
   font: inherit;
 }
-.version-picker::backdrop { background: rgb(0 0 0 / 56%); }
+.version-picker::backdrop { background: var(--scrim); }
 .version-picker [hidden] { display: none; }
 .version-picker h2 { font-size: 18px; margin: 0; }
 .version-picker p { color: var(--fg-muted); line-height: 1.5; margin: 12px 0; }
@@ -1829,7 +1844,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   border-radius: var(--r);
   background: var(--raise);
   color: var(--fg);
-  box-shadow: 0 6px 22px rgb(0 0 0 / 24%);
+  box-shadow: var(--shadow-pop);
 }
 
 #launch-menu {
@@ -1888,7 +1903,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   top: 40%;
   z-index: 10;
   background: var(--raise);
-  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 46%);
+  box-shadow: 0 0 0 100vmax var(--scrim-soft);
 }
 
 .launch-group {
@@ -1951,6 +1966,12 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 #update-banner small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .quick-card .section-head { min-height: 36px; align-items: center; }
 .quick-card .sync-pill { flex: 1; justify-content: end; }
+.session-ended { margin-left: auto; font-size: 12px; color: var(--fg-muted); }
+.session-strip { display: block; width: 100%; height: 28px; margin-top: 10px; border-bottom: 1px solid var(--border); color: var(--accent); fill: currentColor; }
+.session-note, .session-advice { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--fg-muted); }
+.session-advice { color: var(--fg); }
+.session-causes { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; font-size: 13px; color: var(--fg-muted); }
+.session-causes b { color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; }
 .quick-pair .generator-select { width: 132px; }
 /* Leave room for the localized Auto mode and its render dimensions. */
 .quick-pair .select-wrap:has(#quick-upscaler-mode) { width: max-content; min-width: min(230px, 100%); }
@@ -1979,4 +2000,37 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   box-shadow: none;
   margin: 0;
   background: var(--raise);
+}
+
+/* Pressed: the fill sinks below rest and the label dims, as Windows' own
+   controls do. The primary button keeps its 1px press from style.css. */
+.btn:not(.primary):active:not(:disabled),
+.palette-trigger:active:not(:disabled),
+.theme-chip:active,
+.preset-card:active,
+.rail-update-btn:active:not(:disabled),
+.kb-pill-key:active,
+.kb-add-btn:active {
+  background: var(--press);
+  color: var(--fg-muted);
+}
+
+.btn.ghost:active:not(:disabled),
+.nav-item:active:not(:disabled):not([aria-selected="true"]),
+.win-btn:not(.close):active,
+.seg-btn:active:not(:disabled):not([aria-checked="true"]),
+.settings-sections button:active:not([aria-selected="true"]),
+.action-menu button:active:enabled {
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+  color: var(--fg-muted);
+}
+
+.underline-tab:active,
+.link-btn:active:not(:disabled),
+.foot-status:active,
+.fact-item.clickable:active,
+.revert-btn:active:not(:disabled),
+.search-clear:active,
+.notice-close:active {
+  color: var(--fg-muted);
 }

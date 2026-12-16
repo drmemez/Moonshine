@@ -64,6 +64,7 @@ fn play() -> Env {
     env.extend([
         ("LARP_BACKGROUND_FPS", "30"),
         ("LARP_DS_TRIGGER_STRENGTH", "strong"),
+        ("LARP_FRAME_LOG", "@/warm cache/session-frames.csv"),
         ("LARP_LAZY_PIPELINES", "0"),
         ("LARP_MENU_FPS", "60"),
         ("LARP_MNK_BINDINGS", "@/game $ 雪/bindings.ini"),
@@ -154,6 +155,7 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         background_fps: 0,
         frame_queue: 2,
         keep_pipelines: "base".into(),
+        session_report: false,
         game_language: "pt-BR".into(),
         ultrawide: true,
         disable_native_mods: true,
@@ -499,6 +501,7 @@ fn every_action_removes_stale_managed_values_and_inherits_user_overrides() {
                 "DUALSENSE",
                 "DS_SDL",
                 "MOUSE_RAW_THREAD",
+                "FRAME_LOG",
                 "FUTURE_OVERRIDE",
             ] {
                 child.env(format!("LARP_{key}"), "override");
@@ -529,6 +532,8 @@ fn every_action_removes_stale_managed_values_and_inherits_user_overrides() {
                     set.into_iter()
                         .map(|(key, value)| (key.to_owned(), Some(expand(root, value)))),
                 );
+                // A frame log named outside (bench.ps1's) reaches the game as it is.
+                expected.remove("LARP_FRAME_LOG");
                 let mut child = prepare_command(&config, root, kind).unwrap();
                 append_action_args(&mut child, &config, kind, translate);
                 // Missing entries inherit, explicit None removes. Comparing both

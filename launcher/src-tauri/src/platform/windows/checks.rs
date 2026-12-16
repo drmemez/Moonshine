@@ -390,6 +390,272 @@ pub(crate) fn hags_check(mode: Option<u32>) -> Check {
     }
 }
 
+const POWER_SAVER: &str = "a1841308-3541-4fab-bc81-f71556f20b4a";
+const BALANCED: &str = "381b4222-f694-41f0-9685-ff5bb260df2e";
+const HIGH_PERFORMANCE: &str = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
+const ULTIMATE_PERFORMANCE: &str = "e9a42b02-d5df-448d-aa00-03f14749eb61";
+
+/// The active plan's GUID. `powercfg` words its line in the system's
+/// language; the GUID is the same in every one.
+pub(crate) fn parse_power_plan(text: &str) -> Option<String> {
+    text.split(|c: char| !(c.is_ascii_hexdigit() || c == '-'))
+        .find(|word| word.len() == 36 && word.matches('-').count() == 4)
+        .map(str::to_ascii_lowercase)
+}
+
+/// Two-die X3D parts: AMD's chipset driver parks the die without the extra
+/// cache for games only under the Balanced plan.
+pub(crate) fn two_die_x3d(cpu: &str) -> bool {
+    let cpu = cpu.to_ascii_uppercase();
+    ["7900X3D", "7950X3D", "9900X3D", "9950X3D"]
+        .iter()
+        .any(|model| cpu.contains(model))
+}
+
+pub(crate) fn power_plan_check(plan: Option<&str>, cpu: &str) -> Check {
+    let title = "Power plan";
+    let fast = matches!(plan, Some(HIGH_PERFORMANCE | ULTIMATE_PERFORMANCE));
+    match plan {
+        None => Check::new("powerplan", title, Status::Info, "Could not be checked."),
+        Some(POWER_SAVER) => Check::new(
+            "powerplan",
+            title,
+            Status::Warn,
+            "Power saver: Windows lowers performance to save energy, which can cost frame rate. Choose Balanced in Control Panel > Power Options.",
+        ),
+        Some(BALANCED) => Check::new("powerplan", title, Status::Ok, "Balanced."),
+        _ if fast && two_die_x3d(cpu) => Check::new(
+            "powerplan",
+            title,
+            Status::Warn,
+            "High performance: on this X3D CPU, AMD's driver moves games onto the cores with the extra cache only under Balanced. Choose Balanced in Control Panel > Power Options.",
+        ),
+        _ if fast => Check::new(
+            "powerplan",
+            title,
+            Status::Info,
+            "High performance: the CPU keeps its clocks up even with little to do, so it runs warmer for little gain over Balanced.",
+        ),
+        Some(_) => Check::new("powerplan", title, Status::Info, "A custom plan."),
+    }
+}
+
+fn check_power_plan() -> Check {
+    let plan = run("powercfg.exe", &["/getactivescheme"]).and_then(|text| parse_power_plan(&text));
+    let cpu = reg_value(
+        r"HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0",
+        "ProcessorNameString",
+    )
+    .unwrap_or_default();
+    power_plan_check(plan.as_deref(), &cpu)
+}
+
+/// `GetSystemPowerStatus`'s line status (0 battery, 1 mains, 255 unknown)
+/// and battery flag (128 none, 255 unknown); `None` without a battery.
+pub(crate) fn power_source_check(line: u8, battery: u8) -> Option<Check> {
+    let title = "Power source";
+    match (line, battery) {
+        (_, 128 | 255) => None,
+        (1, _) => Some(Check::new("power", title, Status::Ok, "Plugged in.")),
+        (0, _) => Some(Check::new(
+            "power",
+            title,
+            Status::Warn,
+            "On battery: laptops lower CPU and GPU power to save charge, so frame rates drop. Plug in, or pick Battery under Tuned for this PC.",
+        )),
+        _ => Some(Check::new(
+            "power",
+            title,
+            Status::Info,
+            "Could not be checked.",
+        )),
+    }
+}
+
+fn check_power_source() -> Option<Check> {
+    use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    let mut status = SYSTEM_POWER_STATUS::default();
+    // SAFETY: a plain query into a local structure.
+    unsafe { GetSystemPowerStatus(&mut status) }.ok()?;
+    power_source_check(status.ACLineStatus, status.BatteryFlag)
+}
+
+/// Rates are whole hertz as Windows lists them (59 for 59.94), so one
+/// below the highest still counts as set to it.
+pub(crate) fn refresh_check(current: u32, highest: u32) -> Check {
+    let title = "Display refresh rate";
+    if current <= 1 || highest <= 1 {
+        Check::new("refresh", title, Status::Info, "Could not be checked.")
+    } else if current + 1 < highest {
+        Check::new(
+            "refresh",
+            title,
+            Status::Warn,
+            format!(
+                "Windows runs your main display at {current} Hz, but it supports {highest} Hz at this resolution. Set it to {highest} Hz in Settings > System > Display > Advanced display to see frame rates above {current}."
+            ),
+        )
+    } else {
+        Check::new("refresh", title, Status::Ok, format!("{current} Hz."))
+    }
+}
+
+fn check_refresh() -> Check {
+    use windows::Win32::Graphics::Gdi::{
+        DEVMODEW, ENUM_CURRENT_SETTINGS, ENUM_DISPLAY_SETTINGS_MODE, EnumDisplaySettingsW,
+    };
+    use windows::core::PCWSTR;
+
+    let mode = |index: ENUM_DISPLAY_SETTINGS_MODE| {
+        let mut mode = DEVMODEW {
+            dmSize: std::mem::size_of::<DEVMODEW>() as u16,
+            ..Default::default()
+        };
+        // SAFETY: a null name is the main display, and the structure carries its size.
+        unsafe { EnumDisplaySettingsW(PCWSTR::null(), index, &mut mode) }
+            .as_bool()
+            .then_some(mode)
+    };
+    let Some(now) = mode(ENUM_CURRENT_SETTINGS) else {
+        return refresh_check(0, 0);
+    };
+    let highest = (0..)
+        .map_while(|index| mode(ENUM_DISPLAY_SETTINGS_MODE(index)))
+        .filter(|m| (m.dmPelsWidth, m.dmPelsHeight) == (now.dmPelsWidth, now.dmPelsHeight))
+        .map(|m| m.dmDisplayFrequency)
+        .fold(now.dmDisplayFrequency, u32::max);
+    refresh_check(now.dmDisplayFrequency, highest)
+}
+
+const BUS_SATA: i32 = 11;
+const BUS_NVME: i32 = 17;
+
+/// `spinning` is the drive's seek penalty, `bus` its `STORAGE_BUS_TYPE`.
+pub(crate) fn game_drive_check(spinning: Option<bool>, bus: Option<i32>) -> Check {
+    let title = "Game drive";
+    match (spinning, bus) {
+        (Some(true), _) => Check::new(
+            "drive",
+            title,
+            Status::Warn,
+            "Hard drive: the game was made for a console SSD and streams the city from disk while you play, so expect hitches and long loading. Move the game folder to an SSD.",
+        ),
+        (_, Some(BUS_NVME)) => Check::new("drive", title, Status::Ok, "NVMe SSD."),
+        (Some(false), Some(BUS_SATA)) => Check::new("drive", title, Status::Ok, "SATA SSD."),
+        (Some(false), _) => Check::new("drive", title, Status::Ok, "SSD."),
+        (None, _) => Check::new("drive", title, Status::Info, "Could not be checked."),
+    }
+}
+
+/// One storage property of `volume`, when the reply reaches `needed`
+/// bytes (the end of the field read); a reply can be cut short.
+fn storage_property<T: Default>(
+    volume: windows::Win32::Foundation::HANDLE,
+    property: windows::Win32::System::Ioctl::STORAGE_PROPERTY_ID,
+    needed: usize,
+) -> Option<T> {
+    use windows::Win32::System::IO::DeviceIoControl;
+    use windows::Win32::System::Ioctl::{
+        IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery, STORAGE_PROPERTY_QUERY,
+    };
+
+    let query = STORAGE_PROPERTY_QUERY {
+        PropertyId: property,
+        QueryType: PropertyStandardQuery,
+        ..Default::default()
+    };
+    let mut out = T::default();
+    let mut returned = 0;
+    // SAFETY: both buffers live across the call and their sizes are given.
+    let ok = unsafe {
+        DeviceIoControl(
+            volume,
+            IOCTL_STORAGE_QUERY_PROPERTY,
+            Some((&raw const query).cast()),
+            std::mem::size_of_val(&query) as u32,
+            Some((&raw mut out).cast()),
+            std::mem::size_of::<T>() as u32,
+            Some(&mut returned),
+            None,
+        )
+    }
+    .is_ok();
+    (ok && returned as usize >= needed).then_some(out)
+}
+
+/// The device of the volume that holds `path`, such as `\\?\Volume{...}`. For a
+/// drive mounted in a folder that is the mounted drive, not the one the folder
+/// is on.
+fn volume_device(path: &Path) -> Option<String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::Win32::Storage::FileSystem::{
+        GetVolumeNameForVolumeMountPointW, GetVolumePathNameW,
+    };
+    use windows::core::PCWSTR;
+
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut root = vec![0u16; wide.len().max(261)];
+    let mut name = [0u16; 64];
+    // SAFETY: both strings are NUL-terminated, and each buffer goes with its length.
+    unsafe {
+        GetVolumePathNameW(PCWSTR(wide.as_ptr()), &mut root).ok()?;
+        GetVolumeNameForVolumeMountPointW(PCWSTR(root.as_ptr()), &mut name).ok()?;
+    }
+    let len = name.iter().position(|&c| c == 0)?;
+    let name = String::from_utf16(&name[..len]).ok()?;
+    Some(name.trim_end_matches('\\').to_owned())
+}
+
+fn check_game_drive(game_dir: &Path) -> Check {
+    // Resolving first follows a junction to the drive that really holds the files.
+    match std::fs::canonicalize(game_dir)
+        .ok()
+        .and_then(|path| volume_device(&path))
+    {
+        Some(device) => {
+            let (spinning, bus) = probe(&device);
+            game_drive_check(spinning, bus)
+        }
+        None => game_drive_check(None, None),
+    }
+}
+
+/// Whether the volume behind `device` spins, and its bus, as far as it says.
+fn probe(device: &str) -> (Option<bool>, Option<i32>) {
+    use std::mem::offset_of;
+    use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::Storage::FileSystem::{FILE_SHARE_READ, FILE_SHARE_WRITE};
+    use windows::Win32::System::Ioctl::{
+        DEVICE_SEEK_PENALTY_DESCRIPTOR, STORAGE_DEVICE_DESCRIPTOR, StorageDeviceProperty,
+        StorageDeviceSeekPenaltyProperty,
+    };
+
+    // No access rights are needed to ask a volume what it is.
+    let Ok(file) = std::fs::OpenOptions::new()
+        .access_mode(0)
+        .share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE).0)
+        .open(device)
+    else {
+        return (None, None);
+    };
+    let volume = HANDLE(file.as_raw_handle());
+    let spinning = storage_property::<DEVICE_SEEK_PENALTY_DESCRIPTOR>(
+        volume,
+        StorageDeviceSeekPenaltyProperty,
+        offset_of!(DEVICE_SEEK_PENALTY_DESCRIPTOR, IncursSeekPenalty) + 1,
+    )
+    .map(|seek| seek.IncursSeekPenalty);
+    // The descriptor's fixed part holds the bus; its strings follow and are not needed.
+    let bus = storage_property::<STORAGE_DEVICE_DESCRIPTOR>(
+        volume,
+        StorageDeviceProperty,
+        offset_of!(STORAGE_DEVICE_DESCRIPTOR, BusType) + 4,
+    )
+    .map(|device| device.BusType.0);
+    (spinning, bus)
+}
+
 /// Programs that remap controllers (and can swap or double buttons) and
 /// overlays that hook the game's presentation.
 const REMAPPERS: &[(&str, &str)] = &[
@@ -514,7 +780,11 @@ pub(crate) fn run_checks(config: &Config, root: &Path, console: &str, texture: &
         checks.extend(check_gpu_preference(&facts, exe));
     }
     checks.extend(check_hags(&facts));
+    checks.push(check_refresh());
+    checks.push(check_power_plan());
+    checks.extend(check_power_source());
     checks.push(check_game_files(&config.paths.game_dir));
+    checks.push(check_game_drive(&config.paths.game_dir));
     checks.push(check_shader_replace(config, root));
     checks.push(check_controllers(&procs));
     checks.extend(check_overlays(&procs));
@@ -604,6 +874,33 @@ mod tests {
         // Crafted relative path containing quotes/PowerShell syntax must never execute anything.
         assert_eq!(free_gb(Path::new("C'); Start-Process calc; #")), None);
         assert_eq!(free_gb(Path::new("")), None);
+    }
+
+    fn plain_letter(path: &Path) -> char {
+        use std::path::{Component, Prefix};
+        match std::fs::canonicalize(path).unwrap().components().next() {
+            Some(Component::Prefix(p)) => match p.kind() {
+                Prefix::Disk(l) | Prefix::VerbatimDisk(l) => l as char,
+                other => panic!("{other:?}"),
+            },
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_volume_device_is_found_with_or_without_the_verbatim_prefix() {
+        let dir = std::env::temp_dir();
+        let plain = volume_device(&dir).expect("temp dir volume");
+        assert!(
+            plain.starts_with(r"\\?\Volume{") && plain.ends_with('}'),
+            "{plain}"
+        );
+        let verbatim = volume_device(&std::fs::canonicalize(&dir).unwrap()).expect("verbatim");
+        assert_eq!(plain, verbatim);
+        assert!(volume_device(Path::new("")).is_none());
+        // A lettered drive answers the same through its volume as through its letter.
+        let letter = plain_letter(&dir);
+        assert_eq!(probe(&plain), probe(&format!(r"\\.\{letter}:")));
     }
 
     #[test]

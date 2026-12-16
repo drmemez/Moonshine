@@ -8,6 +8,8 @@ import {
   PALETTE_PRESETS, detectActivePreset, getPreset, hasCustomTokenOverrides, resolveEffectiveTokens,
 } from '../../palette'
 import { isNvidiaGpu, renderFieldByKey, renderPathSettingRow, tx } from '../../render'
+import { renderMotionControl } from '../../motion'
+import { renderPadNavControl } from '../../padnav'
 import { renderUiScaleControl } from '../../scale'
 import { state } from '../../state'
 import { esc } from '../../ui'
@@ -62,6 +64,24 @@ function renderAppearanceSection(): string {
           </div>
           <div class="setting-control-cell">${renderUiScaleControl()}</div>
         </div>
+        <div class="setting-row" data-row-key="motion">
+          <div class="setting-info">
+            <div class="setting-label-row">
+              <span class="setting-label">${esc(t('Animations'))}</span>
+            </div>
+            <p class="setting-desc">${esc(t('System follows the Animation effects switch in Windows settings.'))}</p>
+          </div>
+          <div class="setting-control-cell">${renderMotionControl()}</div>
+        </div>
+        <div class="setting-row" data-row-key="padNav">
+          <div class="setting-info">
+            <div class="setting-label-row">
+              <span class="setting-label">${esc(t('Controller navigation'))}</span>
+            </div>
+            <p class="setting-desc">${esc(t('The d-pad or left stick moves, A selects, B goes back, LB and RB switch views, LT and RT switch Settings sections.'))}</p>
+          </div>
+          <div class="setting-control-cell">${renderPadNavControl()}</div>
+        </div>
         <div class="setting-row" data-row-key="theme">
           <div class="setting-info">
             <div class="setting-label-row">
@@ -99,9 +119,12 @@ function gameRows(): string {
       <div class="setting-row" data-row-key="version">
         <div class="setting-info">
           <span class="setting-label">${tx('VODKA version')}</span>
+          ${state.boot?.platform?.updateMode === 'private'
+            ? `<p class="setting-desc">${tx('A private build. An upstream release would replace it, so none is offered here.')}</p>` : ''}
         </div>
         <div class="setting-control-cell">
-          ${state.boot?.platform?.updateMode === 'manual'
+          ${state.boot?.platform?.updateMode === 'private' ? ''
+            : state.boot?.platform?.updateMode === 'manual'
             ? `<button type="button" class="btn sm" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>`
             : `<button type="button" class="btn sm" data-action="previous-versions">
             ${icons.revert}<span>${tx('Other versions')}</span>

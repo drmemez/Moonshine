@@ -104,6 +104,12 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
+    key: 'sessionReport',
+    label: 'Session report',
+    description: 'Logs how long each frame takes while you play, in the cache folder, and shows a summary on the Play page once the game closes: frame rate, late frames and what held them up. Each session replaces the last log.',
+    control: 'toggle',
+  },
+  {
     key: 'menuFps',
     label: 'Frame-rate cap in menus',
     description: 'Pause menus and the title screen run no faster than this, so the PC stays quieter. Never above the frame-rate cap.',
@@ -514,6 +520,7 @@ export const graphicsTabFields: string[] = [
   'perfOverlay',
   'panel_scale',
   'perf_alerts',
+  'sessionReport',
   'hidePipelineBanner',
 ]
 

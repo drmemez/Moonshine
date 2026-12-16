@@ -7,7 +7,7 @@ import { t } from '../src/i18n.ts'
 import { runtimePlan } from '../src/runtimePlan.ts'
 
 const names = [
-  'tx', 'esc', 'larpRootDir', 'openRuntimeFolder', 'updateMenu', 'checkForUpdates', 'showPreviousVersions',
+  'tx', 'esc', 'larpRootDir', 'openRuntimeFolder', 'updateMenu', 'noUpdates', 'checkForUpdates', 'showPreviousVersions',
   'installUpdate', 'runRunnerAction', 'runnerBlocked', 'editRunner', 'commitRunner', 'restoreRunnerField',
   'requiredSetupFailure', 'syncRunnerControls', 'firstRunReady', 'launchProcess', 'changedSettings', 'resetOverrides',
   'resetSetting', 'resetActiveSettingsTab', 'refreshPcChecks', 'saveConfig', 'settingValue', 'reviewLauncherImport',
@@ -73,6 +73,18 @@ test('manual releases exclude updater calls and Agility even with a stale catalo
   s.boot.platform.updateMode = 'automatic'
   assert.match(s.updateMenu(), /check-update[^]*previous-versions/)
   assert.deepEqual(runtimePlan(catalog, undefined, {}).recommended, catalog)
+})
+
+test('a private build offers no upstream release and calls no updater', async () => {
+  const s = fixture()
+  s.boot.platform.updateMode = 'private'
+  assert.match(s.updateMenu(), /A private build/)
+  assert.doesNotMatch(s.updateMenu(), /data-link="releases"|check-update|previous-versions|\.zip|\.tar\.gz/)
+  await s.checkForUpdates(false)
+  await s.checkForUpdates(true)
+  await s.showPreviousVersions()
+  await s.installUpdate('0.7.0')
+  assert.deepEqual(s.calls, [])
 })
 
 test('dry check, denied consent, confirmed install and failed recheck stay distinct', async () => {

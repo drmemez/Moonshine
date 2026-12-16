@@ -682,6 +682,80 @@ mod tests {
     }
 
     #[test]
+    fn power_plan_is_read_in_any_language() {
+        let english = "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)";
+        let german =
+            "GUID des Energieschemas: 8C5E7FDA-E8BF-4A96-9A85-A6E23A8C635C  (Höchstleistung)";
+        assert_eq!(
+            parse_power_plan(english).as_deref(),
+            Some("381b4222-f694-41f0-9685-ff5bb260df2e")
+        );
+        assert_eq!(
+            parse_power_plan(german).as_deref(),
+            Some("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c")
+        );
+        assert_eq!(parse_power_plan("Access denied."), None);
+    }
+
+    #[test]
+    fn power_plan_warns_on_power_saver_and_on_fast_plans_for_two_die_x3d() {
+        let balanced = Some("381b4222-f694-41f0-9685-ff5bb260df2e");
+        let saver = Some("a1841308-3541-4fab-bc81-f71556f20b4a");
+        let high = Some("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c");
+        let ultimate = Some("e9a42b02-d5df-448d-aa00-03f14749eb61");
+        let x3d = "AMD Ryzen 9 9950X3D 16-Core Processor";
+        let single = "AMD Ryzen 7 9800X3D 8-Core Processor";
+        assert_eq!(power_plan_check(balanced, x3d).status, Status::Ok);
+        assert_eq!(power_plan_check(saver, single).status, Status::Warn);
+        assert_eq!(power_plan_check(high, x3d).status, Status::Warn);
+        assert_eq!(power_plan_check(ultimate, x3d).status, Status::Warn);
+        assert_eq!(power_plan_check(high, single).status, Status::Info);
+        assert_eq!(
+            power_plan_check(Some("0aaf3a3e-0000-4000-8000-000000000000"), x3d).status,
+            Status::Info
+        );
+        assert_eq!(power_plan_check(None, x3d).detail, "Could not be checked.");
+        assert!(power_plan_check(high, x3d).fix.is_none());
+        assert!(two_die_x3d("AMD Ryzen 9 7950X3D 16-Core Processor"));
+        assert!(!two_die_x3d(single) && !two_die_x3d("AMD Ryzen 7 5800X3D 8-Core Processor"));
+    }
+
+    #[test]
+    fn power_source_shows_only_with_a_battery() {
+        assert!(power_source_check(1, 128).is_none());
+        assert!(power_source_check(255, 255).is_none());
+        assert_eq!(power_source_check(1, 8).unwrap().status, Status::Ok);
+        assert_eq!(power_source_check(0, 1).unwrap().status, Status::Warn);
+        assert_eq!(power_source_check(255, 2).unwrap().status, Status::Info);
+    }
+
+    #[test]
+    fn refresh_rate_below_the_display_mode_warns() {
+        let low = refresh_check(60, 240);
+        assert_eq!(low.status, Status::Warn);
+        assert!(
+            low.detail
+                .starts_with("Windows runs your main display at 60 Hz, but it supports 240 Hz")
+        );
+        assert_eq!(refresh_check(59, 60).status, Status::Ok);
+        assert_eq!(refresh_check(240, 240).detail, "240 Hz.");
+        assert_eq!(refresh_check(1, 144).status, Status::Info);
+        assert_eq!(refresh_check(0, 0).status, Status::Info);
+    }
+
+    #[test]
+    fn game_drive_names_the_ssd_and_warns_on_a_hard_drive() {
+        assert_eq!(game_drive_check(Some(true), Some(11)).status, Status::Warn);
+        assert_eq!(game_drive_check(Some(false), Some(17)).detail, "NVMe SSD.");
+        assert_eq!(game_drive_check(None, Some(17)).detail, "NVMe SSD.");
+        assert_eq!(game_drive_check(Some(false), Some(11)).detail, "SATA SSD.");
+        assert_eq!(game_drive_check(Some(false), Some(7)).detail, "SSD.");
+        assert_eq!(game_drive_check(None, Some(11)).status, Status::Info);
+        assert_eq!(game_drive_check(None, None).status, Status::Info);
+        assert!(game_drive_check(Some(true), None).fix.is_none());
+    }
+
+    #[test]
     fn radeon_does_not_offer_nvidia_fixes() {
         let facts = Facts {
             vendor: 0x1002,
