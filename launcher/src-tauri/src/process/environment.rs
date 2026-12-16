@@ -193,6 +193,11 @@ pub(super) fn build(
     child
         .env("LARP_GAME_DIR", &paths.game_dir)
         .env("LARP_CACHE_DIR", &paths.cache_dir);
+    // ViceHook mods find the game's pictures here; otherwise they look only
+    // for VODKA's own settings file.
+    if kind == Kind::Play && std::env::var_os("VICEHOOK_GAME_DIR").is_none() {
+        child.env("VICEHOOK_GAME_DIR", &paths.game_dir);
+    }
     let shader_replace = crate::pcsetup::resolve_shader_replace_dir(config, root);
     let Some(dir) = shader_replace else {
         #[cfg(target_os = "linux")]

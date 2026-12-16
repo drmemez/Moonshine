@@ -856,10 +856,12 @@ pub fn set_vise_item_enabled(config: &Config, kind: &str, name: &str, enabled: b
 /// big is more likely a game pack than a mod for this folder.
 const MOST_UNPACKED: u64 = 256 << 20;
 
-/// Copies a .dll or .asi, or those in a .zip with the .ini files named like
-/// them, into the default mods folder, where the core loads them at the next
-/// start. Nothing already there is replaced: a name in use, on or off, stops
-/// the whole add before a file is written. Returns the names added.
+/// Copies a .dll or .asi, or a mod's .zip, into the default mods folder,
+/// where the core loads them at the next start. An archive keeps its own
+/// layout (a mod's data folder, a plugin host's own plugins folder) from its
+/// `mods` folder, or else from the folder that holds its top-level plugin.
+/// Nothing already there is replaced: a file in the way, on or off, stops the
+/// whole add before anything is written. Returns the top-level names added.
 pub fn add(config: &Config, source: &Path) -> Result<Vec<String>> {
     const PICK: &str = "Pick a .dll, .asi or .zip file.";
     let name = source.file_name().and_then(|n| n.to_str()).context(PICK)?;
@@ -868,13 +870,13 @@ pub fn add(config: &Config, source: &Path) -> Result<Vec<String>> {
     } else if native_kind(name).is_some() {
         let meta = metadata(source)?.context("The file is gone. Pick it again.")?;
         ensure!(meta.is_file() && meta.len() <= MOST_UNPACKED, "{name} is not a mod file this launcher can add.");
-        vec![(name.to_owned(), fs::read(source).with_context(|| format!("Reading {}", source.display()))?)]
+        vec![(PathBuf::from(name), fs::read(source).with_context(|| format!("Reading {}", source.display()))?)]
     } else {
         bail!(PICK)
     };
     ensure!(
-        files.iter().any(|(n, _)| native_kind(n).is_some()),
-        "The archive has no .dll or .asi file."
+        files.iter().any(|(path, _)| path.components().count() == 1 && native_kind(&path.to_string_lossy()).is_some()),
+        "The archive has no .dll or .asi at its top or in its mods folder."
     );
     let dir = open_target(config, "default")?;
     let taken: HashSet<String> = fs::read_dir(&dir)
@@ -882,71 +884,120 @@ pub fn add(config: &Config, source: &Path) -> Result<Vec<String>> {
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .map(|file| loaded_name(&file).0.to_lowercase())
         .collect();
-    for (file, _) in &files {
-        ensure!(safe_name(file), "{file} is not a name Windows can keep.");
+    for (path, _) in &files {
+        for part in path.components() {
+            let part = part.as_os_str().to_string_lossy();
+            ensure!(safe_name(&part), "{part} is not a name Windows can keep.");
+        }
+        let shown = path.display();
+        let top_file = path.components().count() == 1;
         ensure!(
-            !taken.contains(&file.to_lowercase()),
-            "{file} is already in the mods folder. Remove or rename that one first."
+            !(top_file && taken.contains(&path.to_string_lossy().to_lowercase())) && !dir.join(path).exists(),
+            "{shown} is already in the mods folder. Remove or rename that one first."
         );
     }
-    let mut added = Vec::new();
-    for (file, bytes) in &files {
-        let path = dir.join(file);
-        let written = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-            .and_then(|mut out| io::Write::write_all(&mut out, bytes));
-        if let Err(error) = written {
-            for done in &added {
-                let _ = fs::remove_file(dir.join(done));
+    let mut written: Vec<PathBuf> = Vec::new();
+    let mut made: Vec<PathBuf> = Vec::new();
+    for (path, bytes) in &files {
+        let target = dir.join(path);
+        let result = (|| -> io::Result<()> {
+            if let Some(parent) = target.parent() {
+                let mut missing = Vec::new();
+                let mut at = parent;
+                while at != dir && !at.exists() {
+                    missing.push(at.to_path_buf());
+                    at = at.parent().unwrap_or(&dir);
+                }
+                fs::create_dir_all(parent)?;
+                made.extend(missing.into_iter().rev());
             }
-            let _ = fs::remove_file(&path);
-            return Err(error).with_context(|| format!("Writing {}", path.display()));
+            let mut out = fs::OpenOptions::new().write(true).create_new(true).open(&target)?;
+            written.push(target.clone());
+            io::Write::write_all(&mut out, bytes)
+        })();
+        if let Err(error) = result {
+            for done in &written {
+                let _ = fs::remove_file(done);
+            }
+            for folder in made.iter().rev() {
+                let _ = fs::remove_dir(folder);
+            }
+            return Err(error).with_context(|| format!("Writing {}", target.display()));
         }
-        added.push(file.clone());
+    }
+    let mut added: Vec<String> = Vec::new();
+    for (path, _) in &files {
+        let top = path.components().next().map(|c| c.as_os_str().to_string_lossy().into_owned()).unwrap_or_default();
+        if !added.contains(&top) {
+            added.push(top);
+        }
     }
     Ok(added)
 }
 
-/// The .dll and .asi files of an archive, by file name wherever they sit in
-/// it, and the .ini files named like one of them.
-fn unpack(path: &Path) -> Result<Vec<(String, Vec<u8>)>> {
+/// Installers and scripts never go into the mods folder; documents only
+/// when they sit inside a mod's own folder.
+fn skipped(path: &Path) -> bool {
+    let name = path.to_string_lossy();
+    ["exe", "msi", "bat", "cmd", "ps1", "vbs", "lnk"].iter().any(|ext| ext_is(&name, ext))
+        || (path.components().count() == 1
+            && (["txt", "md", "pdf", "url", "html", "htm", "png", "jpg"].iter().any(|ext| ext_is(&name, ext))
+                || name.to_ascii_lowercase().starts_with("license")))
+}
+
+/// The files of a mod archive, relative to the folder they go into the mods
+/// folder from: its `mods` folder when it has one, else the folder of its
+/// shallowest plugin.
+fn unpack(path: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>> {
     let file = fs::File::open(path).with_context(|| format!("Opening {}", path.display()))?;
     let mut archive = zip::ZipArchive::new(file).context("Not a zip archive this launcher can read.")?;
-    let mut found = Vec::new();
-    let mut total = 0u64;
-    let mut seen = HashSet::new();
+    let mut names: Vec<(usize, PathBuf)> = Vec::new();
     for index in 0..archive.len() {
+        let entry = archive.by_index(index)?;
+        if entry.is_file()
+            && let Some(inner) = entry.enclosed_name()
+        {
+            names.push((index, inner));
+        }
+    }
+    ensure!(
+        !names.iter().any(|(_, p)| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case("vise_core.dll"))),
+        "This is VISE: it installs beside moonshine-runtime.exe with its own installer, and the Mods page lists it once it is there."
+    );
+    let lower = |p: &Path| p.to_string_lossy().replace('\\', "/").to_lowercase();
+    let mods_root = names
+        .iter()
+        .filter_map(|(_, p)| {
+            let parts: Vec<_> = p.components().collect();
+            let at = parts.iter().position(|c| c.as_os_str().eq_ignore_ascii_case("mods"))?;
+            (at + 1 < parts.len()).then(|| parts[..=at].iter().collect::<PathBuf>())
+        })
+        .min_by_key(|root| root.components().count());
+    let root = mods_root.or_else(|| {
+        names
+            .iter()
+            .filter(|(_, p)| native_kind(&p.to_string_lossy()).is_some())
+            .min_by_key(|(_, p)| (p.components().count(), lower(p)))
+            .map(|(_, p)| p.parent().map(Path::to_path_buf).unwrap_or_default())
+    });
+    let Some(root) = root else { bail!("The archive has no .dll or .asi file.") };
+    let mut found = Vec::new();
+    let mut seen = HashSet::new();
+    let mut total = 0u64;
+    for (index, inner) in names {
+        let Ok(relative) = inner.strip_prefix(&root) else { continue };
+        let relative = relative.to_path_buf();
+        if relative.as_os_str().is_empty() || skipped(&relative) {
+            continue;
+        }
+        ensure!(seen.insert(lower(&relative)), "The archive has two files named {}.", relative.display());
         let mut entry = archive.by_index(index)?;
-        if !entry.is_file() {
-            continue;
-        }
-        let Some(name) = entry
-            .enclosed_name()
-            .and_then(|inner| inner.file_name().and_then(|n| n.to_str()).map(str::to_owned))
-        else {
-            continue;
-        };
-        if native_kind(&name).is_none() && !ext_is(&name, "ini") {
-            continue;
-        }
-        ensure!(seen.insert(name.to_lowercase()), "The archive has two files named {name}.");
         let mut bytes = Vec::new();
         (&mut entry).take(MOST_UNPACKED + 1 - total).read_to_end(&mut bytes)?;
         total += bytes.len() as u64;
         ensure!(total <= MOST_UNPACKED, "The archive unpacks to more than 256 MB, too big for a mod.");
-        found.push((name, bytes));
+        found.push((relative, bytes));
     }
-    let plugins: HashSet<String> = found
-        .iter()
-        .filter(|(n, _)| native_kind(n).is_some())
-        .filter_map(|(n, _)| Path::new(n).file_stem()?.to_str().map(str::to_lowercase))
-        .collect();
-    found.retain(|(n, _)| {
-        native_kind(n).is_some()
-            || Path::new(n).file_stem().and_then(|s| s.to_str()).is_some_and(|s| plugins.contains(&s.to_lowercase()))
-    });
     Ok(found)
 }
 
@@ -1350,31 +1401,58 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn adding_an_archive_takes_its_plugins_and_their_ini_files_only() -> Result<()> {
+    fn zip(f: &Fixture, name: &str, files: &[(&str, &[u8])]) -> Result<PathBuf> {
         use zip::write::SimpleFileOptions;
-        let f = Fixture::new();
-        let archive = f.config.paths.game_dir.join("pack.zip");
+        let archive = f.config.paths.game_dir.join(name);
         let mut zip = zip::ZipWriter::new(fs::File::create(&archive)?);
-        for (name, bytes) in [
-            ("Pack/bin/Speedo.asi", &b"asi"[..]),
-            ("Pack/bin/Speedo.ini", b"[speedo]"),
-            ("Pack/readme.ini", b"other"),
-            ("Pack/Helper.dll", b"dll"),
-            ("../escape.asi", b"bad"),
-            ("Pack/readme.txt", b"text"),
-        ] {
-            zip.start_file(name, SimpleFileOptions::default())?;
+        for (name, bytes) in files {
+            zip.start_file(*name, SimpleFileOptions::default())?;
             io::Write::write_all(&mut zip, bytes)?;
         }
         zip.finish()?;
-        let mut added = add(&f.config, &archive)?;
-        added.sort();
-        assert_eq!(added, ["Helper.dll", "Speedo.asi", "Speedo.ini"]);
+        Ok(archive)
+    }
+
+    #[test]
+    fn an_archive_keeps_its_mods_folder_layout_and_leaves_installers_out() -> Result<()> {
+        let f = Fixture::new();
+        let archive = zip(&f, "kerosene.zip", &[
+            ("Kerosene-v1/README.txt", b"read me"),
+            ("Kerosene-v1/install.bat", b"@echo off"),
+            ("Kerosene-v1/mods/ViceHook.dll", b"host"),
+            ("Kerosene-v1/mods/Kerosene.asi", b"asi"),
+            ("Kerosene-v1/mods/Kerosene/config.json", b"{}"),
+            ("../escape.asi", b"bad"),
+        ])?;
+        assert_eq!(add(&f.config, &archive)?, ["ViceHook.dll", "Kerosene.asi", "Kerosene"]);
         let dir = f.root.join("mods");
-        assert_eq!(fs::read(dir.join("Speedo.ini"))?, b"[speedo]");
-        assert!(!dir.join("readme.ini").exists() && !dir.join("escape.asi").exists());
+        assert_eq!(fs::read(dir.join("Kerosene").join("config.json"))?, b"{}");
+        assert!(!dir.join("README.txt").exists() && !dir.join("install.bat").exists());
         assert!(f.config.paths.game_dir.parent().unwrap().join("escape.asi").metadata().is_err());
+        // The same mod again: the first file in the way stops it, nothing is written.
+        let again = zip(&f, "again.zip", &[("New.asi", b"new"), ("Kerosene.asi", b"asi")])?;
+        let refused = add(&f.config, &again).unwrap_err().to_string();
+        assert!(refused.contains("already in the mods folder"), "{refused}");
+        assert!(!dir.join("New.asi").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn an_archive_without_a_mods_folder_starts_at_its_top_plugin() -> Result<()> {
+        let f = Fixture::new();
+        let archive = zip(&f, "gtm.zip", &[
+            ("GTM v0.8.6/GTM_Host.dll", b"host"),
+            ("GTM v0.8.6/GTM/plugins/GTM_PC.asi", b"plugin"),
+            ("GTM v0.8.6/LICENSE", b"text"),
+        ])?;
+        assert_eq!(add(&f.config, &archive)?, ["GTM_Host.dll", "GTM"]);
+        let dir = f.root.join("mods");
+        assert!(dir.join("GTM").join("plugins").join("GTM_PC.asi").is_file());
+        assert!(!dir.join("GTM_PC.asi").exists() && !dir.join("LICENSE").exists());
+        let nested = zip(&f, "nested.zip", &[("deep/only/Plugin.asi", b"x")])?;
+        assert_eq!(add(&f.config, &nested)?, ["Plugin.asi"]);
+        let vise = zip(&f, "vise.zip", &[("xinput1_4.dll", b"x"), ("vise_core.dll", b"x")])?;
+        assert!(add(&f.config, &vise).unwrap_err().to_string().contains("VISE"));
         Ok(())
     }
 }
