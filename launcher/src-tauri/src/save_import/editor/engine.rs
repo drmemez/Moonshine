@@ -18,7 +18,7 @@ pub struct Engine {
     bridge: PathBuf,
     engine: PathBuf,
     cache: PathBuf,
-    pyc: PathBuf,
+    pyc: Option<PathBuf>,
 }
 
 fn bundled() -> Option<(PathBuf, PathBuf, Option<PathBuf>)> {
@@ -54,8 +54,9 @@ fn system_pythons() -> Vec<(PathBuf, Vec<String>)> {
 
 /// Python's compiled-code cache. It trusts any file whose timestamps match the
 /// source, so it lives in a folder only this user writes to, never in the data
-/// folder, which may be on a shared drive.
-fn pyc_dir() -> PathBuf {
+/// folder, which may be on a shared drive. With no per-user folder to use,
+/// nothing is cached.
+fn pyc_dir() -> Option<PathBuf> {
     let base = if cfg!(windows) {
         std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Moonshine"))
     } else {
@@ -64,7 +65,7 @@ fn pyc_dir() -> PathBuf {
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
             .map(|d| d.join("moonshine"))
     };
-    base.unwrap_or_else(std::env::temp_dir).join("save-editor-pyc")
+    base.map(|b| b.join("save-editor-pyc"))
 }
 
 impl Engine {
@@ -121,8 +122,10 @@ impl Engine {
             .arg("-I")
             .arg("-X")
             .arg("utf8")
-            .arg("-X")
-            .arg(format!("pycache_prefix={}", self.pyc.display()))
+            .args(match &self.pyc {
+                Some(dir) => vec!["-X".into(), format!("pycache_prefix={}", dir.display())],
+                None => vec!["-B".to_string()],
+            })
             .arg(&self.bridge)
             .arg(&self.engine)
             .current_dir(&self.cache)
