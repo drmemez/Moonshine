@@ -1,5 +1,6 @@
 import { open } from '@tauri-apps/plugin-dialog'
 import {
+  gameLinkStatus, installGameLink, jumpInGame, passInGame, type GameLink,
   importStoryPoints, listStoryPoints, listStorySaves, newStorySave, readSaveStory, removeStoryPoint, setSaveStory, startProfileFromPoint,
   type StoryMission, type StoryPoint, type StorySave, type StoryTimeline, type StoryView,
 } from '../api/save-editor'
@@ -11,13 +12,13 @@ import { isBusyProcess, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
-import { switchSaveProfile, type SaveProfile } from '../api/saves'
+import { backupSaves, switchSaveProfile, type SaveProfile } from '../api/saves'
 import { askProfileName, markProfileOpened, refreshSaveProfiles } from './save-profiles'
 import { saveDate } from './saves/confirm'
 import { group, openGroup } from './saves/group'
 
-/** What a mission button changes: the picked save, or a new save in its own profile. */
-type Target = 'save' | 'new'
+/** What a mission button changes: the running game, the picked save, or a new save in its own profile. */
+type Target = 'game' | 'save' | 'new'
 
 interface StoryState {
   dataDir: string
@@ -35,6 +36,10 @@ interface StoryState {
   pending?: { mission: string; skip: boolean }
   /** What the last applied move did, kept on screen until the next pick. */
   done?: string
+  link?: GameLink
+  checking?: boolean
+  /** A jump the game is running now. */
+  jumping?: { mission: string; title: string; since: number }
 }
 
 let story: StoryState | undefined
@@ -87,8 +92,35 @@ function storyReady(): boolean {
 }
 
 function target(): Target {
-  if (!story?.saves?.length) return 'new'
-  return story.target ?? 'save'
+  const chosen = story?.target ?? 'game'
+  return chosen === 'save' && !story?.saves?.length ? 'game' : chosen
+}
+
+/** ViceHook names story nodes in 8 hex digits; mission ids are `m` and the node in decimal. */
+function nodeHex(id: string): string {
+  return Number(id.slice(1)).toString(16).toUpperCase().padStart(8, '0')
+}
+
+function runningNow(m: StoryMission): boolean {
+  return !!story?.link?.active.includes(nodeHex(m.id))
+}
+
+function linkReady(): boolean {
+  const link = story?.link
+  return !!link?.connected && link.storyReady && !story?.jumping
+}
+
+async function checkLink(): Promise<void> {
+  if (!story || story.checking) return
+  story.checking = true
+  try {
+    story.link = await gameLinkStatus(state.config)
+  } catch (error) {
+    story.link = { installed: false, linkOn: false, connected: false, storyReady: false, active: [], busy: false, problem: String(error) }
+  } finally {
+    if (story) story.checking = false
+  }
+  if (state.tab === 'Saves') views.renderPane()
 }
 
 async function readView(dataDir: string, id: string, mine: number): Promise<void> {
@@ -107,7 +139,7 @@ export async function refreshStoryPoints(): Promise<void> {
   const keep = story?.dataDir === dataDir ? story : undefined
   const next: StoryState = {
     dataDir, chapter: keep?.chapter, showAll: keep?.showAll, save: keep?.save, view: keep?.view, target: keep?.target, sides: keep?.sides,
-    pending: keep?.pending, done: keep?.done,
+    pending: keep?.pending, done: keep?.done, link: keep?.link, jumping: keep?.jumping,
   }
   try {
     const [line, saves] = await Promise.all([
@@ -124,6 +156,7 @@ export async function refreshStoryPoints(): Promise<void> {
   story = next
   if (next.save && !next.line?.needsKey && !next.line?.storyError) await readView(dataDir, next.save, mine)
   if (state.tab === 'Saves') views.renderPane()
+  if (target() === 'game' && !next.jumping) await checkLink()
 }
 
 /** Opens the story section on one save, from the save editor. */
@@ -190,6 +223,56 @@ function renderPending(disabled: string): string {
   </div>`
 }
 
+function renderLink(disabled: string): string {
+  const link = story?.link
+  const off = story?.checking ? ' disabled' : disabled
+  const check = `<button type="button" class="btn sm" data-action="story-link-check"${off}>${tx(story?.checking ? 'Checking…' : 'Check again')}</button>`
+  if (!link) return `<div class="sp-link"><p class="save-empty">${tx('Looking for the game…')}</p></div>`
+  if (!link.installed || !link.linkOn) {
+    return `<div class="sp-link warn">
+      <div class="sp-link-copy">
+        <strong>${tx(link.installed ? 'Turn on the game link' : 'Install the game link')}</strong>
+        <small>${tx('Moving the story for real is done by the game itself, through ViceHook, a free story tool for this game (MIT licence, by 0x000NULL). Moonshine downloads version 0.14.2 from its GitHub page (8.6 MB), checks the file and puts it in the mods folder. Close the game first.')}</small>
+      </div>
+      <button type="button" class="btn sm primary" data-action="story-link-install"${disabled}>${tx(link.installed ? 'Turn on the game link' : 'Download and install')}</button>
+    </div>`
+  }
+  if (story?.jumping) {
+    const secs = Math.round((Date.now() - story.jumping.since) / 1000)
+    return `<div class="sp-link busy" role="status">
+      <div class="sp-link-copy">
+        <strong>${tx('Moving the story to {0}…', story.jumping.title)}</strong>
+        <small>${tx('The game is passing the missions before it ({0} s). Keep the game unpaused and stay in free roam until this says it is done.', secs)}</small>
+      </div>
+    </div>`
+  }
+  if (!link.connected) {
+    return `<div class="sp-link">
+      <div class="sp-link-copy">
+        <strong>${tx('The game is not running')}</strong>
+        <small>${tx('Start the game with Play, load the save you want to move and wait until you can walk around. If the game was already open when the link was installed, restart it.')}</small>
+      </div>
+      ${check}
+    </div>`
+  }
+  if (!link.storyReady) {
+    return `<div class="sp-link">
+      <div class="sp-link-copy">
+        <strong>${tx('The game is running, the story is not ready yet')}</strong>
+        <small>${tx('Load a save and wait until you can move. {0}', link.problem ?? '')}</small>
+      </div>
+      ${check}
+    </div>`
+  }
+  return `<div class="sp-link ok">
+    <div class="sp-link-copy">
+      <strong>${tx('Connected to the game')}</strong>
+      <small>${tx('Pick a mission and the game moves its own story there: the missions before it are passed the way the game passes them, so safehouses, phone apps, contacts and objectives match, and the game saves on its own. Do it from free roam, not during a mission or cutscene.')}</small>
+    </div>
+    ${check}
+  </div>`
+}
+
 function renderOptions(disabled: string): string {
   const mode = target()
   const canNew = storyReady()
@@ -199,13 +282,14 @@ function renderOptions(disabled: string): string {
     <div class="sp-option">
       <span>${tx('Change')}</span>
       <div class="segmented" role="radiogroup" aria-label="${tx('Change')}">
-        ${choice('save', 'This save', !story?.saves?.length)}${choice('new', 'A new save', !canNew)}
+        ${choice('game', 'In the game', false)}${choice('save', 'This save', !story?.saves?.length)}${choice('new', 'A new save', !canNew)}
       </div>
     </div>
-    <label class="se-check inline"><input type="checkbox" data-story-sides${story?.sides ? ' checked' : ''}${disabled}>
-      <span>${tx('Also pass the side missions before it')}</span></label>
+    ${mode === 'game' ? '' : `<label class="se-check inline"><input type="checkbox" data-story-sides${story?.sides ? ' checked' : ''}${disabled}>
+      <span>${tx('Also pass the side missions before it')}</span></label>`}
   </div>
-  ${mode === 'new' ? `<p class="runtime-detail sp-muted">${tx('A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu.')}</p>` : ''}`
+  ${mode === 'save' ? `<p class="runtime-detail sp-muted">${tx('This save changes the save file without the game. The story position moves, but what the skipped missions set up in the world (safehouses, phone apps, contacts) does not. For a real move, use In the game.')}</p>` : ''}
+  ${mode === 'new' ? `<p class="runtime-detail sp-muted">${tx('A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu. To make everything in the world match too, load it in the game and move the story there with In the game.')}</p>` : ''}`
 }
 
 function renderJump(disabled: string): string {
@@ -229,6 +313,8 @@ function renderMissions(view: StoryView | undefined, disabled: string): string {
   const chosen = chapters.includes(story?.chapter ?? -1) ? story!.chapter! : here
   const done = new Set(mode === 'save' ? view?.position.done ?? [] : [])
   const next = new Set(mode === 'save' ? view?.position.upNext ?? [] : [])
+  const live = mode === 'game' ? linkReady() : false
+  const liveOff = live ? disabled : ' disabled'
   const tabs = chapters.map(n => {
     const all = list.filter(m => m.chapter === n)
     const finished = all.filter(m => done.has(m.id)).length
@@ -236,7 +322,7 @@ function renderMissions(view: StoryView | undefined, disabled: string): string {
       tabindex="${n === chosen ? 0 : -1}">${esc(chapterName(n))} <small>${mode === 'save' ? `${finished}/${all.length}` : all.length}</small></button>`
   }).join('')
   const rows = list.filter(m => m.chapter === chosen).map(m => {
-    const isNext = next.has(m.id)
+    const isNext = next.has(m.id) || (mode === 'game' && runningNow(m))
     const isDone = done.has(m.id)
     const picked = mode === 'save' && story?.pending?.mission === m.id
     const tags = [
@@ -245,7 +331,11 @@ function renderMissions(view: StoryView | undefined, disabled: string): string {
       isNext ? `<span class="runtime-tag">${tx('Up next')}</span>` : '',
       isDone ? `<span class="runtime-tag ok">${tx('Done')}</span>` : '',
     ].join(' ')
-    const act = mode === 'new'
+    const act = mode === 'game'
+      ? runningNow(m)
+        ? `<button type="button" class="btn sm" data-action="story-live-pass" data-mission="${esc(m.id)}"${liveOff}>${tx('Pass in game')}</button>`
+        : `<button type="button" class="btn sm" data-action="story-to" data-mission="${esc(m.id)}"${liveOff}>${tx('Go here in game')}</button>`
+      : mode === 'new'
       ? `<button type="button" class="btn sm" data-action="story-to" data-mission="${esc(m.id)}"${disabled}>${tx('New save here')}</button>`
       : isNext
         ? `<button type="button" class="btn sm" data-action="story-skip" data-mission="${esc(m.id)}"${disabled}>${tx('Skip')}</button>`
@@ -259,7 +349,7 @@ function renderMissions(view: StoryView | undefined, disabled: string): string {
   return `<div class="sp-picker">
     <div class="segmented sp-chapters" role="radiogroup" aria-label="${tx('Chapter')}">${tabs}</div>
     <ol class="sp-missions">${rows}</ol>
-    ${mode === 'new' ? '' : `<p class="runtime-detail sp-muted">${tx('Play from here makes that mission the next one in this save. Missions before it count as passed: the story, chapter and completion move on, but money, weapons and other rewards those missions hand out are not added. The save editor can add those.')}</p>`}
+    ${mode !== 'save' ? '' : `<p class="runtime-detail sp-muted">${tx('Play from here makes that mission the next one in this save. Missions before it count as passed: the story, chapter and completion move on, but money, weapons and other rewards those missions hand out are not added. The save editor can add those.')}</p>`}
   </div>`
 }
 
@@ -304,7 +394,8 @@ function renderBody(ours: StoryState | undefined, disabled: string): string {
   if (line.storyError) return `<p class="runtime-files-note" role="alert">${tx('The story could not be read from the game files: {0}', backendText(line.storyError))}</p>`
   const saves = ours?.saves ?? []
   const mode = target()
-  const picker = mode === 'new' ? '' : `<label class="sp-save">
+  if (mode === 'game') return `${renderOptions(disabled)}${renderLink(disabled)}${renderJump(linkReady() ? disabled : ' disabled')}${renderMissions(undefined, disabled)}`
+  const picker = mode !== 'save' ? '' : `<label class="sp-save">
       <span>${tx('Save to change')}</span>
       <select id="story-save-select"${disabled}>${saves.map(s => `<option value="${esc(s.id)}"${s.id === ours?.save ? ' selected' : ''}>${esc(saveLabel(s))}</option>`).join('')}</select>
     </label>`
@@ -324,7 +415,7 @@ export function renderStoryPointsSection(): string {
   const ours = story?.dataDir === dataDir ? story : undefined
   const disabled = blocked() ? ' disabled' : ''
   return group('story-points', tx('Story and missions'), tx('Jump to any chapter or mission, or skip the one you are on.'), `<div class="sp-section">
-    <p class="runtime-detail">${tx('Pick a save, then any mission in any chapter to play from there, or skip the mission you are on. Moonshine moves the story the way the game does, writes it as a new version of that save and backs up your saves first. Close the game before changing a save.')}</p>
+    <p class="runtime-detail">${tx('In the game moves the story of the game you are playing, with the story system of the game itself, so everything in the world matches. This save and A new save change save files while the game is closed. Your saves are backed up first either way.')}</p>
     ${renderBody(ours, disabled)}
     ${ours?.line ? renderKept(disabled) : ''}
   </div>`, { headingId: 'story-points-heading' })
@@ -363,6 +454,71 @@ async function newSaveAt(mission: StoryMission, name = mission.title): Promise<v
   await refreshSaveProfiles()
   if (state.tab === 'Saves') await import('./saves').then(m => m.refreshSaveSources())
   await refreshStoryPoints()
+}
+
+async function goInGame(missionId: string): Promise<void> {
+  const mission = missions().find(m => m.id === missionId)
+  if (!mission || !story || !linkReady()) return
+  const body = `<p>${tx('The game moves its story to {0}. The missions before it are passed the way the game passes them, and the game saves on its own when it is done.', mission.title)}</p>
+    <p>${tx('Stay in free roam, not in a mission or cutscene, and keep the game unpaused until Moonshine says it is done. Your saves are backed up first.')}</p>
+    <p>${tx('Money and some mission stats can come out different from playing those missions. The save editor can set them.')}</p>`
+  if (!await confirmAction(t('Go to {0} in the game', mission.title), body, t('Go there'))) return
+  const started = await change(async dataDir => {
+    await backupSaves(dataDir)
+    return jumpInGame(mission.id)
+  })
+  if (!started) return
+  if (!started.ok) {
+    setNotice(t('The game did not start the move: {0}', started.lines.at(-1) ?? ''), true)
+    await checkLink()
+    return
+  }
+  story.jumping = { mission: mission.id, title: mission.title, since: Date.now() }
+  views.renderPane()
+  void watchJump()
+}
+
+async function watchJump(): Promise<void> {
+  const jump = story?.jumping
+  if (!jump || !story) return
+  const limit = 10 * 60 * 1000
+  while (story?.jumping === jump) {
+    await new Promise(r => setTimeout(r, 2000))
+    if (story?.jumping !== jump) return
+    let link: GameLink | undefined
+    try { link = await gameLinkStatus(state.config) } catch { link = undefined }
+    if (link) story.link = link
+    const settled = link?.connected && link.storyReady && !link.busy
+    const late = Date.now() - jump.since > limit
+    if (settled || late || (link && !link.connected)) {
+      story.jumping = undefined
+      const there = !!link?.active.includes(nodeHex(jump.mission))
+      if (settled && there) {
+        story.done = t('The game is at {0}. Wait for the save icon in the corner so the game writes its save, then play on.', jump.title)
+        setNotice(story.done)
+      } else if (link && !link.connected) {
+        setNotice(t('The game closed before the move to {0} finished.', jump.title), true)
+      } else {
+        setNotice(t('The move to {0} ended, but the game is not showing that mission yet. If you were in a mission or cutscene, finish it, load your save and try again.', jump.title), true)
+      }
+    }
+    if (state.tab === 'Saves') views.renderPane()
+  }
+}
+
+async function passNow(missionId: string): Promise<void> {
+  const mission = missions().find(m => m.id === missionId)
+  if (!mission || !linkReady()) return
+  const body = `<p>${tx('{0} counts as passed, the way finishing it would, and the story goes on to what comes after it.', mission.title)}</p>
+    <p>${tx('Do it from free roam, before the mission starts. Your saves are backed up first.')}</p>`
+  if (!await confirmAction(t('Pass {0} in the game', mission.title), body, t('Pass it'))) return
+  const answer = await change(async dataDir => {
+    await backupSaves(dataDir)
+    return passInGame(mission.id)
+  })
+  if (!answer) return
+  setNotice(answer.ok ? t('{0} is passed. The game moves on and saves on its own.', mission.title) : t('The game did not pass it: {0}', answer.lines.at(-1) ?? ''), !answer.ok)
+  await checkLink()
 }
 
 async function moveStory(missionId: string, skip: boolean): Promise<void> {
@@ -423,11 +579,24 @@ export async function runStoryPointAction(name: string, trigger?: HTMLElement): 
     views.renderPane()
     document.querySelector<HTMLElement>(`[data-action="point-chapter"][data-chapter="${trigger?.dataset.chapter}"]`)?.focus()
   } else if (name === 'story-target') {
-    if (story) { story.target = trigger?.dataset.value === 'new' ? 'new' : 'save'; story.pending = undefined }
+    const value = trigger?.dataset.value
+    if (story) { story.target = value === 'new' || value === 'save' ? value : 'game'; story.pending = undefined }
     views.renderPane()
     document.querySelector<HTMLElement>(`[data-action="story-target"][data-value="${target()}"]`)?.focus()
+    if (target() === 'game') await checkLink()
+  } else if (name === 'story-link-check') {
+    await checkLink()
+  } else if (name === 'story-link-install') {
+    const link = await change(() => installGameLink(state.config))
+    if (link && story) {
+      story.link = link
+      setNotice(t('The game link is ready. Start the game with Play and load a save.'))
+    }
+  } else if (name === 'story-live-pass') {
+    await passNow(trigger?.dataset.mission ?? '')
   } else if (name === 'story-to' || name === 'story-skip') {
     const mission = trigger?.dataset.mission ?? ''
+    if (target() === 'game') return goInGame(mission)
     if (target() === 'new') return moveStory(mission, false)
     if (story) { story.pending = { mission, skip: name === 'story-skip' }; story.done = undefined }
     views.renderPane()

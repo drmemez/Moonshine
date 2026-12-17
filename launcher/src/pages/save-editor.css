@@ -381,6 +381,17 @@
   background: color-mix(in srgb, var(--ok) 8%, transparent);
 }
 .sp-done strong { color: var(--ok); }
+.sp-link {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; margin-block: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+}
+.sp-link-copy { flex: 1; display: grid; gap: 3px; min-inline-size: 220px; }
+.sp-link-copy strong { font-size: 13.5px; }
+.sp-link-copy small { font-size: 12px; color: var(--fg-muted); line-height: 1.45; }
+.sp-link.ok { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.sp-link.ok strong { color: var(--ok); }
+.sp-link.warn, .sp-link.busy { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.sp-link.busy strong { color: var(--warn); }
 .runtime-tag.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
 .sp-all > summary { cursor: pointer; font-size: 13px; color: var(--fg-muted); padding-block: 6px; }
 .sp-all[open] > summary { color: var(--fg); }

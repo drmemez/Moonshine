@@ -151,6 +151,11 @@ fn check_dir(dir: &Path) -> Result<bool> {
     Ok(true)
 }
 
+/// The `mods` folder beside the Moonshine core, which the game loads first.
+pub(crate) fn default_dir(config: &Config) -> Result<std::path::PathBuf> {
+    Ok(runner(config)?.join("mods"))
+}
+
 fn runner(config: &Config) -> Result<&Path> {
     let exe = &config.paths.larp_exe;
     let dir = exe.parent().context("Choose the Moonshine core in Settings → Folders first.")?;

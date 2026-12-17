@@ -723,6 +723,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'story-skip':
     case 'story-apply':
     case 'story-cancel':
+    case 'story-link-check':
+    case 'story-link-install':
+    case 'story-live-pass':
     case 'story-target':
       await runStoryPointAction(name, triggerBtn)
       break

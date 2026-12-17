@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import type { Config } from '../types'
 
 export interface StoryHeader {
   formatVersion: number
@@ -197,3 +198,32 @@ export const findSaveValues = (dataDir: string, id: string, section: number | nu
 
 export const setSaveValues = (dataDir: string, id: string, edits: ValueEdit[]) =>
   invoke<ValuesSaved>('set_save_values', { dataDir, id, edits })
+
+/** The running game, reached through ViceHook's control pipe. */
+export interface GameLink {
+  installed: boolean
+  linkOn: boolean
+  connected: boolean
+  storyReady: boolean
+  /** Story nodes running now, 8 hex digits each. */
+  active: string[]
+  busy: boolean
+  problem?: string | null
+}
+
+export interface GameAnswer {
+  ok: boolean
+  lines: string[]
+}
+
+export const gameLinkStatus = (config: Config) =>
+  invoke<GameLink>('live_story_status', { config })
+
+export const installGameLink = (config: Config) =>
+  invoke<GameLink>('live_story_install', { config })
+
+export const jumpInGame = (mission: string) =>
+  invoke<GameAnswer>('live_story_jump', { mission })
+
+export const passInGame = (mission: string) =>
+  invoke<GameAnswer>('live_story_pass', { mission })

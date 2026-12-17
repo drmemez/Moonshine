@@ -1,0 +1,373 @@
+//! Story moves the running game carries out itself. ViceHook (MIT, github.com/0x000NULL/vicehook) drives the
+//! game's own story runner from its console; its control pipe takes the same console lines from here. A jump or
+//! pass done this way runs the missions' own scripts, so safehouses, phone apps, contacts and objectives come out
+//! the way playing would leave them, and the game writes the save itself.
+
+use super::commands::{change, read};
+use crate::config::Config;
+use crate::Launcher;
+use anyhow::{anyhow, bail, ensure, Context, Result};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::Duration;
+use tauri::State;
+
+const PIPE: &str = r"\\.\pipe\ViceHook";
+const VERSION: &str = "0.14.2";
+const ZIP_URL: &str =
+    "https://github.com/0x000NULL/vicehook/releases/download/v0.14.2/ViceHook-0.14.2-windows-x64.zip";
+const ZIP_SHA256: &str = "4f49292fbbd9d245a2abe21ee5958385a3c66d6228f0fe56c822621a4e96fc9e";
+const ZIP_MAX: u64 = 32 * 1024 * 1024;
+/// Files taken from the release zip, and where they go in the mods folder.
+const FILES: &[(&str, &str)] = &[
+    ("bin/ViceHook.dll", "ViceHook.dll"),
+    ("bin/ViceMenu.asi", "ViceMenu.asi"),
+    ("LICENSE", "ViceHook-licence/LICENSE"),
+    ("NOTICE.md", "ViceHook-licence/NOTICE.md"),
+];
+const NOT_RUNNING: &str = "The game isn't running with the game link yet. Start the game with Play, load your save and wait until you can move.";
+const ANSWER_WAIT: Duration = Duration::from_secs(20);
+
+#[derive(Serialize, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LinkStatus {
+    /// ViceHook.dll is in the mods folder the game loads.
+    installed: bool,
+    /// ViceHook.ini has its control pipe on.
+    link_on: bool,
+    /// The running game answered on the pipe.
+    connected: bool,
+    /// The game's story runner was found.
+    story_ready: bool,
+    /// Story nodes running now, as ViceHook prints them (8 hex digits).
+    active: Vec<String>,
+    /// A story jump is still running.
+    busy: bool,
+    /// Why the game couldn't be reached or read, when it couldn't.
+    problem: Option<String>,
+}
+
+#[derive(Serialize, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Answer {
+    ok: bool,
+    lines: Vec<String>,
+}
+
+fn mods_dir(config: &Config) -> Result<PathBuf> {
+    crate::mods::default_dir(config)
+}
+
+fn find(dir: &Path, name: &str) -> Option<PathBuf> {
+    fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).find(|p| {
+        p.is_file() && p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.eq_ignore_ascii_case(name))
+    })
+}
+
+/// Whether the ini turns the pipe on: `on = 1` inside `[pipe]`.
+fn pipe_on(ini: &str) -> bool {
+    let mut section = String::new();
+    for line in ini.lines().map(str::trim) {
+        if line.starts_with('[') {
+            section = line.trim_matches(|c| c == '[' || c == ']').trim().to_ascii_lowercase();
+        } else if section == "pipe" {
+            if let Some((k, v)) = line.split_once('=') {
+                if k.trim().eq_ignore_ascii_case("on") {
+                    return v.trim() == "1";
+                }
+            }
+        }
+    }
+    false
+}
+
+/// The ini with `[pipe] on = 1`, keeping every other line.
+fn with_pipe_on(ini: &str) -> String {
+    let mut out = Vec::new();
+    let mut done = false;
+    let mut in_pipe = false;
+    for line in ini.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            if in_pipe && !done {
+                out.push("on = 1".to_owned());
+                done = true;
+            }
+            in_pipe = t.trim_matches(|c| c == '[' || c == ']').trim().eq_ignore_ascii_case("pipe");
+            out.push(line.to_owned());
+            continue;
+        }
+        if in_pipe && t.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case("on")) {
+            if !done {
+                out.push("on = 1".to_owned());
+                done = true;
+            }
+            continue;
+        }
+        out.push(line.to_owned());
+    }
+    if in_pipe && !done {
+        out.push("on = 1".to_owned());
+        done = true;
+    }
+    if !done {
+        if out.last().is_some_and(|l| !l.trim().is_empty()) {
+            out.push(String::new());
+        }
+        out.push("[pipe]".to_owned());
+        out.push("on = 1".to_owned());
+    }
+    out.join("\r\n") + "\r\n"
+}
+
+fn turn_link_on(dir: &Path) -> Result<()> {
+    let path = find(dir, "ViceHook.ini").unwrap_or_else(|| dir.join("ViceHook.ini"));
+    let old = fs::read_to_string(&path).unwrap_or_default();
+    if pipe_on(&old) {
+        return Ok(());
+    }
+    fs::write(&path, with_pipe_on(&old)).with_context(|| format!("Could not write {}", path.display()))
+}
+
+fn download() -> Result<Vec<u8>> {
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(120))
+        .user_agent("Moonshine")
+        .build()?;
+    let response = client
+        .get(ZIP_URL)
+        .send()
+        .context("Could not reach GitHub. Check your connection and try again.")?;
+    if !response.status().is_success() {
+        bail!("GitHub answered {}. Try again later.", response.status());
+    }
+    let mut body = Vec::new();
+    response.take(ZIP_MAX + 1).read_to_end(&mut body)?;
+    ensure!(
+        format!("{:x}", Sha256::digest(&body)) == ZIP_SHA256,
+        "The downloaded file is not the expected ViceHook {VERSION}, so it was not used."
+    );
+    Ok(body)
+}
+
+fn install_from(zip: &[u8], dir: &Path) -> Result<()> {
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip))?;
+    let present = find(dir, "ViceHook.dll").is_some();
+    for (inside, to) in FILES {
+        let dest = dir.join(to);
+        // A ViceHook the player already has (maybe newer, maybe another mod's) is kept as it is.
+        if present && (to.eq_ignore_ascii_case("ViceHook.dll") || to.eq_ignore_ascii_case("ViceMenu.asi")) {
+            continue;
+        }
+        let mut entry = archive.by_name(inside).with_context(|| format!("{inside} is missing from the download"))?;
+        let mut bytes = Vec::new();
+        entry.read_to_end(&mut bytes)?;
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let part = dest.with_extension("part");
+        fs::write(&part, &bytes)?;
+        fs::rename(&part, &dest).with_context(|| format!("Could not put {} in the mods folder", dest.display()))?;
+    }
+    turn_link_on(dir)
+}
+
+/// One console line over the pipe, answered with ViceHook's one line of JSON.
+fn call(line: &str) -> Result<Answer> {
+    let line = line.to_owned();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(call_now(&line));
+    });
+    rx.recv_timeout(ANSWER_WAIT)
+        .unwrap_or_else(|_| Err(anyhow!("The game didn't answer. Unpause it and make sure it isn't loading, then try again.")))
+}
+
+fn call_now(line: &str) -> Result<Answer> {
+    const PIPE_BUSY: i32 = 231;
+    let mut tries = 0;
+    let pipe = loop {
+        match fs::OpenOptions::new().read(true).write(true).open(PIPE) {
+            Ok(pipe) => break pipe,
+            Err(e) if e.raw_os_error() == Some(PIPE_BUSY) && tries < 50 => {
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            Err(_) => bail!(NOT_RUNNING),
+        }
+    };
+    (&pipe).write_all(format!("{line}\n").as_bytes())?;
+    (&pipe).flush()?;
+    let mut text = String::new();
+    BufReader::new(&pipe).read_line(&mut text)?;
+    parse_answer(&text)
+}
+
+fn parse_answer(text: &str) -> Result<Answer> {
+    let v: serde_json::Value =
+        serde_json::from_str(text.trim()).context("The game link sent an answer Moonshine can't read")?;
+    Ok(Answer {
+        ok: v["ok"].as_bool().unwrap_or(false),
+        lines: v["lines"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect())
+            .unwrap_or_default(),
+    })
+}
+
+/// The node ids `flow active` lists: its lines of 8-digit hex ids after the two header lines.
+fn active_nodes(lines: &[String]) -> Vec<String> {
+    lines
+        .iter()
+        .filter(|l| !l.is_empty() && l.split_whitespace().all(|w| w.len() == 8 && w.chars().all(|c| c.is_ascii_hexdigit())))
+        .flat_map(|l| l.split_whitespace().map(str::to_ascii_uppercase))
+        .collect()
+}
+
+/// `busy N` on the `flow ctl` line, when the controller could be read.
+fn busy_of(lines: &[String]) -> Option<bool> {
+    lines.iter().find_map(|l| {
+        let rest = l.strip_prefix("controller ")?;
+        let after = rest.split("  busy ").nth(1)?;
+        after.split_whitespace().next()?.parse::<u8>().ok().map(|b| b != 0)
+    })
+}
+
+/// `m{node}` mission ids are flow node ids; ViceHook takes them as 8 hex digits.
+fn node_of(mission: &str) -> Result<String> {
+    let n: u32 = mission
+        .strip_prefix('m')
+        .and_then(|d| d.parse().ok())
+        .with_context(|| format!("{mission} is not a story mission"))?;
+    Ok(format!("{n:08X}"))
+}
+
+fn status_now(config: &Config) -> LinkStatus {
+    let mut s = LinkStatus::default();
+    let Ok(dir) = mods_dir(config) else {
+        s.problem = Some("Choose the Moonshine core in Settings first.".into());
+        return s;
+    };
+    s.installed = find(&dir, "ViceHook.dll").is_some();
+    s.link_on = find(&dir, "ViceHook.ini").and_then(|p| fs::read_to_string(p).ok()).is_some_and(|t| pipe_on(&t));
+    if !s.installed || !s.link_on {
+        return s;
+    }
+    match call("flow active 400") {
+        Ok(a) => {
+            s.connected = true;
+            s.story_ready = a.ok;
+            s.active = active_nodes(&a.lines);
+            if !a.ok {
+                s.problem = a.lines.last().cloned();
+            }
+        }
+        Err(e) => s.problem = Some(format!("{e:#}")),
+    }
+    if s.story_ready {
+        if let Ok(a) = call("flow ctl") {
+            s.busy = busy_of(&a.lines).unwrap_or(false);
+        }
+    }
+    s
+}
+
+#[tauri::command]
+pub(crate) async fn live_story_status(config: Config) -> crate::Reply<LinkStatus> {
+    read(move || Ok(status_now(&config))).await
+}
+
+#[tauri::command]
+pub(crate) async fn live_story_install(state: State<'_, Launcher>, config: Config) -> crate::Reply<LinkStatus> {
+    change(state, "Close the game before installing the game link.", move || {
+        let dir = mods_dir(&config)?;
+        fs::create_dir_all(&dir)?;
+        if find(&dir, "ViceHook.dll").is_none() {
+            install_from(&download()?, &dir)?;
+        } else {
+            turn_link_on(&dir)?;
+        }
+        Ok(status_now(&config))
+    })
+    .await
+}
+
+/// Runs the game's own story jump to a mission. It goes on over many frames: poll `live_story_status` for `busy`.
+#[tauri::command]
+pub(crate) async fn live_story_jump(mission: String) -> crate::Reply<Answer> {
+    read(move || {
+        let node = node_of(&mission)?;
+        call(&format!("flow jump {node}"))
+    })
+    .await
+}
+
+/// Passes a mission that is running now, as finishing it would.
+#[tauri::command]
+pub(crate) async fn live_story_pass(mission: String) -> crate::Reply<Answer> {
+    read(move || {
+        let node = node_of(&mission)?;
+        call(&format!("flow pass {node} 0"))
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pipe_setting_is_found_and_added() {
+        assert!(!pipe_on(""));
+        assert!(pipe_on("[pipe]\non = 1\n"));
+        assert!(!pipe_on("[keys]\non = 1\n[pipe]\non = 0\n"));
+        let added = with_pipe_on("; keys\r\n[keys]\r\nmenu = 115\r\n");
+        assert!(pipe_on(&added));
+        assert!(added.contains("menu = 115"));
+        let flipped = with_pipe_on("[pipe]\non = 0\nother = 2\n[keys]\nmenu = 1\n");
+        assert!(pipe_on(&flipped));
+        assert!(flipped.contains("other = 2") && flipped.contains("menu = 1"));
+        assert_eq!(flipped.matches("on = ").count(), 1);
+    }
+
+    #[test]
+    fn answers_are_read() {
+        let lines = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let a = parse_answer(r#"{"ok":true,"lines":["a","b"]}"#).unwrap();
+        assert!(a.ok && a.lines == ["a", "b"]);
+        let act = active_nodes(&lines(&[
+            "program 08D17348  runner type rec 1 (hash 2)  state rec 3  provider rec 4",
+            "runner 1  state 2  active nodes 3  (runners: 1; the biggest is used)",
+            "2C0933CE a0e1218e 00000001 ",
+        ]));
+        assert_eq!(act, ["2C0933CE", "A0E1218E", "00000001"]);
+        assert_eq!(busy_of(&lines(&["controller 7FF  busy 1  +57 0  +58 0  IsRunning true"])), Some(true));
+        assert_eq!(busy_of(&lines(&["controller 7FF  busy 0  +57 0"])), Some(false));
+        assert_eq!(busy_of(&lines(&["no controller"])), None);
+        assert_eq!(node_of("m738800590").unwrap(), "2C0933CE");
+        assert!(node_of("x1").is_err());
+    }
+
+    #[test]
+    fn the_release_files_go_into_mods() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (inside, _) in FILES {
+            zip.start_file(*inside, zip::write::SimpleFileOptions::default())?;
+            zip.write_all(inside.as_bytes())?;
+        }
+        let bytes = zip.finish()?.into_inner();
+        install_from(&bytes, dir.path())?;
+        assert_eq!(fs::read(dir.path().join("ViceHook.dll"))?, b"bin/ViceHook.dll");
+        assert!(dir.path().join("ViceHook-licence/LICENSE").is_file());
+        assert!(pipe_on(&fs::read_to_string(dir.path().join("ViceHook.ini"))?));
+        fs::write(dir.path().join("ViceHook.dll"), b"mine")?;
+        install_from(&bytes, dir.path())?;
+        assert_eq!(fs::read(dir.path().join("ViceHook.dll"))?, b"mine");
+        Ok(())
+    }
+}

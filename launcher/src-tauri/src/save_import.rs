@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 mod backup;
 pub(crate) mod commands;
 pub(crate) mod editor;
+pub(crate) mod live;
 pub(crate) mod profiles;
 pub(crate) use backup::before_update;
 
