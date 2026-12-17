@@ -14,18 +14,20 @@ import { el, isBusyProcess, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
+import { freshRows, pickAll, pickRow, renderRows, stepsFor, type RowCategory, type RowsState } from './save-editor-rows'
 import { pickStorySave } from './story-points'
 import { saveDate } from './saves/confirm'
 import './save-editor.css'
 
 type EditorSection =
   | 'quick' | 'money' | 'characters' | 'relationship' | 'weapons' | 'wardrobe'
-  | 'garage' | 'map' | 'completion' | 'trophies' | 'stats' | 'story' | 'values'
+  | 'garage' | 'map' | 'completion' | 'trophies' | 'stats' | 'story' | 'values' | 'rows'
 
 type StorySort = 'newest' | 'progress' | 'slot'
 
 const EDITOR_SECTIONS: { key: EditorSection; label: string }[] = [
   { key: 'quick', label: 'Quick unlocks' },
+  { key: 'rows', label: 'Everything' },
   { key: 'money', label: 'Money' },
   { key: 'characters', label: 'Lucia & Jason' },
   { key: 'relationship', label: 'Relationship' },
@@ -91,6 +93,7 @@ type EditorState = {
   lastResult?: AppliedEdits
   busy?: string
   values: ValuesState
+  rows: RowsState
 }
 
 type ValuesState = {
@@ -113,7 +116,7 @@ function editorFor(dataDir: string): EditorState {
     editor = {
       dataDir, search: '', sort: 'newest', copyTarget: {}, section: 'quick', pending: new Map(),
       quick: new Set(QUICK_ACTIONS.map(a => a.key)), keepStory: true, cheatsEarly: false,
-      wardrobeSearch: '', wardrobeWho: 'lucia', garageSearch: '', statsCategory: 'progress', values: freshValues(),
+      wardrobeSearch: '', wardrobeWho: 'lucia', garageSearch: '', statsCategory: 'progress', values: freshValues(), rows: freshRows(),
     }
   }
   return editor
@@ -221,6 +224,17 @@ function errorText(code: string): string {
     case 'parking_only':
     case 'no_free_spot': return t('There is no free garage spot. Buy a garage first.')
     case 'read_only': return t('The game does not allow this change on that car.')
+    case 'no_free_outfit_slot': return t('Every outfit slot is taken. Clear one first.')
+    case 'mission_scans': return t('The game only allows this once the story is finished.')
+    case 'kenton_missions': return t("Play Kenton's missions Rivals and Maritime Disputes first.")
+    case 'range_not_gold': return t('Every shooting range course needs gold first.')
+    case 'vehicle_limit': return t('The garage list is full: the game keeps at most 40 vehicles.')
+    case 'item_limit': return t('The inventory is full. Remove something first.')
+    case 'bad_spot': return t('That car can only go in an indoor spot of a garage you already own.')
+    case 'model_held_back': return t('That vehicle is held back because it breaks saves.')
+    case 'standout_character': return t('This save has no character in the world, so standout weapons can\'t be added to it.')
+    case 'no_vest': return t('Add body armour under Tools first.')
+    case 'teleport_no_player': return t('This save has no character in the world to move.')
     default: return code
   }
 }
@@ -667,6 +681,37 @@ function sectionStory(s: SaveSummary, ed: EditorState): string {
       <ul class="se-list">${held.map(h => `<li><span>${esc(h.title)}</span><small>${tx('Chapter {0}', h.chapter)}</small></li>`).join('')}</ul></div>` : ''}`
 }
 
+function clearPending(ed: EditorState): void {
+  ed.pending.clear()
+  ed.rows.picks.clear()
+}
+
+function rowCats(ed: EditorState): RowCategory[] {
+  return Array.isArray(ed.summary?.rows) ? ed.summary!.rows : []
+}
+
+function syncRowStep(ed: EditorState, cat: RowCategory | undefined): void {
+  if (!cat) return
+  for (const key of [...ed.pending.keys()]) if (key === 'rows:' + cat.key || key.startsWith(`rows:${cat.key}:`)) ed.pending.delete(key)
+  for (const [key, step] of stepsFor(cat, ed.rows.picks.get(cat.key))) ed.pending.set(key, step)
+  ed.lastResult = undefined
+}
+
+// Money and ammo name rows by position, which other changes can shift, so they go first. Clearing a wardrobe comes
+// before any clothes are added, so clear-then-add keeps the new pieces. A garage bought here is where new cars
+// park, and standouts need an indoor spot before plain cars take one; a standout weapon's base gun comes from the
+// weapons step.
+function stepRank(key: string): number {
+  const k = key.replace(/^rows:/, '').split(':')[0]
+  if (k === 'money' || k.startsWith('ammo') || key === 'ammo') return 0
+  if (k === 'wardrobe-tools') return 1
+  if (k === 'properties' || k === 'homes') return 1
+  if (k === 'standouts') return 2
+  if (k === 'cars' || /^(bikes|more-vehicles|car-|police|armed|edition)/.test(k)) return 3
+  if (k === 'standout-guns') return 5
+  return 4
+}
+
 function sectionName(sections: SaveSection[] | undefined, index: number): string {
   const s = sections?.[index]
   if (!s) return t('Section {0}', index + 1)
@@ -804,7 +849,7 @@ function pendingBar(ed: EditorState): string {
   return `<div class="se-pending" role="region" aria-label="${tx('Changes')}">
     ${result ? `<div class="se-result" role="status">
       <strong>${result.changed ? tx('Save updated with {0} changes. The version from before is kept under Backups.', result.results.reduce((n, r) => n + (r.changes ?? 0), 0)) : tx('Nothing needed changing.')}</strong>
-      ${failed.length ? `<ul>${failed.map(f => `<li>${esc(stepLabel(f.label))}: ${esc(errorText(f.error?.code ?? ''))}${f.error?.detail ? ` <small>${esc(f.error.detail)}</small>` : ''}</li>`).join('')}</ul>` : ''}
+      ${failed.length ? `<ul>${failed.map(f => `<li>${esc(stepLabel(f.label))}: ${esc(errorText(f.error?.code ?? ''))}${f.error?.detail && f.error.detail !== f.error.code ? ` <small>${esc(f.error.detail)}</small>` : ''}</li>`).join('')}</ul>` : ''}
     </div>` : ''}
     <div class="se-pending-bar">
       <span>${count ? tx('{0} changes ready', count) : tx('No changes yet. Pick some above.')}</span>
@@ -838,6 +883,7 @@ export function renderSaveEditor(): string {
       case 'stats': body = sectionStats(s, ed); break
       case 'story': body = sectionStory(s, ed); break
       case 'values': body = sectionValues(ed); break
+      case 'rows': body = renderRows(rowCats(ed), ed.rows, editorBlocked() ? ' disabled' : ''); break
     }
   }
   return `<div class="save-editor">
@@ -870,10 +916,11 @@ async function openSave(id: string): Promise<void> {
   ed.summary = undefined
   ed.summaryError = undefined
   ed.plan = undefined
-  ed.pending.clear()
+  clearPending(ed)
   ed.lastResult = undefined
   ed.section = 'quick'
   ed.values = freshValues()
+  ed.rows = freshRows()
   redrawEditor()
   el('se-heading')?.focus()
   await reloadSummary()
@@ -922,7 +969,7 @@ async function applyPending(): Promise<void> {
   const ed = editor
   if (!ed?.openId || !ed.pending.size || editorBlocked()) return
   // Properties first: a garage bought in the same save is where the new cars park.
-  const steps = [...ed.pending.entries()].sort(([a], [b]) => (a === 'properties' ? 0 : a === 'cars' ? 2 : 1) - (b === 'properties' ? 0 : b === 'cars' ? 2 : 1)).map(([, step]) => step)
+  const steps = [...ed.pending.entries()].sort(([a], [b]) => stepRank(a) - stepRank(b)).map(([, step]) => step)
   redrawEditor()
   const list = steps.map(s => `<li>${esc(stepLabel(s.label))}</li>`).join('')
   const ok = await confirmAction(t('Save these changes?'), `
@@ -935,7 +982,7 @@ async function applyPending(): Promise<void> {
   try {
     const result = await applySaveEdits(ed.dataDir, ed.openId, steps)
     ed.lastResult = result
-    ed.pending.clear()
+    clearPending(ed)
     if (result.save && ed.saves) ed.saves = ed.saves.map(s => s.id === result.save!.id ? result.save! : s)
     ed.busy = undefined
     await reloadSummary()
@@ -993,7 +1040,7 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
       case 'close':
         ed.openId = undefined
         ed.summary = undefined
-        ed.pending.clear()
+        clearPending(ed)
         redrawEditor()
         el('story-saves-heading')?.scrollIntoView({ block: 'start' })
         return
@@ -1001,7 +1048,7 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
         const open = ed.openId
         ed.openId = undefined
         ed.summary = undefined
-        ed.pending.clear()
+        clearPending(ed)
         redrawEditor()
         if (open) await pickStorySave(open)
         return
@@ -1094,7 +1141,23 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
         redrawEditor()
         return
       case 'discard':
-        ed.pending.clear()
+        clearPending(ed)
+        redrawEditor()
+        return
+      case 'row-cat':
+        ed.rows.category = value ?? ''
+        redrawEditor()
+        return
+      case 'row-more':
+        if (target.dataset.cat) ed.rows.open.add(target.dataset.cat)
+        redrawEditor()
+        return
+      case 'row-pick':
+        syncRowStep(ed, pickRow(rowCats(ed), ed.rows, target.dataset.cat ?? '', target.dataset.row ?? ''))
+        redrawEditor()
+        return
+      case 'row-all':
+        syncRowStep(ed, pickAll(rowCats(ed), ed.rows, target.dataset.cat ?? ''))
         redrawEditor()
         return
       case 'apply':
@@ -1111,7 +1174,7 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
 export function isSaveEditorField(target: HTMLElement): boolean {
   const d = target.dataset
   return !!(d.seInput || d.seCopyTarget || d.seNumber || d.seGun || d.seItem || d.seProp || d.seCar || d.seQuick || d.seOption || d.seSelect
-    || d.seQuery !== undefined || d.seValue)
+    || d.seQuery !== undefined || d.seValue || d.seRow || d.seRowPreset)
 }
 
 export function onSaveEditorInput(target: HTMLInputElement | HTMLSelectElement, committed: boolean): void {
@@ -1123,6 +1186,7 @@ export function onSaveEditorInput(target: HTMLInputElement | HTMLSelectElement, 
     if (data.seInput === 'search') ed.search = target.value
     else if (data.seInput === 'wardrobe') ed.wardrobeSearch = target.value
     else if (data.seInput === 'garage') ed.garageSearch = target.value
+    else if (data.seInput === 'rows') ed.rows.search = target.value
     if (committed) {
       const focusKey = data.seInput
       redrawEditor()
@@ -1141,6 +1205,13 @@ export function onSaveEditorInput(target: HTMLInputElement | HTMLSelectElement, 
   if (data.seSelect === 'values-section') {
     ed.values.section = target.value
     void loadValues(ed)
+    return
+  }
+  if (data.seRow || data.seRowPreset) {
+    const raw = target.value.trim()
+    if (data.seRowPreset !== undefined && raw === '') return
+    syncRowStep(ed, pickRow(rowCats(ed), ed.rows, data.cat ?? '', data.seRow ?? data.seRowPreset ?? '', raw === '' ? null : Number(raw)))
+    redrawEditor()
     return
   }
   if (data.seValue) {

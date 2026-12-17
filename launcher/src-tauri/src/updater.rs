@@ -523,7 +523,7 @@ fn save_editor_entry(path: &Path) -> bool {
         return false;
     }
     match parts.as_slice() {
-        ["save-editor", "bridge.py"] => true,
+        ["save-editor", name] => name.ends_with(".py"),
         ["save-editor", "engine", name] => name.ends_with(".py") || *name == "bodysliders.json",
         ["save-editor", "ui", "map", "ground.bin.gz"] => true,
         ["save-editor", "python", name] => {
@@ -1493,6 +1493,7 @@ mod tests {
 fn save_editor_files_are_the_only_ones_allowed_in_its_folder() {
     for ok in [
         "save-editor/bridge.py",
+        "save-editor/rows.py",
         "save-editor/engine/savedit.py",
         "save-editor/engine/bodysliders.json",
         "save-editor/ui/map/ground.bin.gz",
@@ -1511,6 +1512,7 @@ fn save_editor_files_are_the_only_ones_allowed_in_its_folder() {
         "save-editor/../Moonshine.exe",
         "save-editor/engine/.hidden.py",
         "save-editor/notes.txt",
+        "save-editor/run.bat",
     ] {
         assert!(allowed_release_entry(bad).is_none(), "{bad}");
     }

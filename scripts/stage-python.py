@@ -29,7 +29,8 @@ def copy(src: Path, dest: Path, staged: list[Path], root: Path) -> None:
 
 def stage_editor(repo: Path, out: Path, staged: list[Path]) -> None:
     engine = repo / "third_party" / "save-garage" / "engine"
-    copy(repo / "launcher" / "save-editor" / "bridge.py", out / "bridge.py", staged, out)
+    for path in sorted((repo / "launcher" / "save-editor").glob("*.py")):
+        copy(path, out / path.name, staged, out)
     for path in sorted(engine.iterdir()):
         if path.suffix == ".py" or path.name in ENGINE_DATA:
             copy(path, out / "engine" / path.name, staged, out)
@@ -38,11 +39,12 @@ def stage_editor(repo: Path, out: Path, staged: list[Path]) -> None:
 
 def stdlib_modules(out: Path) -> list[Path]:
     lib = Path(sysconfig.get_paths()["stdlib"])
-    finder = modulefinder.ModuleFinder(path=[str(out / "engine"), *sys.path])
+    finder = modulefinder.ModuleFinder(path=[str(out), str(out / "engine"), *sys.path])
     finder.run_script(str(out / "bridge.py"))
-    for name in os.listdir(out / "engine"):
-        if name.endswith(".py"):
-            finder.import_hook(name[:-3])
+    for folder in (out, out / "engine"):
+        for name in os.listdir(folder):
+            if name.endswith(".py") and name != "bridge.py":
+                finder.import_hook(name[:-3])
     files: set[Path] = set()
     for name in ALWAYS:
         files.update(p for p in (lib / name).rglob("*.py"))

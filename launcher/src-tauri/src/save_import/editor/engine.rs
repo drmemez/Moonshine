@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
 
-const TIMEOUT: Duration = Duration::from_secs(180);
+// A save with every item picked runs a thousand or so changes, each a full pass over the save.
+const TIMEOUT: Duration = Duration::from_secs(600);
 
 pub struct Engine {
     python: PathBuf,
