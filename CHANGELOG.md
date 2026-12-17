@@ -18,6 +18,7 @@ in the VODKA builds it is forked from, are kept in
 ### Changed
 
 - B's second key is Delete instead of Backspace, which mod menus use to go back.
+- The on-foot toggle for keyboard driving moved from F5 to F12. F5 is left to mod menus.
 
 ### Fixed
 
