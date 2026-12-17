@@ -151,8 +151,18 @@ pub fn path(data_dir: &Path) -> std::path::PathBuf {
     data_dir.join("7952987A").join("settings.ini")
 }
 
+/// What a new install starts with instead of the title's own picture: no motion
+/// blur, depth of field or vignettes.
+const STARTERS: [(&str, &str); 4] =
+    [("motion_blur", "off"), ("depth_of_field", "off"), ("vignette", "off"), ("aim_vignette", "off")];
+
 pub fn load(data_dir: &Path) -> Result<Values> {
-    Ok(parse(&read_optional(&path(data_dir))?))
+    let file = path(data_dir);
+    if !file.exists() && data_dir.is_dir() {
+        let starters: Values = STARTERS.iter().map(|&(k, v)| (k.to_owned(), v.to_owned())).collect();
+        return save(data_dir, &starters);
+    }
+    Ok(parse(&read_optional(&file)?))
 }
 
 fn comment_only(line: &str) -> Option<String> {
@@ -435,6 +445,17 @@ mod tests {
             atomic_write(&path(temp.path()), text.as_bytes()).unwrap();
             assert_eq!(load(temp.path()).unwrap()["upscaler_mode"], "native", "{line}");
         }
+    }
+
+    #[test]
+    fn a_new_install_starts_without_blur_or_vignettes() {
+        let temp = tempfile::tempdir().unwrap();
+        let values = load(temp.path()).unwrap();
+        for (key, value) in STARTERS {
+            assert_eq!(values[key], value, "{key}");
+        }
+        save(temp.path(), &Values::from([("motion_blur".into(), "on".into())])).unwrap();
+        assert_eq!(load(temp.path()).unwrap()["motion_blur"], "on");
     }
 
     #[test]
