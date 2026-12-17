@@ -1,0 +1,350 @@
+//! The save editor. Moonshine decrypts a story save itself (container.rs),
+//! hands the plain save to the bundled engine (engine.rs), and writes the
+//! result back as a new version of the slot, the way the runtime commits one.
+//! Every write takes a backup of the whole saves folder first and reads the
+//! new version back before it reports success.
+
+use super::*;
+
+pub(crate) mod commands;
+mod container;
+mod engine;
+mod keys;
+
+use container::Header;
+
+const DATA_BLOB: &str = "Save Game Data";
+const HEADER_BLOB: &str = "Save Game Header";
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditableSave {
+    /// `<user>/<title>/<slot>` under the saves folder; never a full path.
+    id: String,
+    #[serde(flatten)]
+    header: Header,
+    version: u64,
+    modified: Option<u64>,
+}
+
+fn saves_dir(title: &Path) -> PathBuf {
+    title.join("saves")
+}
+
+/// The slot's container folder, resolved only from names found on disk.
+fn container_of(title: &Path, id: &str) -> Result<PathBuf> {
+    let parts: Vec<&str> = id.split('/').collect();
+    ensure!(
+        parts.len() == 3
+            && parts
+                .iter()
+                .all(|p| !p.is_empty() && !p.contains(['\\', ':']) && *p != "." && *p != ".."),
+        "Invalid save id"
+    );
+    ensure!(
+        parts[2].starts_with("SARC") && parts[2].len() == 8,
+        "Only story saves can be edited"
+    );
+    let dir = save_layout::container_dir(&saves_dir(title).join(parts[0]).join(parts[1]), parts[2]);
+    ensure!(plain_dir(&dir), "That save no longer exists");
+    Ok(dir)
+}
+
+fn version_of(path: &Path) -> u64 {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .and_then(save_layout::version_number)
+        .unwrap_or(0)
+}
+
+struct Current {
+    path: PathBuf,
+    manifest: save_layout::Manifest,
+}
+
+impl Current {
+    fn open(dir: &Path) -> Result<Self> {
+        let (path, manifest) = current_version(dir)
+            .with_context(|| format!("Reading {}", dir.display()))?
+            .context("That slot has no complete save yet")?;
+        Ok(Self { path, manifest })
+    }
+
+    fn blob(&self, name: &str) -> Result<Vec<u8>> {
+        let i = self
+            .manifest
+            .blobs
+            .iter()
+            .position(|b| b == name)
+            .with_context(|| format!("The slot has no {name}"))?;
+        let file = self.path.join(i.to_string());
+        let meta = fs::symlink_metadata(&file)?;
+        ensure!(
+            meta.is_file() && meta.len() as usize <= container::MAX_FILE,
+            "The save file is not readable"
+        );
+        Ok(fs::read(file)?)
+    }
+}
+
+pub(super) fn list(title: &Path) -> Result<Vec<EditableSave>> {
+    let saves = saves_dir(title);
+    let mut out = Vec::new();
+    if !plain_dir(&saves) {
+        return Ok(out);
+    }
+    for user in entries(&saves).filter(|e| plain_dir(&e.path())) {
+        for game in entries(&user.path()).filter(|e| plain_dir(&e.path())) {
+            for slot in entries(&game.path()) {
+                let Some(name) = versioned_name(&slot.path()).map(str::to_owned) else {
+                    continue;
+                };
+                if !name.starts_with("SARC") || !plain_dir(&slot.path()) {
+                    continue;
+                }
+                let Ok(current) = Current::open(&slot.path()) else { continue };
+                let Ok(data) = current.blob(DATA_BLOB) else { continue };
+                let Ok(header) = container::parse_header(&data) else { continue };
+                if header.slot != current.manifest.name {
+                    continue;
+                }
+                out.push(EditableSave {
+                    id: format!(
+                        "{}/{}/{}",
+                        user.file_name().to_string_lossy(),
+                        game.file_name().to_string_lossy(),
+                        header.slot
+                    ),
+                    version: version_of(&current.path),
+                    modified: modified_seconds(&current.path.join(save_layout::MANIFEST)),
+                    header,
+                });
+            }
+        }
+    }
+    out.sort_by(|a, b| b.header.saved_at.cmp(&a.header.saved_at).then(a.id.cmp(&b.id)));
+    Ok(out)
+}
+
+fn open_jsav(data_dir: &Path, title: &Path, id: &str) -> Result<(Vec<u8>, Vec<u8>, keys::Keys)> {
+    let keys = keys::load(data_dir)?.context("Get the save key first (Saves → Edit a save).")?;
+    let raw = Current::open(&container_of(title, id)?)?.blob(DATA_BLOB)?;
+    let (jsav, _) = container::decode(&raw, &keys)?;
+    Ok((raw, jsav, keys))
+}
+
+/// Writes `asav` as the next version of the slot and reads it back.
+fn commit(dir: &Path, asav: &[u8], keys: &keys::Keys) -> Result<u64> {
+    let current = Current::open(dir)?;
+    let mut names = current.manifest.blobs.clone();
+    if !names.iter().any(|n| n == HEADER_BLOB) {
+        names.push(HEADER_BLOB.into());
+        names.sort();
+    }
+    let sgh = container::save_game_header(asav)?;
+    let mut data = Vec::new();
+    for name in &names {
+        data.push(match name.as_str() {
+            DATA_BLOB => asav.to_vec(),
+            HEADER_BLOB => sgh.clone(),
+            other => current.blob(other)?,
+        });
+    }
+    let mut highest = version_of(&current.path);
+    for entry in fs::read_dir(dir)? {
+        let name = entry?.file_name().to_string_lossy().into_owned();
+        let base = name.strip_suffix(".new").unwrap_or(&name);
+        highest = highest.max(save_layout::version_number(base).unwrap_or(0));
+    }
+    let number = highest + 1;
+    let staged = dir.join(format!("v{number}.new"));
+    let done = dir.join(format!("v{number}"));
+    fs::create_dir(&staged).with_context(|| format!("Creating {}", staged.display()))?;
+    let write = || -> Result<()> {
+        use std::io::Write;
+        let put = |name: &str, bytes: &[u8]| -> Result<()> {
+            let mut f = fs::File::create(staged.join(name))?;
+            f.write_all(bytes)?;
+            f.sync_all()?;
+            Ok(())
+        };
+        for (i, bytes) in data.iter().enumerate() {
+            put(&i.to_string(), bytes)?;
+        }
+        put(save_layout::BLOB_COUNT, &(names.len() as u32).to_le_bytes())?;
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        put(
+            save_layout::MANIFEST,
+            &save_layout::manifest(&current.manifest.name, &current.manifest.display, &refs),
+        )?;
+        fs::rename(&staged, &done)?;
+        Ok(())
+    };
+    if let Err(error) = write() {
+        let _ = fs::remove_dir_all(&staged);
+        return Err(error.context("Writing the edited save"));
+    }
+    let back = Current::open(dir)?;
+    ensure!(
+        back.path == done && back.blob(DATA_BLOB)? == asav,
+        "The edited save did not read back. The backup taken before the edit has the old one."
+    );
+    container::decode(asav, keys)?;
+    Ok(number)
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Applied {
+    results: serde_json::Value,
+    changed: bool,
+    backup: Option<String>,
+    save: Option<EditableSave>,
+}
+
+pub(super) fn apply(
+    data_dir: &Path,
+    title: &Path,
+    id: &str,
+    steps: serde_json::Value,
+) -> Result<Applied> {
+    let (raw, jsav, keys) = open_jsav(data_dir, title, id)?;
+    let engine = engine::Engine::locate(data_dir)?;
+    let scratch = engine.scratch()?;
+    let input = scratch.path().join("in.jsav");
+    let output = scratch.path().join("out.jsav");
+    fs::write(&input, &jsav)?;
+    let reply = engine.call(serde_json::json!({
+        "op": "apply", "jsav": input, "out": output, "steps": steps,
+    }))?;
+    let changed = reply["changed"].as_bool().unwrap_or(false);
+    let results = reply["results"].clone();
+    if !changed {
+        return Ok(Applied { results, changed, backup: None, save: None });
+    }
+    let edited = fs::read(&output).context("Reading the edited save")?;
+    let asav = container::encode(&edited, &raw, &keys)?;
+    let slot = id.rsplit('/').next().unwrap_or(id).to_owned();
+    let backup = backup::snapshot(title, Reason::Edit(slot))?;
+    commit(&container_of(title, id)?, &asav, &keys)?;
+    let save = list(title)?.into_iter().find(|s| s.id == id);
+    Ok(Applied { results, changed, backup: Some(backup.id), save })
+}
+
+pub(super) fn read(data_dir: &Path, title: &Path, id: &str) -> Result<serde_json::Value> {
+    let (_, jsav, _) = open_jsav(data_dir, title, id)?;
+    let engine = engine::Engine::locate(data_dir)?;
+    let scratch = engine.scratch()?;
+    let input = scratch.path().join("in.jsav");
+    fs::write(&input, &jsav)?;
+    engine.call(serde_json::json!({"op": "read", "jsav": input}))
+}
+
+pub(super) fn plan(
+    data_dir: &Path,
+    title: &Path,
+    id: &str,
+    actions: Vec<String>,
+    options: serde_json::Value,
+) -> Result<serde_json::Value> {
+    let (_, jsav, _) = open_jsav(data_dir, title, id)?;
+    let engine = engine::Engine::locate(data_dir)?;
+    let scratch = engine.scratch()?;
+    let input = scratch.path().join("in.jsav");
+    fs::write(&input, &jsav)?;
+    engine.call(serde_json::json!({
+        "op": "plan", "jsav": input, "actions": actions, "options": options,
+    }))
+}
+
+/// A copy of one slot's save in another slot of the same game folder, for a
+/// starting point the player picks. The copy keeps the original's progress.
+pub(super) fn copy_to_slot(data_dir: &Path, title: &Path, id: &str, target: &str) -> Result<()> {
+    let n: u32 = target
+        .strip_prefix("SARC")
+        .filter(|d| d.len() == 4)
+        .and_then(|d| d.parse().ok())
+        .filter(|n| *n <= 15)
+        .context("Pick a slot from 0 to 15")?;
+    let (raw, _, keys) = open_jsav(data_dir, title, id)?;
+    let moved = container::retitle(&raw, &keys, Some(target), Some(n))?;
+    let parts: Vec<&str> = id.split('/').collect();
+    let game = saves_dir(title).join(parts[0]).join(parts[1]);
+    let dir = save_layout::container_dir(&game, target);
+    backup::snapshot(title, Reason::Edit(target.into()))?;
+    if !plain_dir(&dir) {
+        ensure!(!dir.exists(), "Slot {target} is not a plain folder");
+        let staged = dir.with_extension("new");
+        fs::create_dir_all(staged.join("v1"))?;
+        let sgh = container::save_game_header(&moved)?;
+        fs::write(staged.join("v1").join("0"), &moved)?;
+        fs::write(staged.join("v1").join("1"), &sgh)?;
+        fs::write(staged.join("v1").join(save_layout::BLOB_COUNT), 2u32.to_le_bytes())?;
+        fs::write(
+            staged.join("v1").join(save_layout::MANIFEST),
+            save_layout::manifest(target, target, &[DATA_BLOB, HEADER_BLOB]),
+        )?;
+        fs::rename(&staged, &dir)?;
+        return Ok(());
+    }
+    commit(&dir, &moved, &keys).map(|_| ())
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    key_ready: bool,
+    key_source: &'static str,
+    engine: Option<serde_json::Value>,
+    engine_error: Option<String>,
+}
+
+pub(super) fn status(data_dir: &Path) -> Result<Status> {
+    let key_ready = matches!(keys::load(data_dir), Ok(Some(_)));
+    let (engine, engine_error) = match engine::Engine::locate(data_dir).and_then(|e| e.hello()) {
+        Ok(v) => (Some(v), None),
+        Err(e) => (None, Some(format!("{e:#}"))),
+    };
+    Ok(Status { key_ready, key_source: keys::SOURCE_URL, engine, engine_error })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// MOONSHINE_SAVE_TREE: a copy of a data folder (with 7952987A/saves);
+    /// MOONSHINE_SAVE_KEY: the key file. Works on a temporary copy of both.
+    #[test]
+    #[ignore]
+    fn unlock_all_on_a_real_save_tree() {
+        let src = PathBuf::from(std::env::var("MOONSHINE_SAVE_TREE").unwrap());
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path();
+        fs::create_dir_all(data.join(TITLE)).unwrap();
+        copy_tree(&src.join(TITLE).join("saves"), &data.join(TITLE).join("saves")).unwrap();
+        let k = keys::parse(&fs::read(std::env::var("MOONSHINE_SAVE_KEY").unwrap()).unwrap()).unwrap();
+        keys::store(data, &k).unwrap();
+        let title = data.join(TITLE);
+        let saves = list(&title).unwrap();
+        let first = saves.iter().find(|s| s.header.autosave).unwrap_or(&saves[0]).clone();
+        let actions = ["money", "ammo", "characters", "weapons", "clothes", "map", "completion", "trophies", "relationship"]
+            .map(String::from)
+            .to_vec();
+        let p = plan(data, &title, &first.id, actions, serde_json::json!({"keepStory": true})).unwrap();
+        let applied = apply(data, &title, &first.id, p["steps"].clone()).unwrap();
+        let failed: Vec<_> = applied.results.as_array().unwrap().iter().filter(|r| r["ok"] != true).collect();
+        assert!(failed.is_empty(), "{failed:?}");
+        let after = applied.save.unwrap();
+        assert_eq!(after.version, first.version + 1);
+        assert!(backup::list(&title).unwrap().iter().any(|b| b.reason.starts_with(EDIT_PREFIX)));
+        let summary = read(data, &title, &first.id).unwrap();
+        assert_eq!(summary["player"]["relationship"]["locked"], true);
+        assert!(summary["completion"]["overall"]["stored"].as_f64().unwrap() > 40.0);
+        copy_to_slot(data, &title, &first.id, "SARC0007").unwrap();
+        let copied = list(&title).unwrap();
+        let seven = copied.iter().find(|s| s.header.slot == "SARC0007").unwrap();
+        assert_eq!(seven.header.title, after.header.title);
+        read(data, &title, &seven.id).unwrap();
+        eprintln!("{} -> v{}, copy in {}", first.id, after.version, seven.id);
+    }
+}

@@ -5,13 +5,13 @@ use super::*;
 use crate::{Launcher, Reply, begin_operation, reply};
 use tauri::{State, async_runtime};
 
-async fn read<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Reply<T> {
+pub(super) async fn read<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Reply<T> {
     async_runtime::spawn_blocking(move || reply(work()))
         .await
         .map_err(|error| error.to_string())?
 }
 
-async fn change<T: Send + 'static>(
+pub(super) async fn change<T: Send + 'static>(
     state: State<'_, Launcher>,
     busy: &'static str,
     work: impl FnOnce() -> Result<T> + Send + 'static,

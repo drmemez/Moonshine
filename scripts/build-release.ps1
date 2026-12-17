@@ -223,6 +223,13 @@ $vcRuntime = if ($makensis) { Find-VCRuntime } else { $null }
 if ($BuildId -and $BuildId -cnotmatch ('^' + $commit.Substring(0, 12) + '-[0-9]{14}$')) {
     throw 'BuildId must match the current commit and a 14-digit UTC timestamp.'
 }
+# The save editor ships a private Python copied from this one.
+$python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $python) { throw 'Packaging requires Python 3.10+ on PATH.' }
+& $python.Source -B -c 'import sys; sys.exit(sys.version_info < (3, 10))'
+if ($LASTEXITCODE -ne 0) { throw 'Packaging requires Python 3.10+ on PATH.' }
+$editorStager = Join-Path $repo 'scripts\stage-python.py'
+
 if ($WithLinux) {
     if (-not $LinuxLauncher -or $LinuxLauncherSha256 -notmatch '^[a-f0-9]{64}$') {
         throw 'Pass -LinuxLauncher and -LinuxLauncherSha256 from the trusted native build.'
@@ -239,10 +246,6 @@ if ($WithLinux) {
     if ((Get-FileHash -LiteralPath $LinuxLauncher -Algorithm SHA256).Hash -ne $LinuxLauncherSha256) {
         throw 'Linux launcher SHA-256 mismatch.'
     }
-    $python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $python) { throw 'Packaging with -WithLinux requires Python 3.10+ on PATH.' }
-    & $python.Source -B -c 'import sys; sys.exit(sys.version_info < (3, 10))'
-    if ($LASTEXITCODE -ne 0) { throw 'Packaging with -WithLinux requires Python 3.10+ on PATH.' }
     $linuxPackager = Join-Path $repo 'linux\package.py'
     if (-not (Test-Path -LiteralPath $linuxPackager -PathType Leaf)) {
         throw "Missing Linux packaging input '$linuxPackager'."
@@ -399,7 +402,7 @@ $rootFiles = @('moonshine-runtime.exe', 'Moonshine.exe', 'LICENSE', 'README.md',
 $subfolders = @{
     'linux' = '^((setup|run|common)\.sh|README\.md)$'
     'scripts' = '^(get-runtimes|bench)\.ps1$'
-    'licenses' = '^(D3D12MA-(LICENSE|NOTICES)|VI-Ultrawide-CREDITS)\.txt$'
+    'licenses' = '^(D3D12MA-(LICENSE|NOTICES)|VI-Ultrawide-CREDITS|Save-Garage-(NOTICE|CREDITS))\.txt$'
     'shader-replace' = '^[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface|cbvs|srvs|tsrvs|tuavs)$'
 }
 $copies = [ordered]@{
@@ -415,8 +418,17 @@ $copies = [ordered]@{
     'licenses/D3D12MA-LICENSE.txt' = 'crates\larp-gpu\d3d12ma\LICENSE.txt'
     'licenses/D3D12MA-NOTICES.txt' = 'crates\larp-gpu\d3d12ma\NOTICES.txt'
     'licenses/VI-Ultrawide-CREDITS.txt' = 'crates\larp-ultrawide\CREDITS.txt'
+    'licenses/Save-Garage-NOTICE.txt' = 'third_party\save-garage\NOTICE'
+    'licenses/Save-Garage-CREDITS.txt' = 'third_party\save-garage\CREDITS.md'
 }
 
+$editorStage = Join-Path $dist ('.save-editor-' + [guid]::NewGuid().ToString('N'))
+$editorFiles = @(& $python.Source -B $editorStager $repo $editorStage)
+if ($LASTEXITCODE -ne 0 -or $editorFiles.Count -lt 100) { throw 'Staging the save editor failed.' }
+$editorSet = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+foreach ($name in $editorFiles) { [void]$editorSet.Add($name) }
+
+try {
 # A release folder where someone installed runtimes or copied personal data is in use.
 if (Test-Path -LiteralPath $release) {
     $existing = Get-Item -LiteralPath $release -Force
@@ -428,7 +440,18 @@ if (Test-Path -LiteralPath $release) {
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
             throw "Move '$($item.FullName)' out of the release folder before rebuilding."
         }
-        if ($item.PSIsContainer -and $subfolders.ContainsKey($item.Name)) {
+        if ($item.PSIsContainer -and $item.Name -eq 'save-editor') {
+            foreach ($file in Get-ChildItem -LiteralPath $item.FullName -Recurse -Force) {
+                if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                    throw "Move '$($file.FullName)' out of the release folder before rebuilding."
+                }
+                if ($file.PSIsContainer) { continue }
+                $rel = $file.FullName.Substring($item.FullName.Length + 1).Replace('\', '/')
+                if (-not $editorSet.Contains($rel)) {
+                    throw "Move '$($file.FullName)' out of the release folder before rebuilding."
+                }
+            }
+        } elseif ($item.PSIsContainer -and $subfolders.ContainsKey($item.Name)) {
             foreach ($file in Get-ChildItem -LiteralPath $item.FullName -Force) {
                 if ($item.Name -eq 'shader-replace' -and $file.PSIsContainer -and $file.Name -eq 'nvidia-od' -and
                     -not ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -450,6 +473,10 @@ if (Test-Path -LiteralPath $release) {
         }
     }
 }
+} catch {
+    if (Test-Path -LiteralPath $editorStage) { Remove-Item -LiteralPath $editorStage -Recurse -Force }
+    throw
+}
 
 try {
     New-Item -ItemType Directory -Path $payload -Force | Out-Null
@@ -464,6 +491,7 @@ try {
     if ($shaderFiles.Contains("nvidia-od/$shadowName")) {
         New-Item -ItemType Directory -Path (Join-Path $payload 'shader-replace\nvidia-od') | Out-Null
     }
+    [IO.Directory]::Move($editorStage, (Join-Path $payload 'save-editor'))
     foreach ($name in $shaderFiles.Keys) {
         Copy-Item -LiteralPath $shaderFiles[$name].FullName -Destination (Join-Path $payload "shader-replace/$name")
     }
@@ -472,7 +500,8 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = Join-Path $stage $zipName
     $entryNames = @('moonshine-runtime.exe', 'Moonshine.exe') + @($copies.Keys) +
-        @($shaderFiles.Keys | ForEach-Object { "shader-replace/$_" })
+        @($shaderFiles.Keys | ForEach-Object { "shader-replace/$_" }) +
+        @($editorFiles | ForEach-Object { "save-editor/$_" })
     $archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($entryName in $entryNames) {
@@ -521,6 +550,11 @@ try {
         if ($shaderFiles.Contains("nvidia-od/$shadowName")) {
             $deletes += 'RMDir "$INSTDIR\shader-replace\nvidia-od"'
         }
+        $editorDirs = @($editorFiles | ForEach-Object {
+            $parts = $_.Split('/')
+            for ($i = $parts.Count - 1; $i -ge 1; $i--) { 'save-editor/' + ($parts[0..($i - 1)] -join '/') }
+        }) + @('save-editor') | Sort-Object -Unique | Sort-Object { $_.Length } -Descending
+        foreach ($dir in $editorDirs) { $deletes += 'RMDir "$INSTDIR\' + $dir.Replace('/', '\') + '"' }
         Set-Content -LiteralPath $uninstallFiles -Value $deletes -Encoding ascii
         Invoke-Build $repo @{} {
             & $makensis /V2 "/DVERSION=$version" "/DPAYLOAD=$payload" "/DICON=$icon" "/DVCRUNTIME=$vcRuntime" "/DOUTFILE=$setup" "/DUNINSTALL_FILES=$uninstallFiles" $nsi
@@ -566,6 +600,7 @@ try {
     }
     Move-Item -LiteralPath $sums -Destination (Join-Path $dist 'SHA256SUMS.txt') -Force
 } finally {
+    if (Test-Path -LiteralPath $editorStage) { Remove-Item -LiteralPath $editorStage -Recurse -Force }
     $preserveBackup = (Test-Path -LiteralPath $backup) -and -not (Test-Path -LiteralPath $release)
     if ($preserveBackup) {
         Write-Warning "The previous release folder is still at '$backup'."

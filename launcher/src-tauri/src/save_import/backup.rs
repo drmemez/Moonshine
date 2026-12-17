@@ -105,7 +105,7 @@ fn prune(title: &Path, now: Duration, protected: &str) -> Result<()> {
         .into_iter()
         .filter(|b| b.id.starts_with(PREFIX))
         .skip(KEEP)
-        .filter(|b| b.reason == manual)
+        .filter(|b| b.reason == manual || b.reason.starts_with(EDIT_PREFIX))
     {
         let stamp = Duration::from_nanos(timestamp(&backup.id).unwrap());
         if backup.id == protected || now.saturating_sub(stamp) < DAY {

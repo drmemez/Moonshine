@@ -1,0 +1,405 @@
+"""Moonshine's save editor bridge: one JSON request on stdin, one JSON reply on stdout.
+
+It drives the Save Garage engine (engine/, GPL-3.0, see NOTICE) on a decrypted save (JSAV) that Moonshine
+wrote to a temporary file. It never sees the save key and never writes anywhere but the output path it is given.
+
+  {"op": "hello"}
+  {"op": "read", "jsav": path}
+  {"op": "catalog"}
+  {"op": "plan", "jsav": path, "actions": [name, ...], "options": {...}}
+  {"op": "apply", "jsav": path, "out": path, "steps": [{"label": text, "edits": {...}}, ...]}
+
+apply runs the steps one after another; a step the engine refuses is skipped with its reason and the others go
+on. Character swapping (charLooks, npcDress, mmChar, lookPiercings) is refused outright.
+"""
+import json
+import sys
+import traceback
+
+ENGINE = sys.argv[1] if len(sys.argv) > 1 else None
+if ENGINE:
+    sys.path.insert(0, ENGINE)
+
+REFUSED_KEYS = {'charLooks', 'npcDress', 'mmChar', 'lookPiercings'}
+WHO = ('lucia', 'jason')
+
+
+def _safe(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except Exception as e:                       # one unreadable part must not hide the rest of the save
+        return {'problem': getattr(e, 'code', None) or type(e).__name__, 'detail': str(e)[:200]}
+
+
+def _error(e):
+    return {'code': getattr(e, 'code', None) or str(e).split(':', 1)[0][:60] or type(e).__name__,
+            'detail': (getattr(e, 'detail', None) or str(e))[:400],
+            'part': getattr(e, 'part', None), 'field': getattr(e, 'field', None)}
+
+
+def _load(path):
+    with open(path, 'rb') as f:
+        return f.read()
+
+
+# ---------------------------------------------------------------- read
+def _money(b):
+    import money
+    rows = money.scan(b)['items']
+    out = []
+    for r in rows:
+        if r['kind'] == 'other':
+            continue
+        out.append({k: r.get(k) for k in ('inv', 'idx', 'kind', 'value', 'max', 'maxStacks', 'experimental', 'empty',
+                                          'tier', 'stuck', 'tested')} | {'who': WHO[r['inv']] if r['inv'] < 2 else None})
+    return out
+
+
+def _ammo(b):
+    import money
+    import savedit
+    rows = savedit.ammo(savedit.section(b, money.SEC_INV))
+    return [{'inv': a['inv'], 'idx': a['idx'], 'who': WHO[a['inv']] if a['inv'] < 2 else None, 'type': a['type'],
+             'label': a['label'], 'value': a['value'], 'max': a['max']} for a in rows]
+
+
+def _consumables(b):
+    import consumables
+    r = consumables.read(b)
+    return [{'who': c['key'], 'problem': c.get('problem'),
+             'items': [{k: x.get(k) for k in ('id', 'label', 'value', 'max', 'state', 'experimental')}
+                       for x in c.get('consumables', [])]} for c in r['characters']]
+
+
+def _missing_ammo(b):
+    import ammo
+    r = ammo.read(b)
+    return [{'who': c['key'], 'problem': c.get('problem'),
+             'missing': [{k: x.get(k) for k in ('id', 'label', 'full')} for x in c.get('missing', [])]}
+            for c in r['characters']]
+
+
+def _guns(b):
+    import guns
+    r = guns.read(b)
+    keep = ('id', 'label', 'kind', 'type', 'experimental', 'gunLabel')
+
+    def rows(xs):
+        return [{k: x.get(k) for k in keep if x.get(k) is not None} for x in xs or []]
+    chars = [{'who': c['key'], 'problem': c.get('problem'), 'offered': rows(c.get('offered')),
+              'owned': rows(c.get('owned')), 'experimental': rows(c.get('experimental')),
+              'legendary': rows(c.get('legendary')), 'copyable': rows(c.get('copyable')),
+              'items': c.get('items'), 'itemsFree': c.get('itemsFree')} for c in r['characters']]
+    st = r.get('standout') or {}
+    return {'characters': chars, 'standout': rows(st.get('weapons'))}
+
+
+def _wardrobe(b):
+    import items
+    import outfits
+    status = items.clothing_status(b)
+    o = outfits.read(b)
+    return {'clothing': status,
+            'outfits': [{'who': c['key'], 'problem': c.get('problem'), 'free': c.get('free'),
+                         'outfits': [{'id': x['id'], 'name': x['name'], 'state': x.get('state'),
+                                      'tested': x.get('tested')} for x in c.get('outfits', [])]}
+                        for c in o['characters']]}
+
+
+def _garage(b):
+    import garage
+    g = garage.read(b)
+    owned = [{k: v.get(k) for k in ('model', 'label', 'where', 'storage', 'owner', 'guid', 'modded', 'key', 'spot')}
+             for v in g.get('vehicles', [])]
+    cat = [{k: c.get(k) for k in ('model', 'label', 'class', 'tag', 'edition', 'owned', 'crashWarn', 'crashWarnCall',
+                                    'slotCar', 'callable', 'reason')} for c in g.get('catalogue', [])]
+    props = [{k: p.get(k) for k in ('id', 'kind', 'label', 'owned', 'experimental', 'inGame', 'storyGiven', 'sold')}
+             for p in g.get('properties', [])]
+    return {'vehicles': owned, 'catalogue': cat, 'properties': props, 'maxVehicles': g.get('maxVehicles'),
+            'freeSpots': g.get('freeSpots'), 'spots': len(g.get('spots') or []), 'problem': g.get('problem'),
+            'upgrades': (g.get('upgrades') or {}).get('items')}
+
+
+def _map(b):
+    import fog
+    import radio
+    import newsapp
+    import phonecontacts
+    import teleport
+    out = {'fog': _safe(fog.read, b), 'radio': _safe(radio.read, b), 'news': _safe(newsapp.read, b),
+           'contacts': _safe(phonecontacts.read, b)}
+    t = _safe(teleport.read, b)
+    if isinstance(t, dict) and 'spots' in t:
+        t = {'spots': [{k: s.get(k) for k in ('id', 'area', 'label', 'what')} for s in t['spots']],
+             'area': t.get('area'), 'nearest': (t.get('nearest') or {}).get('label'), 'problem': t.get('problem')}
+    out['teleport'] = t
+    f = out['fog']
+    if isinstance(f, dict):
+        out['fog'] = {k: f.get(k) for k in ('revealed', 'known', 'total', 'namedRegions', 'problem', 'regions', 'visited')
+                      if not isinstance(f.get(k), list) or k == 'namedRegions'}
+        if isinstance(out['fog'].get('namedRegions'), list):
+            out['fog']['namedRegions'] = len(out['fog']['namedRegions'])
+    return out
+
+
+def _completion(b):
+    import checklist
+    ck = checklist.read(b)
+    lines = [{k: l.get(k) for k in ('key', 'label', 'section', 'value', 'of', 'percent', 'unit', 'done', 'module', 'weight')}
+             for l in ck['lines']]
+    return {'overall': ck.get('overall'), 'lines': lines}
+
+
+def _trophies(b):
+    import trophydata
+    r = trophydata.read(b)
+    rows = r if isinstance(r, list) else r.get('trophies', [])
+    return [{k: t.get(k) for k in ('id', 'name', 'grade', 'hidden', 'settable', 'state', 'reason')} for t in rows]
+
+
+def _stats(b):
+    import money
+    import savedit
+    return [{k: s[k] for k in ('id', 'category', 'label', 'help', 'risk', 'unit', 'entries', 'max')}
+            for s in savedit.featured(savedit.section(b, money.SEC_STAT))]
+
+
+def _story(b):
+    import missions
+    import storyblock
+    m = missions.read(b)
+    sb = _safe(storyblock.read, b)
+    left = [{'title': x['title'], 'chapter': x['chapter'], 'kind': x.get('kind')}
+            for x in (sb.get('missions') or []) if not x.get('done')] if isinstance(sb, dict) else []
+    return {'missions': [{k: x.get(k) for k in ('id', 'title', 'chapter', 'order', 'optional', 'done')}
+                         for x in m['missions']],
+            'chapters': m.get('chapters'), 'heldBack': left}
+
+
+def read(b):
+    import player
+    import levels
+    import growth
+    import world
+    return {
+        'money': _safe(_money, b),
+        'player': _safe(player.read, b),
+        'levels': _safe(levels.read, b),
+        'growth': _safe(growth.read, b),
+        'world': _safe(world.read, b),
+        'ammo': _safe(_ammo, b),
+        'missingAmmo': _safe(_missing_ammo, b),
+        'consumables': _safe(_consumables, b),
+        'guns': _safe(_guns, b),
+        'wardrobe': _safe(_wardrobe, b),
+        'garage': _safe(_garage, b),
+        'map': _safe(_map, b),
+        'completion': _safe(_completion, b),
+        'trophies': _safe(_trophies, b),
+        'stats': _safe(_stats, b),
+        'story': _safe(_story, b),
+    }
+
+
+def catalog():
+    import items
+    c = items.catalog()
+    who = {'L': ['lucia'], 'J': ['jason'], 'LJ': ['lucia', 'jason']}
+    out = []
+    for e in c['items']:
+        if 'itemdb' in e['tg'] or 'anycamo' in e['tg'] or e['k'] in ('attachment', 'camo', 'finish', 'weapon_kit'):
+            continue
+        lab = c['labels'].get(e['id'])
+        name = e.get('t') or (lab[0] if lab else None) or e.get('n') or e['id']
+        out.append({'id': e['id'], 'kind': e['k'], 'cat': e.get('cat'), 'who': who.get(e.get('c'), []),
+                    'name': name, 'story': 'story' in e['tg'], 'edited': 'edited' in e['tg'] and 'game' not in e['tg']})
+    return {'items': out}
+
+
+# ---------------------------------------------------------------- one-tap plans
+def _pending(b):
+    import storyblock
+    try:
+        return {w: {'%08x' % h for h in s} for w, s in storyblock.pending(b).items()}
+    except Exception:
+        return {w: set() for w in WHO}
+
+
+def plan(b, actions, options):
+    """The steps each one-tap action stands for, worked out from this save. Each step is applied on its own."""
+    import money
+    import savedit
+    import items
+    import guns as gunsmod
+    keep_story = options.get('keepStory', True)
+    pend = _pending(b) if keep_story else {w: set() for w in WHO}
+    steps = []
+
+    def add(action, label, edits):
+        steps.append({'action': action, 'label': label, 'edits': edits})
+
+    for a in actions:
+        if a == 'money':
+            ch = []
+            for r in money.scan(b)['items']:
+                if r['kind'] in ('bank', 'savings', 'cash', 'stash') and r.get('max') is not None:
+                    top = r.get('maxStacks', r['max']) if options.get('moneyStacks') and r['kind'] == 'bank' else r['max']
+                    if r['value'] < top:
+                        ch.append({'inv': r['inv'], 'idx': r['idx'], 'value': r['value'], 'newValue': top,
+                                   **({'stacks': True} if options.get('moneyStacks') and r['kind'] == 'bank' else {})})
+            add(a, 'Money to the most the game allows', {'money': ch})
+        elif a == 'ammo':
+            rows = savedit.ammo(savedit.section(b, money.SEC_INV))
+            add(a, 'Fill every ammo type carried', {'ammo': [{'inv': r['inv'], 'idx': r['idx'], 'value': r['value'],
+                                                              'newValue': r['max']} for r in rows if r['value'] < r['max']]})
+            add(a, 'Add missing ammo types', {'missingAmmo': {w: 'all' for w in WHO}})
+            add(a, 'Fill pocket items', {'consumables': {w: 'all' for w in WHO}})
+        elif a == 'characters':
+            caps = ('healthmax', 'staminamax', 'meleestaminamax', 'specialabilitymax')
+            add(a, 'Health, stamina and focus bars to full', {'world': {'growth': {w: {c: 100 for c in caps} for w in WHO}}})
+            add(a, 'Strength, cardio and focus levels to the top', {'world': {'levels': {
+                'lucia': {'muscle': 4, 'cardio': 3, 'focus': 3}, 'jason': {'muscle': 3, 'cardio': 3, 'focus': 3}}}})
+            add(a, 'Skills to 99 and special meter full', {'world': {w: {'skills': 99, 'meter': 'full'} for w in WHO}})
+            add(a, 'Health to full', {'world': {'health': 250}})
+            add(a, 'Armour to full', {'world': {'armour': 'full'}})
+        elif a == 'weapons':
+            r = gunsmod.read(b)
+            pick = {}
+            for c in r['characters']:
+                ids = [g['id'] for g in c.get('offered') or [] if g['id'] not in pend[c['key']]]
+                if ids:
+                    pick[c['key']] = ids
+            add(a, 'Every weapon for both characters', {'guns': pick})
+            add(a, 'Make owned weapon variants usable', {'fixVariants': True})
+        elif a == 'clothes':
+            for w in WHO:
+                ids = [i for i in items.clothing_ids(w, story=not keep_story, watches=False) if i not in pend[w]]
+                add(a, 'Every outfit piece for %s' % w.title(), {'items': {'add': [{'owner': w, 'item': i} for i in ids]}})
+            add(a, 'Saved outfits for both', {'outfits': {w: 'all' for w in WHO}})
+        elif a == 'map':
+            add(a, 'Reveal the whole map', {'world': {'fog': 'known'}})
+            add(a, 'Unlock every radio station and track', {'world': {'radio': {'unlock': 'all', 'vault': True}}})
+            add(a, 'Mark the news read', {'world': {'news': {'read': 'all'}}})
+        elif a == 'completion':
+            parts = [
+                ('Collectibles', {'collectibles': {'categories': 'all', 'card_items': 'give', 'card_character': 'lucia',
+                                                   'watch_items': 'skip'}}),
+                ('Challenges', {'challenges': {'categories': 'all'}}),
+                ('Gym memberships', {'gyms': {'gyms': 'all'}}),
+                ('Basketball hoops', {'hoops': {'hoops': 'all'}}),
+                ('Robberies', {'robberies': {'lines': 'all'}}),
+                ('Fencing', {'fencing': {'lines': 'all', 'character': 'jason'}}),
+                ('Activities', {'activities2': {'lines': 'all', 'level': 'full', 'unverified_ok': True}}),
+                ('Places discovered', {'discovery': {'categories': 'all'}}),
+                ('Compendium', {'compendium': {'groups': ['animals', 'weapons', 'vehicles'], 'unverified_ok': True}}),
+                ('Vehicles studied', {'vehicles': {'count': 'all'}}),
+                ('Gang operations', {'gangs': {'counter_only': True}}),
+                ('Optional tasks', {'tasks': {'counter_only': True}}),
+                ('Shooting range rewards', {'rangeRewards': {'experimental': True, 'give': 'all'}}),
+            ]
+            for label, c in parts:
+                add(a, label, {'completion': c})
+            add(a, 'Stunt jumps, base jumps and flights', {'stunts': ['jumps', 'base', 'bridges']})
+        elif a == 'trophies':
+            add(a, 'Every profile award', {'completion': {'awards': {'awards': 'all'}}})
+            add(a, 'Every cheat', {'completion': {'cheats': {'cheats': 'all', 'story_flag': bool(options.get('cheatsEarly'))}}})
+        elif a == 'relationship':
+            add(a, 'Relationship to the top and locked there', {'relationshipLock': True})
+        else:
+            raise ValueError('unknown action %r' % a)
+    return {'steps': steps, 'heldBack': {w: len(pend[w]) for w in WHO}}
+
+
+# ---------------------------------------------------------------- relationship lock (Moonshine's own edit)
+def relationship_lock(b, lock):
+    """Lock: the relationship to its story cap, the top level, and the story's lock flag on, so nothing in play lowers
+    it. Unlock: the flag off. The value written is never above the cap the save itself holds."""
+    import featurelib as fl
+    import player
+    s = fl.Save(b)
+    t = s.text(player.CHAR)
+    root = player._root(t)
+    rel, _ = player._relationship(t, root)
+    targets = [(player.K_REL_LOCKED, b'true' if rel['locked'] else b'false', b'true' if lock else b'false'),
+               (player.K_REL_OFF, b'true' if rel['disabled'] else b'false', b'false' if lock else None)]
+    if lock:
+        targets += [(player.K_REL, b'%d' % rel['value'], b'%d' % rel['cap']),
+                    (player.K_REL_LEVEL, b'%d' % rel['level'], b'%d' % player.REL_FORCE_LEVEL)]
+    spans = []
+    for k, old, new in targets:
+        ks, ke = root[k]
+        if t[ks:ke] != old:
+            raise fl.FeatureError('verify_failed')
+        if new is not None and new != old:
+            spans.append((ks, ke, new))
+    for ks, ke, new in sorted(spans, key=lambda x: -x[0]):
+        t = t[:ks] + new + t[ke:]
+    if not spans:
+        return b, []
+    s.set_text(player.CHAR, t)
+    out = s.build()
+    back = player.read(out)['relationship']
+    if back['locked'] != lock or (lock and back['value'] != rel['cap']):
+        raise fl.FeatureError('verify_failed')
+    return out, [{'what': 'world', 'label': 'Relationship locked' if lock else 'Relationship unlocked',
+                  'from': rel['value'], 'to': back['value']}]
+
+
+def apply(b, steps):
+    import savedit
+    results = []
+    for st in steps:
+        edits = dict(st.get('edits') or {})
+        label = st.get('label') or ''
+        bad = REFUSED_KEYS & set(edits)
+        if bad:
+            results.append({'label': label, 'ok': False, 'error': {'code': 'not_offered', 'detail': ', '.join(sorted(bad))}})
+            continue
+        try:
+            log = []
+            if 'stunts' in edits:
+                import money
+                edits['stats'] = (edits.get('stats') or []) + list(
+                    savedit.stunt_edits(savedit.section(b, money.SEC_STAT), edits.pop('stunts')))
+            if 'relationshipLock' in edits:
+                b, more = relationship_lock(b, bool(edits.pop('relationshipLock')))
+                log += more
+            if edits:
+                b, more = savedit.apply(b, edits)
+                log += more
+            results.append({'label': label, 'ok': True, 'changes': len(log),
+                            'log': [{k: x.get(k) for k in ('what', 'label', 'from', 'to') if x.get(k) is not None}
+                                    for x in log[:200]]})
+        except Exception as e:
+            results.append({'label': label, 'ok': False, 'error': _error(e)})
+    return b, results
+
+
+def main():
+    req = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+    op = req.get('op')
+    if op == 'hello':
+        return {'python': '%d.%d.%d' % sys.version_info[:3], 'engine': ENGINE is not None}
+    if op == 'catalog':
+        return catalog()
+    b = _load(req['jsav'])
+    if op == 'read':
+        return read(b)
+    if op == 'plan':
+        return plan(b, req.get('actions') or [], req.get('options') or {})
+    if op == 'apply':
+        out, results = apply(b, req.get('steps') or [])
+        changed = out != b
+        if changed:
+            with open(req['out'], 'wb') as f:
+                f.write(out)
+        return {'changed': changed, 'results': results, 'size': len(out)}
+    raise ValueError('unknown op %r' % op)
+
+
+if __name__ == '__main__':
+    try:
+        reply = {'ok': True, 'result': main()}
+    except Exception as e:
+        reply = {'ok': False, 'error': _error(e), 'trace': traceback.format_exc()[-2000:]}
+    sys.stdout.buffer.write(json.dumps(reply, default=str, ensure_ascii=False).encode('utf-8'))

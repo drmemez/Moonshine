@@ -21,10 +21,12 @@ use serde::{Deserialize, Serialize};
 
 mod backup;
 pub(crate) mod commands;
+pub(crate) mod editor;
 mod profiles;
 pub(crate) use backup::before_update;
 
 const IMPORT_BUSY: &str = "Stop the current operation before importing saves.";
+const EDIT_PREFIX: &str = "Before editing ";
 const SAVE_BUSY: &str = "Stop the current operation before changing saves.";
 
 enum Reason {
@@ -33,6 +35,7 @@ enum Reason {
     Restore,
     Update(String),
     Removed(String),
+    Edit(String),
 }
 
 impl Reason {
@@ -43,6 +46,7 @@ impl Reason {
             Self::Restore => "Before restore".into(),
             Self::Update(version) => format!("Before update to v{version}"),
             Self::Removed(profile) => format!("Removed profile {profile}"),
+            Self::Edit(slot) => format!("{EDIT_PREFIX}{slot}"),
         }
     }
 

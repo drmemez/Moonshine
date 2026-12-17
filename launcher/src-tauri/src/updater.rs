@@ -508,6 +508,35 @@ fn update_shader_name(name: &str) -> bool {
 
 /// Relative path allowed to be extracted from a Moonshine release archive.
 /// Never touches `data/`, `cache/`, runtime DLL folders, `launcher-config.json`, or game files.
+/// The save editor's bridge, engine and (on Windows) its private Python.
+fn save_editor_entry(path: &Path) -> bool {
+    let parts: Vec<&str> = match path.iter().map(|p| p.to_str()).collect::<Option<Vec<_>>>() {
+        Some(p) => p,
+        None => return false,
+    };
+    let plain = |s: &str| {
+        !s.is_empty()
+            && !s.starts_with('.')
+            && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+    };
+    if !parts.iter().all(|p| plain(p)) {
+        return false;
+    }
+    match parts.as_slice() {
+        ["save-editor", "bridge.py"] => true,
+        ["save-editor", "engine", name] => name.ends_with(".py") || *name == "bodysliders.json",
+        ["save-editor", "ui", "map", "ground.bin.gz"] => true,
+        ["save-editor", "python", name] => {
+            name.ends_with(".dll") || name.ends_with("._pth") || matches!(*name, "python.exe" | "LICENSE.txt")
+        }
+        ["save-editor", "python", "DLLs", name] => name.ends_with(".pyd"),
+        ["save-editor", "python", "Lib", rest @ ..] => {
+            !rest.is_empty() && rest.len() <= 4 && rest.last().is_some_and(|n| n.ends_with(".py"))
+        }
+        _ => false,
+    }
+}
+
 fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
     let normalized = raw.replace('\\', "/");
     let trimmed = normalized.trim_start_matches("./");
@@ -544,7 +573,9 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
         }
         ("licenses", Some(file)) if iter.next().is_none() && matches!(
             file.as_os_str().to_str()?, "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt" | "VI-Ultrawide-CREDITS.txt"
+                | "Save-Garage-NOTICE.txt" | "Save-Garage-CREDITS.txt"
         ) => Some(clean),
+        ("save-editor", Some(_)) => save_editor_entry(&clean).then_some(clean),
         ("shader-replace", Some(file)) => {
             let name = file.as_os_str().to_str()?;
             if name == "nvidia-od" {
@@ -1454,5 +1485,32 @@ mod tests {
         ));
         assert!(!allowed_update_url("http://github.com/skuza-oss/vodka"));
         assert!(!allowed_update_url("https://evil.example.com/moonshine-win64.zip"));
+    }
+}
+
+#[test]
+fn save_editor_files_are_the_only_ones_allowed_in_its_folder() {
+    for ok in [
+        "save-editor/bridge.py",
+        "save-editor/engine/savedit.py",
+        "save-editor/engine/bodysliders.json",
+        "save-editor/ui/map/ground.bin.gz",
+        "save-editor/python/python.exe",
+        "save-editor/python/python313._pth",
+        "save-editor/python/DLLs/_uuid.pyd",
+        "save-editor/python/Lib/encodings/utf_8.py",
+        "licenses/Save-Garage-NOTICE.txt",
+    ] {
+        assert!(allowed_release_entry(ok).is_some(), "{ok}");
+    }
+    for bad in [
+        "save-editor/engine/run.bat",
+        "save-editor/python/Lib/site-packages/evil.pth",
+        "save-editor/python/evil.exe",
+        "save-editor/../Moonshine.exe",
+        "save-editor/engine/.hidden.py",
+        "save-editor/notes.txt",
+    ] {
+        assert!(allowed_release_entry(bad).is_none(), "{bad}");
     }
 }

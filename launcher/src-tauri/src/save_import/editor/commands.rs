@@ -1,0 +1,94 @@
+use super::*;
+use crate::Launcher;
+use crate::save_import::commands::{change, read};
+use tauri::State;
+
+fn title(data_dir: &Path) -> Result<PathBuf> {
+    Ok(crate::config::data_dir(data_dir)?.join(TITLE))
+}
+
+fn root(data_dir: &Path) -> Result<PathBuf> {
+    crate::config::data_dir(data_dir)
+}
+
+#[tauri::command]
+pub(crate) async fn save_editor_status(data_dir: PathBuf) -> crate::Reply<Status> {
+    read(move || status(&root(&data_dir)?)).await
+}
+
+#[tauri::command]
+pub(crate) async fn save_editor_fetch_key(data_dir: PathBuf) -> crate::Reply<()> {
+    read(move || {
+        let keys = keys::fetch()?;
+        keys::store(&root(&data_dir)?, &keys)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn save_editor_load_key(data_dir: PathBuf, path: PathBuf) -> crate::Reply<()> {
+    read(move || {
+        let meta = fs::metadata(&path)?;
+        ensure!(meta.len() <= 256 * 1024, "That file is too big to be the save key file.");
+        let keys = keys::parse(&fs::read(&path)?)?;
+        keys::store(&root(&data_dir)?, &keys)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn save_editor_forget_key(data_dir: PathBuf) -> crate::Reply<()> {
+    read(move || keys::remove(&root(&data_dir)?)).await
+}
+
+#[tauri::command]
+pub(crate) async fn list_editable_saves(data_dir: PathBuf) -> crate::Reply<Vec<EditableSave>> {
+    read(move || list(&title(&data_dir)?)).await
+}
+
+#[tauri::command]
+pub(crate) async fn read_save_for_edit(data_dir: PathBuf, id: String) -> crate::Reply<serde_json::Value> {
+    read(move || super::read(&root(&data_dir)?, &title(&data_dir)?, &id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn save_editor_catalog(data_dir: PathBuf) -> crate::Reply<serde_json::Value> {
+    read(move || engine::Engine::locate(&root(&data_dir)?)?.call(serde_json::json!({"op": "catalog"}))).await
+}
+
+#[tauri::command]
+pub(crate) async fn plan_save_edits(
+    data_dir: PathBuf,
+    id: String,
+    actions: Vec<String>,
+    options: serde_json::Value,
+) -> crate::Reply<serde_json::Value> {
+    read(move || plan(&root(&data_dir)?, &title(&data_dir)?, &id, actions, options)).await
+}
+
+#[tauri::command]
+pub(crate) async fn apply_save_edits(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    id: String,
+    steps: serde_json::Value,
+) -> crate::Reply<Applied> {
+    change(state, EDIT_BUSY, move || apply(&root(&data_dir)?, &title(&data_dir)?, &id, steps)).await
+}
+
+#[tauri::command]
+pub(crate) async fn copy_save_to_slot(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    id: String,
+    target: String,
+) -> crate::Reply<Vec<EditableSave>> {
+    change(state, EDIT_BUSY, move || {
+        let title = title(&data_dir)?;
+        copy_to_slot(&root(&data_dir)?, &title, &id, &target)?;
+        list(&title)
+    })
+    .await
+}
+
+const EDIT_BUSY: &str = "Close the game before editing saves.";
