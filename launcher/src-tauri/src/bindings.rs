@@ -164,7 +164,7 @@ impl Default for Bindings {
             ("RT", &["Mouse1"][..]),
             ("LT", &["Mouse2"][..]),
             ("A", &["Shift", "Enter"][..]),
-            ("B", &["R", "Backspace"][..]),
+            ("B", &["R", "Delete"][..]),
             ("X", &["Space", "X"][..]),
             ("Y", &["F"][..]),
             ("LB", &["Tab"][..]),
@@ -1116,7 +1116,7 @@ mod tests {
         assert!(parse(&stock).unwrap().auto_pad_layout);
         assert!(!parse(&format!("{stock}\nAutoPadLayout = 0")).unwrap().auto_pad_layout);
         for custom in [
-            legacy.replace("B = R, Backspace", "B = C, Backspace"),
+            legacy.replace("B = R, Delete", "B = C, Delete"),
             legacy.replace("LS = Ctrl", "LS = none"),
             legacy.replace("MoveUp = W", "MoveUp = Z"),
             legacy.replace("SwitchShoulder = X", "SwitchShoulder = Z"),

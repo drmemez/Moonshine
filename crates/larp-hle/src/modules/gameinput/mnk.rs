@@ -454,7 +454,7 @@ pub(crate) const CONTROLS: &[ControlMeta] = &[
     ControlMeta { key: "RT", aliases: &[], label: "Shoot / Right Trigger", about: "Hold O for half RT. Add Alt (RightStickMouse) outside paired prompts or in vehicles. Top-row 9/0 lower/raise. Release O to reset. Free keys only.", default_text: "Mouse1" },
     ControlMeta { key: "LT", aliases: &[], label: "Aim / Left Trigger", about: "Hold U for half LT. Add Alt (RightStickMouse) outside paired prompts or in vehicles. Top-row 7/8 lower/raise. Release U to reset. Free keys only.", default_text: "Mouse2" },
     ControlMeta { key: "A", aliases: &[], label: "Sprint / Confirm (A)", about: "Xbox A button: sprint/run, swim faster, confirm in menus (Shift + Enter by default).", default_text: "Shift, Enter" },
-    ControlMeta { key: "B", aliases: &[], label: "Reload / Cancel (B)", about: "Xbox B button (reload, cancel/back).", default_text: "R, Backspace" },
+    ControlMeta { key: "B", aliases: &[], label: "Reload / Cancel (B)", about: "Xbox B button (reload, cancel/back).", default_text: "R, Delete" },
     ControlMeta { key: "X", aliases: &[], label: "Jump / Melee (X)", about: "Xbox X button (jump, climb, boat jump, Auto Drive, Camera 1/2/3 on Hold Down, drive-by weapon switch).", default_text: "Space, X" },
     ControlMeta { key: "Y", aliases: &[], label: "Enter / Exit Vehicle (Y)", about: "Xbox Y button.", default_text: "F" },
     ControlMeta { key: "LB", aliases: &[], label: "Weapon Wheel / Loadout (LB)", about: "Xbox Left Bumper.", default_text: "Tab" },
@@ -538,7 +538,7 @@ SprintMode = tap
 RT = Mouse1
 LT = Mouse2
 A = Shift, Enter
-B = R, Backspace
+B = R, Delete
 X = Space, X
 Y = F
 LB = Tab
@@ -3245,7 +3245,7 @@ mod tests {
         assert!(parse(&stock).unwrap().auto_pad_layout);
         assert!(!parse(&format!("{stock}\nAutoPadLayout = 0")).unwrap().auto_pad_layout);
         for custom in [
-            legacy.replace("B = R, Backspace", "B = C, Backspace"),
+            legacy.replace("B = R, Delete", "B = C, Delete"),
             legacy.replace("LS = Ctrl", "LS = none"),
             legacy.replace("MoveUp = W", "MoveUp = Z"),
             legacy.replace("SwitchShoulder = X", "SwitchShoulder = Z"),

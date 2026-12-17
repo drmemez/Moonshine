@@ -388,7 +388,7 @@ In the game's menus:
 | Change a slider or a list of choices | Drag sideways with the left button, Shift + wheel, or tilt the wheel |
 | Scroll a list | Wheel |
 | Accept | Left click or Enter |
-| Back | Esc, Backspace or right click |
+| Back | Esc, Delete or right click |
 | Map | P; drag to pan, wheel to zoom |
 
 **Controllers.** Xbox controllers work as they are. The DualSense, DualSense Edge and both DualShock 4
