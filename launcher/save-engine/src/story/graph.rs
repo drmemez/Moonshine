@@ -22,6 +22,10 @@ const TAG_WHILE: (&str, &str) = ("16262cbf", "7bf6dc5f");
 const TAG_SET: (&str, &str) = ("16262cbf", "6e4a88bf");
 const NEED: (&str, &str) = ("b9d2406c", "ced85689");
 const GUID: (&str, &str) = ("b35dbac1", "f22c0512");
+/// Steps that set a playable character's schedule: which character, and the schedule.
+const SCHEDULE_STEP: u64 = 0x8b17_2459_2757_5616;
+const SCHEDULE_WHO: (&str, &str) = ("16262cbf", "4f31c2d3");
+const SCHEDULE_WHAT: (&str, &str) = ("16262cbf", "a2f96997");
 /// Steps that unlock content; the save lists every one that has run.
 const UNLOCK: u32 = 0x5877_65de;
 
@@ -70,6 +74,8 @@ pub struct Graph {
     pub tag_set: HashMap<u32, u32>,
     pub guid: HashMap<u32, String>,
     pub content: HashMap<u32, Content>,
+    /// (step, character, schedule) for each step that makes a character playable.
+    pub schedules: Vec<(u32, u32, u32)>,
     /// The step a new game starts from.
     pub start: u32,
     waits: HashSet<u64>,
@@ -159,6 +165,12 @@ impl Graph {
             })
             .collect();
         let content = guid.iter().filter_map(|(&n, g)| Some((n, *by_guid.get(g)?))).collect();
+        let what: HashMap<u32, u32> = column(props, SCHEDULE_WHAT).filter_map(|(k, v)| Some((k, hex32(v)?))).collect();
+        let mut schedules: Vec<(u32, u32, u32)> = column(props, SCHEDULE_WHO)
+            .filter(|(k, _)| nodes.get(k).is_some_and(|n: &Node| n.kind == SCHEDULE_STEP))
+            .filter_map(|(k, v)| Some((k, hex32(v)?, *what.get(&k)?)))
+            .collect();
+        schedules.sort_unstable();
         let start = root["671d4ee2"]
             .as_u64()
             .and_then(|n| u32::try_from(n).ok())
@@ -173,6 +185,7 @@ impl Graph {
             tag_set,
             guid,
             content,
+            schedules,
             start,
             waits: WAITS.into_iter().collect(),
             waits_gated: WAITS_WHEN_GATED.into_iter().collect(),

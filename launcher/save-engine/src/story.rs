@@ -101,6 +101,9 @@ pub struct Story {
     chapter_done: Vec<(u32, u32)>,
     /// Content name -> where it starts in the world.
     starts: HashMap<u32, [f32; 3]>,
+    /// (content the step follows, character, schedule) in story order; no content
+    /// means a new game already has it.
+    schedules: Vec<(Option<u32>, u32, u32)>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -156,6 +159,23 @@ fn nested(c: &Ciphers, game: &Path, archive: &str, chain: u64, file: u64) -> Res
 /// Where each mission and activity starts in the world, from the game's table
 /// of them: 16-byte aligned records holding the content's name twice, its
 /// kind, and its start as three floats 32 bytes in.
+/// The nearest content step `step` follows, if any.
+fn content_before(g: &Graph, step: u32) -> Option<u32> {
+    let mut queue = std::collections::VecDeque::from([step]);
+    let mut seen = HashSet::from([step]);
+    while let Some(x) = queue.pop_front() {
+        for &(p, _) in g.preds.get(&x).into_iter().flatten() {
+            if g.content.contains_key(&p) {
+                return Some(p);
+            }
+            if seen.insert(p) {
+                queue.push_back(p);
+            }
+        }
+    }
+    None
+}
+
 fn read_starts(raw: &[u8], g: &Graph) -> HashMap<u32, [f32; 3]> {
     let kinds: HashMap<u32, u32> = g.content.values().map(|c| (c.name, c.kind)).collect();
     let word = |at: usize| u32::from_le_bytes(raw[at..at + 4].try_into().unwrap());
@@ -200,7 +220,8 @@ impl Story {
             (1..=9).map(|n| (joaat(format!("flowchapter{n}").as_bytes()), n)).collect();
         let chapter_done: Vec<(u32, u32)> =
             (1..=9).map(|n| (joaat(format!("flowchapter{n}complete").as_bytes()), n)).collect();
-        let mut story = Self { graph, text, missions: Vec::new(), chapter_tags, chapter_done, starts: HashMap::new() };
+        let schedules = graph.schedules.iter().map(|&(step, who, what)| (content_before(&graph, step), who, what)).collect();
+        let mut story = Self { graph, text, missions: Vec::new(), chapter_tags, chapter_done, starts: HashMap::new(), schedules };
         story.missions = story.catalog()?;
         ensure!(!story.missions.is_empty(), "No story missions were found in the game files.");
         Ok(story)
@@ -346,6 +367,44 @@ impl Story {
     /// someone, earn some cash, pick up a gun), as the game does once the
     /// story moves past them. A task that leads on to a mission from the
     /// target onwards stays open, since that mission may need it.
+    /// Which characters are playable, and on what schedule, after the missions
+    /// passed in `list`, the way the game's own schedule steps leave them.
+    /// Characters no step names are left as the save has them.
+    fn set_characters(&self, save: &mut Jsav, st: &State, list: &[(u32, u32)]) -> Result<()> {
+        let Some(now) = save.schedules()? else { return Ok(()) };
+        let passed = |x: u32| {
+            st.finished.contains(&x)
+                || st.passed.iter().any(|(n, _)| *n == x)
+                || self.graph.content.get(&x).is_some_and(|c| list.iter().any(|(id, f)| *id == c.name && f & 1 != 0))
+        };
+        let order = |x: Option<u32>| x.map_or(0, |x| self.missions.iter().position(|m| m.nodes.contains(&x)).map_or(usize::MAX, |i| i + 1));
+        let mut steps: Vec<&(Option<u32>, u32, u32)> = self.schedules.iter().collect();
+        steps.sort_by_key(|(after, ..)| order(*after));
+        let known: HashSet<u32> = steps.iter().map(|(_, who, _)| *who).collect();
+        let mut want: Vec<(u32, u32)> = Vec::new();
+        for &&(after, who, what) in &steps {
+            if after.is_none_or(passed) {
+                match want.iter_mut().find(|(w, _)| *w == who) {
+                    Some(e) => e.1 = what,
+                    None => want.push((who, what)),
+                }
+            }
+        }
+        let mut out: Vec<(u32, u32)> = now
+            .iter()
+            .filter_map(|&(who, what)| if known.contains(&who) { want.iter().find(|(w, _)| *w == who).copied() } else { Some((who, what)) })
+            .collect();
+        for w in want {
+            if !out.iter().any(|(who, _)| *who == w.0) {
+                out.push(w);
+            }
+        }
+        if out != now {
+            save.set_schedules(&out)?;
+        }
+        Ok(())
+    }
+
     fn close_tasks(&self, mut st: State, target: &Mission) -> State {
         let g = &self.graph;
         let at = self.index(&target.id);
@@ -503,6 +562,7 @@ impl Story {
         }
         let new_percent = self.percent(&list);
         save.set_records(&jsav::Records { list: list.clone() })?;
+        self.set_characters(&mut save, &st, &list)?;
         if let Some(old) = percent {
             save.set_progress(old, new_percent)?;
         }
@@ -661,7 +721,17 @@ mod tests {
             let pos = story.position(&later).unwrap();
             eprintln!("later save: {pos:?}");
             assert_eq!(pos.chapter, 2);
-            assert_eq!(story.percent(&Jsav::parse(later).unwrap().records().unwrap().list), 34.65);
+            assert_eq!(story.percent(&Jsav::parse(later.clone()).unwrap().records().unwrap().list), 34.65);
+            let want = Jsav::parse(later.clone()).unwrap().schedules().unwrap().unwrap();
+            let early_chars = Jsav::parse(early.clone()).unwrap().schedules().unwrap().unwrap();
+            assert_ne!(want, early_chars);
+            let next = story.missions.iter().find(|m| !m.optional && pos.up_next.contains(&m.id)).unwrap();
+            let there = story.apply(early.clone(), &next.id, Move::To, false, "Gone Fishing", Some(2.97)).unwrap();
+            let got = Jsav::parse(there.jsav).unwrap().schedules().unwrap().unwrap();
+            eprintln!("characters at {}: {got:08x?} (real save {want:08x?})", next.title);
+            assert_eq!(got, want);
+            let back = story.apply(later, &gear.id, Move::To, false, "Afternoon Delight", Some(34.65)).unwrap();
+            assert_eq!(Jsav::parse(back.jsav).unwrap().schedules().unwrap().unwrap(), early_chars);
         }
     }
 }

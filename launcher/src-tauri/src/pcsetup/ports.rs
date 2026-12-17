@@ -40,7 +40,6 @@ const PORT_VARS: &[(&str, &str, bool)] = &[
 
 /// Data folders under `%LOCALAPPDATA%`, by port.
 const LOCAL_DIRS: &[(&str, &str)] = &[
-    ("VODKA/data", "VODKA"),
     ("larp/data", "LarpCity (AppData)"),
     ("victory/data", "Victory"),
     ("VIctoryBogdy/data", "victory-bogdy"),
@@ -84,7 +83,7 @@ fn toml_path(path: &Path, key: &str) -> Option<PathBuf> {
 fn configured(roots: &Roots) -> Vec<(PathBuf, String)> {
     let mut found = Vec::new();
     if let Some(roaming) = &roots.roaming {
-        for (app, label) in [("app.skuza.vodka", "VODKA (AppData)"), ("app.vglalala.vodka-rdna", "vodka-rdna")] {
+        for (app, label) in [("app.vglalala.vodka-rdna", "vodka-rdna")] {
             let dir = roaming.join(app);
             if let Some(data) = json(&dir.join("launcher-config.json")).and_then(|v| json_path(&v, &["paths", "dataDir"])) {
                 found.push((data, label.to_owned()));

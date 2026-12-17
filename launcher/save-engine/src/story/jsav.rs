@@ -37,6 +37,10 @@ const PLAYER: u32 = 0xe528_fe31;
 const SPAWN: u32 = 0xec2a_7ce9;
 const K_PED_POS: &str = "$0x0c928991";
 const K_SPAWN_POS: &str = "$0x2118c848";
+const SCHEDULE: u32 = 0xf749_54e3;
+const K_SCHEDULES: &str = "$0xbffc3ef4";
+const K_WHO: &str = "$0x66434d1d";
+const K_WHAT: &str = "$0x65b74cd1";
 const NO_GUID: &str = "00000000-0000-0000-0000-000000000000";
 
 struct Section {
@@ -360,6 +364,32 @@ impl Jsav {
 
     /// Moves where the player loads in. False, with nothing written, for a
     /// save that has no player yet (both copies are needed).
+    /// (character, schedule) for each playable character, in the save's order.
+    pub fn schedules(&self) -> Result<Option<Vec<(u32, u32)>>> {
+        if !self.sections.iter().any(|s| s.hash == SCHEDULE) {
+            return Ok(None);
+        }
+        let t = self.section(SCHEDULE)?;
+        let Ok(range) = span(t, K_SCHEDULES) else { return Ok(None) };
+        let mut out = Vec::new();
+        for e in elements(&t[range])? {
+            let v: Value = serde_json::from_slice(e).context("A save section is not readable.")?;
+            match (hex_data(&v[K_WHO]), hex_data(&v[K_WHAT])) {
+                (Some(who), Some(what)) => out.push((who, what)),
+                _ => return Ok(None),
+            }
+        }
+        Ok(Some(out))
+    }
+
+    pub fn set_schedules(&mut self, list: &[(u32, u32)]) -> Result<()> {
+        let items: Vec<String> = list
+            .iter()
+            .map(|(who, what)| format!("{{\"{K_WHO}\":{{\"$data\":\"0x{who:08x}\"}},\"{K_WHAT}\":{{\"$data\":\"0x{what:08x}\"}}}}"))
+            .collect();
+        self.set(SCHEDULE, K_SCHEDULES, format!("[{}]", items.join(",")))
+    }
+
     pub fn set_position(&mut self, at: [f32; 3]) -> Result<bool> {
         if self.position()?.is_none() || !self.sections.iter().any(|s| s.hash == SPAWN) {
             return Ok(false);
