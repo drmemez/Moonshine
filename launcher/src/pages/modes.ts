@@ -1,7 +1,7 @@
 import { currentTuning, pcTunings, pickedTuning, recommendedGoal } from '../graphics-presets'
 import { t } from '../i18n'
 import { optimizerActive } from '../optimizer'
-import { compactGpuName, isNvidiaGpu, tx } from '../render'
+import { isNvidiaGpu, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
 import type { Goal } from '../pc-tier'
@@ -47,16 +47,6 @@ function goalExtras(goal: Goal): string[] {
   return [nvidia ? t('Reflex on') : t('{0}: {1}', t('Frame queue limit'), t('2 frames'))]
 }
 
-export function hardwareLine(): string {
-  const hw = state.hardware
-  if (state.hardwarePending) return t('Detecting…')
-  const facts = [compactGpuName(hw?.gpu)]
-  if (hw?.vramBytes) facts.push(t('{0} GB', String(Math.round(hw.vramBytes / 2 ** 30))))
-  if (hw?.logicalCores) facts.push(t('{0} threads', String(hw.logicalCores)))
-  if (hw?.refreshHz) facts.push(t('{0} Hz', String(hw.refreshHz)))
-  return facts.filter(Boolean).join(' · ')
-}
-
 /** The performance modes as cards: what each is for, what it sets here, and which fits this PC. */
 export function renderModeCards(opts: { setup?: boolean } = {}): string {
   if (state.hardwarePending) {
@@ -91,7 +81,7 @@ export function renderModeCards(opts: { setup?: boolean } = {}): string {
     : t('Now: your own settings')
   return `<div class="mode-picker">
     <div class="mode-head">
-      <div class="mode-hw">${opts.setup ? '' : `<small>${esc(hardwareLine())}</small>`}<small>${esc(status)}</small></div>
+      <div class="mode-hw"><small>${esc(status)}</small></div>
       ${active === recommended ? '' : `<button type="button" class="btn sm primary" data-action="pc-tuning" data-goal="${recommended}">${tx('Apply recommended ({0})', t(modeHelp[recommended].title))}</button>`}
     </div>
     <div class="mode-grid" role="group" aria-label="${tx('Performance mode')}">${cards}${own}</div>

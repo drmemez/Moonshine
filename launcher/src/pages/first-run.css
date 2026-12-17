@@ -110,7 +110,11 @@ html[dir="rtl"] .guided-setup .setup-step.done .step-copy small {
   border-color: var(--danger);
 }
 
-.setup-hw { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.setup-hw { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.setup-hw-head { display: flex; align-items: center; gap: 8px; }
+.setup-hw-head strong { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+.setup-hw-head strong::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 6px color-mix(in srgb, var(--ok) 60%, transparent); }
+.setup-hw-tier { margin-inline-start: auto; padding: 2px 9px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 999px; font-size: 11.5px; font-weight: 600; color: var(--accent); }
 .setup-hw-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px 16px; margin: 0; }
 .setup-hw-facts dt { font-size: 11.5px; color: var(--fg-muted); }
 .setup-hw-facts dd { margin: 0; font-size: 13.5px; font-weight: 600; }
