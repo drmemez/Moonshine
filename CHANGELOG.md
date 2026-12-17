@@ -8,6 +8,17 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-17
+
+### Changed
+
+- Opening a save in the editor takes about 1 second instead of 2.5 to 3 on the two saves
+  measured. The parts of a save that the summary and the item lists both need are read once
+  per open instead of up to five times, and reading a value no longer walks the whole section
+  first. What the editor shows is byte for byte the same, and so is every saved file.
+- New saves from nothing, Unlock everything and All values finish in about half the time, for
+  the same reason.
+
 ## [1.0.6] - 2026-12-17
 
 ### Added

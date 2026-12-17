@@ -14,7 +14,7 @@ body:
     attributes:
       label: Moonshine version
       description: Include the release tag or build ID. On Windows, it is at the bottom of the Moonshine sidebar.
-      placeholder: v1.0.6
+      placeholder: v1.0.7
     validations:
       required: true
 
