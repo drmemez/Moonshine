@@ -159,8 +159,7 @@ const STARTERS: [(&str, &str); 4] =
 pub fn load(data_dir: &Path) -> Result<Values> {
     let file = path(data_dir);
     if !file.exists() && data_dir.is_dir() {
-        let starters: Values = STARTERS.iter().map(|&(k, v)| (k.to_owned(), v.to_owned())).collect();
-        return save(data_dir, &starters);
+        return save(data_dir, &Values::new());
     }
     Ok(parse(&read_optional(&file)?))
 }
@@ -313,6 +312,17 @@ pub fn known_changes(values: &Values) -> Values {
 pub fn save(data_dir: &Path, changes: &Values) -> Result<Values> {
     let path = path(data_dir);
     let before = read_optional(&path)?;
+    // The first write of a new install, whether from a read, a mode or Play,
+    // carries the starters; anything the caller sets wins.
+    let seeded;
+    let changes = if path.exists() {
+        changes
+    } else {
+        let mut all: Values = STARTERS.iter().map(|&(k, v)| (k.to_owned(), v.to_owned())).collect();
+        all.extend(changes.iter().map(|(k, v)| (k.clone(), v.clone())));
+        seeded = all;
+        &seeded
+    };
     let after = rewrite(&before, changes)?;
     if before != after || !path.exists() {
         atomic_write(&path, after.as_bytes())?;
@@ -456,6 +466,18 @@ mod tests {
         }
         save(temp.path(), &Values::from([("motion_blur".into(), "on".into())])).unwrap();
         assert_eq!(load(temp.path()).unwrap()["motion_blur"], "on");
+
+        // Play or a mode writing first on a new install still gets them.
+        let fresh = tempfile::tempdir().unwrap();
+        let values = save(fresh.path(), &Values::from([("frame_rate".into(), "60".into())])).unwrap();
+        assert_eq!(values["frame_rate"], "60");
+        for (key, value) in STARTERS {
+            assert_eq!(values[key], value, "{key}");
+        }
+        let fresh = tempfile::tempdir().unwrap();
+        let values = save(fresh.path(), &Values::from([("vignette".into(), "on".into())])).unwrap();
+        assert_eq!(values["vignette"], "on");
+        assert_eq!(values["motion_blur"], "off");
     }
 
     #[test]
