@@ -280,6 +280,7 @@ export default {
   "No quick-play shortcut found": "No se encontró el acceso directo de inicio rápido",
   "CPU": "CPU",
   "{0} threads": "{0} hilos",
+  "{0} Hz": "{0} Hz",
   "OS": "SO",
   "Admin": "Administrador",
   "Restart": "Reinicio",

@@ -280,6 +280,7 @@ export default {
   "Driver": "Driver",
   "CPU": "CPU",
   "{0} threads": "{0} thread",
+  "{0} Hz": "{0} Hz",
   "OS": "SO",
   "Admin": "Amministratore",
   "Restart": "Riavvio",

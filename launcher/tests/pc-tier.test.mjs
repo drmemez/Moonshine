@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cpuTier, goals, gpuTier, tuningFor } from '../src/pc-tier.ts'
+import { cpuTier, goals, gpuTier, screenCap, tuningFor } from '../src/pc-tier.ts'
 
 const GiB = 2 ** 30
 const pc = (gpu, vram, threads) => ({ gpu, vramBytes: vram * GiB, logicalCores: threads, arch: 'unknown', vendorId: null, os: 'windows' })
@@ -16,7 +16,8 @@ test('GPUs land in the class their name says, capped by their memory', () => {
     ['AMD Radeon RX 6800 XT', 16, 2], ['AMD Radeon RX 7600', 8, 1], ['AMD Radeon RX 6700 XT', 12, 1],
     ['AMD Radeon RX 6500 XT', 4, 0], ['AMD Radeon(TM) Graphics', 0.5, 0],
     ['Intel(R) Arc(TM) B580 Graphics', 12, 1], ['Intel(R) Arc(TM) A380 Graphics', 6, 0],
-    ['NVIDIA RTX A6000', 48, 2], [null, 0, 0],
+    ['NVIDIA RTX A6000', 48, 2], ['NVIDIA GeForce GTX 1080 Ti', 11, 0], ['NVIDIA GeForce GTX 1050 Ti', 4, 0],
+    ['NVIDIA GeForce GTX 1650', 4, 0], [null, 0, 0],
   ]) assert.equal(gpuTier(pc(gpu, vram, 16)), tier, gpu)
 })
 
@@ -37,6 +38,14 @@ test('each goal picks a preset and a cap the PC can hold', () => {
   assert.deepEqual(tune(pc('NVIDIA GeForce GTX 1660', 6, 8)),
     ['low@60', 'low@60', 'medium@60', 'low@40', 'low@60', 'medium@30', 'low@30'])
   assert.deepEqual(tune(undefined), ['low@60', 'low@60', 'medium@60', 'low@40', 'low@60', 'medium@30', 'low@30'])
+})
+
+test('a mode never caps above what the screen shows', () => {
+  assert.deepEqual([[120, 60], [120, 59], [120, 75], [120, 100], [120, 144], [90, 143], [60, 50], [120, undefined], [60, 0]]
+    .map(([fps, hz]) => screenCap(fps, hz)), [60, 60, 60, 90, 120, 90, 40, 120, 60])
+  const fast = { ...pc('NVIDIA GeForce RTX 5080', 16, 32), refreshHz: 60 }
+  for (const goal of goals) assert.ok(Number(tuningFor(fast, goal).fps) <= 60, goal)
+  assert.equal(tuningFor({ ...fast, refreshHz: 240 }, 'performance').fps, '120')
 })
 
 test('a cap above 60 only comes with a CPU and GPU that can feed it', () => {

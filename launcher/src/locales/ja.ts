@@ -280,6 +280,7 @@ export default {
   "No quick-play shortcut found": "クイックプレイのショートカットが見つかりません",
   "CPU": "CPU",
   "{0} threads": "{0} スレッド",
+  "{0} Hz": "{0} Hz",
   "OS": "OS",
   "Admin": "管理者",
   "Restart": "再起動",

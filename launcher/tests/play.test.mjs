@@ -12,11 +12,11 @@ const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGr
   'matchesPreset', 'graphicsSnapshot', 'settingValue', 'formatChoiceLabel', 'beginPreparation', 'finishPreparation',
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',
-  'requestPlayAfterFocus', 'renderFactsBarInner', 'applyTuning', 'pcTunings', 'currentTuning', 'tuningFor', 'gpuTier', 'cpuTier', 'byName', 'gib',
+  'requestPlayAfterFocus', 'renderFactsBarInner', 'applyTuning', 'pcTunings', 'currentTuning', 'tuningFor', 'screenCap', 'gpuTier', 'cpuTier', 'byName', 'gib',
   'goalSettings', 'goalLaunch', 'presetUpscaler', 'upscalerName', 'matchesPicturePreset', 'displayResolution', 'recommendedGoal', 'applyAutoSetup', 'pickedTuning', 'renderTuningRow',
   'playSummary', 'profileText', 'targetText', 'upscalerText', 'frameGenerationText', 'displayChoice', 'defaultUpscalerMode']
 const variables = ['TITLE_CASE', 'profiles', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart',
-  'goalLabels', 'goals', 'goalProfiles', 'goalCaps', 'gpuCaps', 'lowCaps', 'nvidiaTiers', 'amdTiers', 'intelTiers', 'tuningKey', 'tunedKeys']
+  'goalLabels', 'goals', 'goalProfiles', 'goalCaps', 'gpuCaps', 'lowCaps', 'capChoices', 'nvidiaTiers', 'amdTiers', 'intelTiers', 'tuningKey', 'tunedKeys']
 const parts = statements.filter(node =>
   (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) ||
   (ts.isVariableStatement(node) && variables.includes(node.declarationList.declarations[0].name.getText())))

@@ -279,6 +279,7 @@ export default {
   "Desktop shortcut removed": "Raccourci du bureau supprimé",
   "No quick-play shortcut found": "Aucun raccourci de lancement rapide trouvé",
   "{0} threads": "{0} threads",
+  "{0} Hz": "{0} Hz",
   "OS": "Système",
   "Admin": "Admin",
   "Restart": "Redémarrage",

@@ -243,6 +243,7 @@ export default {
   "Driver": "Sürücü",
   "CPU": "İşlemci",
   "{0} threads": "{0} iş parçacığı",
+  "{0} Hz": "{0} Hz",
   "OS": "İşletim sistemi",
   "Admin": "Yönetici",
   "Restart": "Yeniden başlatma",

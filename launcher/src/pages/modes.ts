@@ -53,6 +53,7 @@ export function hardwareLine(): string {
   const facts = [compactGpuName(hw?.gpu)]
   if (hw?.vramBytes) facts.push(t('{0} GB', String(Math.round(hw.vramBytes / 2 ** 30))))
   if (hw?.logicalCores) facts.push(t('{0} threads', String(hw.logicalCores)))
+  if (hw?.refreshHz) facts.push(t('{0} Hz', String(hw.refreshHz)))
   return facts.filter(Boolean).join(' · ')
 }
 

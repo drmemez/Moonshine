@@ -281,6 +281,7 @@ export default {
   "No quick-play shortcut found": "未找到快速启动游戏的快捷方式",
   "CPU": "CPU",
   "{0} threads": "{0} 个线程",
+  "{0} Hz": "{0} Hz",
   "OS": "操作系统",
   "Admin": "管理员权限",
   "Restart": "重启",

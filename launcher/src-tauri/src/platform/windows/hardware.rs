@@ -82,6 +82,7 @@ pub fn detect() -> Hardware {
             .trim_end_matches('\0')
             .to_owned()
     });
+    let display = main_display();
     Hardware {
         driver,
         arch: crate::hardware::architecture(gpu.as_deref()),
@@ -91,11 +92,14 @@ pub fn detect() -> Hardware {
         logical_cores: std::thread::available_parallelism().map_or(1, usize::from),
         os,
         battery: has_battery(),
-        display: main_display(),
+        display: display.map(|(size, _)| size),
+        refresh_hz: display.and_then(|(_, hz)| hz),
     }
 }
 
-fn main_display() -> Option<[u32; 2]> {
+/// Width and height, then the refresh rate where Windows reports one (0
+/// and 1 mean the adapter's default).
+fn main_display() -> Option<([u32; 2], Option<u32>)> {
     use windows::Win32::Graphics::Gdi::{DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW};
     let mut mode = DEVMODEW {
         dmSize: std::mem::size_of::<DEVMODEW>() as u16,
@@ -104,8 +108,8 @@ fn main_display() -> Option<[u32; 2]> {
     // SAFETY: a null name is the main display, and the structure carries its size.
     unsafe { EnumDisplaySettingsW(windows::core::PCWSTR::null(), ENUM_CURRENT_SETTINGS, &mut mode) }
         .as_bool()
-        .then_some([mode.dmPelsWidth, mode.dmPelsHeight])
-        .filter(|[w, h]| *w > 0 && *h > 0)
+        .then_some(([mode.dmPelsWidth, mode.dmPelsHeight], Some(mode.dmDisplayFrequency).filter(|hz| *hz > 1)))
+        .filter(|([w, h], _)| *w > 0 && *h > 0)
 }
 
 fn has_battery() -> bool {

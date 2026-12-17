@@ -282,6 +282,7 @@ export default {
   "No quick-play shortcut found": "빠른 실행 바로 가기를 찾지 못했습니다",
   "CPU": "CPU",
   "{0} threads": "스레드 {0}개",
+  "{0} Hz": "{0}Hz",
   "OS": "운영 체제",
   "Admin": "관리자 권한",
   "Restart": "다시 시작",

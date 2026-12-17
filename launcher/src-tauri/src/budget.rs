@@ -295,6 +295,7 @@ mod tests {
             driver: None,
             battery: false,
             display: None,
+            refresh_hz: None,
         }
     }
 

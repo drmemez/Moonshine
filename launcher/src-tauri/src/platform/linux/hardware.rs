@@ -116,6 +116,7 @@ fn linux_facts_skip_connectors_and_exclude_unrelated_device_fields() {
         driver: None,
         battery: false,
         display: None,
+        refresh_hz: None,
     };
     describe(&mut hw, root, "");
     assert!(hw.gpu.is_none());
@@ -152,6 +153,7 @@ fn probe() -> (Hardware, usize) {
         os: std::env::consts::OS.to_owned(),
         battery: has_battery(Path::new("/")),
         display: None,
+        refresh_hz: None,
     };
     let root = Path::new("/");
     let mut count = describe(&mut hardware, root, "");
@@ -247,6 +249,7 @@ fn vram_is_correlated_by_pci_address() {
         driver: None,
         battery: false,
         display: None,
+        refresh_hz: None,
     };
     assert_eq!(
         describe(

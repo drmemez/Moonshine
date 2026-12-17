@@ -280,6 +280,7 @@ export default {
   "Driver": "Sterownik",
   "CPU": "Procesor",
   "{0} threads": "Wątki: {0}",
+  "{0} Hz": "{0} Hz",
   "OS": "System",
   "Admin": "Administrator",
   "Restart": "Restart PC",

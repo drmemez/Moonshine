@@ -12,6 +12,7 @@ fn hardware_fixture() -> hardware::Hardware {
         logical_cores: 8,
         battery: false,
         display: None,
+        refresh_hz: None,
     }
 }
 

@@ -21,6 +21,10 @@ pub struct Hardware {
     /// launcher's automatic resolution.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display: Option<[u32; 2]>,
+    /// The main display's current refresh rate. A mode never asks for a
+    /// cap the screen can't show.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refresh_hz: Option<u32>,
 }
 
 pub(crate) fn architecture(name: Option<&str>) -> String {
@@ -136,6 +140,7 @@ mod tests {
                 driver: None,
                 battery: false,
                 display: None,
+                refresh_hz: None,
             };
             let json = serde_json::to_value(hardware).unwrap();
             assert_eq!(json["gpu"].as_str(), name);

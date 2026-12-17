@@ -202,6 +202,8 @@ export interface Hardware {
   battery?: boolean
   /** The main display's current width and height. */
   display?: [number, number]
+  /** The main display's current refresh rate, where Windows reports one. */
+  refreshHz?: number
 }
 
 export interface ProcessStatus {

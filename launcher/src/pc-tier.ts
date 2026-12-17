@@ -13,6 +13,8 @@ const nvidiaTiers: [RegExp, number][] = [
   [/rtx\s*50(90|80)|rtx\s*5070\s*ti|rtx\s*40(90|80)/, 3],
   [/rtx\s*5070|rtx\s*4070|rtx\s*30(90|80)/, 2],
   [/rtx\s*50(60|50)|rtx\s*40(60|50)|rtx\s*30(70|60)|rtx\s*20(80|70)/, 1],
+  // Pascal and the GTX Turing cards sit below a console's GPU whatever their memory.
+  [/gtx\s*1[0-6]\d0/, 0],
 ]
 const amdTiers: [RegExp, number][] = [
   [/rx\s*9070\s*xt|rx\s*7900\s*xt/, 3],
@@ -84,9 +86,18 @@ const lowCaps: Partial<Record<Goal, number[]>> = {
   battery: [30, 30, 40, 40],
 }
 
+// The caps the game offers. Frames past the screen's refresh rate are never
+// shown, so a mode stops at the highest cap the screen can show. Windows
+// reports 59.94 Hz as 59.
+const capChoices = [20, 30, 40, 60, 90, 120, 144, 165, 240]
+export function screenCap(fps: number, refreshHz: number | undefined): number {
+  if (!refreshHz || refreshHz < 20) return fps
+  return Math.max(...capChoices.filter(c => c <= fps && c <= refreshHz + 1))
+}
+
 export function tuningFor(hw: Hardware | undefined, goal: Goal): Tuning {
   const gpu = gpuTier(hw)
   const fps = Math.min(goalCaps[goal][cpuTier(hw)], gpuCaps[gpu], lowCaps[goal]?.[gpu] ?? Infinity)
-  return { profile: goalProfiles[goal][gpu], fps: String(fps) }
+  return { profile: goalProfiles[goal][gpu], fps: String(screenCap(fps, hw?.refreshHz)) }
 }
 
