@@ -18,6 +18,8 @@ const RECORD: &str = "point.json";
 const MISSIONS: &str = "missions.json";
 const KEEP: usize = 300;
 const IMPORT_DEPTH: usize = 8;
+const MAX_ZIP_BYTES: u64 = 2 << 30;
+const MAX_ZIP_ENTRIES: usize = 100_000;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -169,6 +171,7 @@ fn find_slots(dir: &Path, depth: usize, out: &mut Vec<(PathBuf, Header)>) {
 fn unzip(file: &Path, into: &Path) -> Result<()> {
     let mut archive = zip::ZipArchive::new(fs::File::open(file).with_context(|| format!("Opening {}", file.display()))?)
         .context("That file is not a zip archive")?;
+    ensure!(archive.len() <= MAX_ZIP_ENTRIES, "That zip is too large to be a save pack");
     let mut total = 0u64;
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i)?;
@@ -178,13 +181,15 @@ fn unzip(file: &Path, into: &Path) -> Result<()> {
             fs::create_dir_all(&target)?;
             continue;
         }
-        total += entry.size();
-        ensure!(total <= 2 << 30, "That zip is too large to be a save pack");
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent)?;
         }
+        // Counted as written: the sizes in a zip's headers can lie.
+        let left = MAX_ZIP_BYTES - total;
         let mut out = fs::File::create(&target)?;
-        io::copy(&mut entry, &mut out)?;
+        let written = io::copy(&mut io::Read::take(&mut entry, left + 1), &mut out)?;
+        ensure!(written <= left, "That zip is too large to be a save pack");
+        total += written;
     }
     Ok(())
 }
