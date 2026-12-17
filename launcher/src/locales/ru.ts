@@ -2268,7 +2268,4 @@ export default {
   "Story repairs": "Исправления сюжета",
   "Add a save pack (.zip, .rar or .7z)…": "Добавить пакет сохранений (.zip, .rar или .7z)…",
   "Save pack": "Пакет сохранений",
-  "Start in the 100% world (beta)": "Начать в мире на 100% (бета)",
-  "100% world: the save starts from your finished-story save with the story set back to your mission. Safehouses, phone apps, contacts, the map, money, guns and cars stay the way they are at 100%.": "Мир на 100%: сохранение начинается с вашего сохранения после конца сюжета, а сюжет возвращается к выбранной миссии. Убежища, приложения телефона, контакты, карта, деньги, оружие и машины остаются как на 100%.",
-  "100% world needs a finished-story save in your story points. Add one with Add a save pack below.": "Для мира на 100% нужно сохранение после конца сюжета в точках сюжета. Добавьте его ниже через «Добавить пакет сохранений».",
 } satisfies Record<string, string>

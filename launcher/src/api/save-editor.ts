@@ -170,8 +170,8 @@ export const setSaveStory = (dataDir: string, gameDir: string, id: string, missi
   invoke<StoryMoved>('set_save_story', { dataDir, gameDir, id, mission, skip, sides })
 
 /** A new profile with one save whose next mission is `mission`. */
-export const newStorySave = (dataDir: string, gameDir: string, name: string, mission: string, sides: boolean, fullWorld: boolean) =>
-  invoke<import('./saves').SaveProfile[]>('new_story_save', { dataDir, gameDir, name, mission, sides, fullWorld })
+export const newStorySave = (dataDir: string, gameDir: string, name: string, mission: string, sides: boolean) =>
+  invoke<import('./saves').SaveProfile[]>('new_story_save', { dataDir, gameDir, name, mission, sides })
 
 export const removeStoryPoint = (dataDir: string, id: string) =>
   invoke<StoryPoint[]>('remove_story_point', { dataDir, id })

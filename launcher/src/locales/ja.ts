@@ -2177,7 +2177,4 @@ export default {
   "Story repairs": "ストーリーの修復",
   "Add a save pack (.zip, .rar or .7z)…": "セーブパックを追加（.zip、.rar、.7z）…",
   "Save pack": "セーブパック",
-  "Start in the 100% world (beta)": "100%の世界で始める（ベータ）",
-  "100% world: the save starts from your finished-story save with the story set back to your mission. Safehouses, phone apps, contacts, the map, money, guns and cars stay the way they are at 100%.": "100%の世界：ストーリーをクリアしたセーブから始め、ストーリーだけを選んだミッションに戻します。セーフハウス、スマホのアプリ、連絡先、マップ、お金、武器、車は100%のままです。",
-  "100% world needs a finished-story save in your story points. Add one with Add a save pack below.": "100%の世界には、ストーリーポイントにクリア済みのセーブが必要です。下の「セーブパックを追加」で追加してください。",
 } satisfies Record<string, string>

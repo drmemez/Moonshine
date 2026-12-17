@@ -2098,7 +2098,4 @@ export default {
   "Story repairs": "Story-Reparaturen",
   "Add a save pack (.zip, .rar or .7z)…": "Spielstandpaket hinzufügen (.zip, .rar oder .7z)…",
   "Save pack": "Spielstandpaket",
-  "Start in the 100% world (beta)": "Mit der 100-%-Welt starten (Beta)",
-  "100% world: the save starts from your finished-story save with the story set back to your mission. Safehouses, phone apps, contacts, the map, money, guns and cars stay the way they are at 100%.": "100-%-Welt: Der Spielstand beginnt mit deinem Spielstand nach dem Ende der Story, die auf deine Mission zurückgesetzt wird. Unterschlüpfe, Handy-Apps, Kontakte, Karte, Geld, Waffen und Autos bleiben wie bei 100 %.",
-  "100% world needs a finished-story save in your story points. Add one with Add a save pack below.": "Für die 100-%-Welt brauchst du einen Spielstand nach dem Ende der Story in deinen Story-Punkten. Füge ihn unten mit „Spielstandpaket hinzufügen“ hinzu.",
 } satisfies Record<string, string>

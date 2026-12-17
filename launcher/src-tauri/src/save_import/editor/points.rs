@@ -317,29 +317,6 @@ pub(super) fn import(title: &Path, from: &Path) -> Result<usize> {
     Ok(added)
 }
 
-/// How many story missions a kept save needs done to count as the end of the
-/// story: the finished-story saves seen have 91.
-const FULL_WORLD_DONE: usize = 85;
-
-/// The kept save furthest into the story, as its container: what a save that
-/// starts in the 100% world is made from.
-pub(super) fn furthest(title: &Path, keys: &keys::Keys, story: &crate::story::Story) -> Result<Vec<u8>> {
-    let mut best: Option<(usize, Vec<u8>)> = None;
-    for point in list(title)? {
-        let Ok(current) = Current::open(&kept_slot(title, &point)) else { continue };
-        let Ok(raw) = current.blob(DATA_BLOB) else { continue };
-        let Ok((jsav, _)) = container::decode(&raw, keys) else { continue };
-        let Ok(at) = story.position(&jsav) else { continue };
-        if best.as_ref().is_none_or(|(done, _)| at.done.len() > *done) {
-            best = Some((at.done.len(), raw));
-        }
-    }
-    match best {
-        Some((done, raw)) if done >= FULL_WORLD_DONE => Ok(raw),
-        _ => anyhow::bail!("Add a finished-story save to your story points first (Add a save pack)."),
-    }
-}
-
 pub(super) const USER_FOLDER: &str = "0009000000000001";
 pub(super) const GAME_FOLDER: &str = "00000000-0000-0000-0000-00007952987a";
 
