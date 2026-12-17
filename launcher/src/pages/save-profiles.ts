@@ -194,6 +194,20 @@ async function changeProfiles(work: (dataDir: string) => Promise<SaveProfile[]>,
   }
 }
 
+/** Makes an empty profile under a free version of `base`, switches the game to it and opens it. */
+export async function newOpenedProfile(base: string): Promise<boolean> {
+  const name = freeName(base.slice(0, 40))
+  await changeProfiles(async dataDir => {
+    const list = await createSaveProfile(dataDir, name, false)
+    const id = list.find(p => p.name === name && !p.active)?.id
+    return id ? switchSaveProfile(dataDir, id) : list
+  }, () => t('Created {0} and opened it.', name))
+  if (!profileList()?.find(p => p.name === name)?.active) return false
+  opened = true
+  redrawProfiles()
+  return true
+}
+
 async function switchProfile(id: string): Promise<void> {
   const name = profileList()?.find(p => p.id === id)?.name
   if (!name) return

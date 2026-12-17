@@ -17,6 +17,7 @@ import { views } from '../views'
 import { freshRows, pickAll, pickRow, renderRows, stepsFor, type RowCategory, type RowsState } from './save-editor-rows'
 import { pickStorySave, refreshStoryPoints, slotName } from './story-points'
 import { saveDate } from './saves/confirm'
+import { group, openGroup } from './saves/group'
 import './save-editor.css'
 
 type EditorSection =
@@ -314,10 +315,7 @@ export function renderStorySavesSection(): string {
   const sortButtons = STORY_SORTS
     .map(({ value, label }) => `<button type="button" class="seg-btn" role="radio" aria-checked="${ed.sort === value}" data-se="sort" data-value="${value}">${tx(label)}</button>`)
     .join('')
-  return `<section class="se-saves" aria-labelledby="story-saves-heading">
-    <div class="card-head">
-      <h3 class="card-title" id="story-saves-heading">${tx('Story saves')}</h3>
-    </div>
+  return group('story-saves', tx('Story saves'), tx('Edit, copy or delete the saves in this profile.'), `<div class="se-saves">
     <p class="runtime-detail">${tx('Edit this save opens the editor: money, stats, weapons, clothes, cars, the map, 100% completion and the story. Copy puts a duplicate in another slot. Delete save removes it from this profile. Every change backs up your saves first.')}</p>
     ${ed.statusError ? `<p class="se-note warn">${esc(backendText(ed.statusError))}</p>` : ''}
     ${engineDown ? `<p class="se-note warn" role="alert">${esc(backendText(ed.status?.engineError ?? ''))}</p>` : ''}
@@ -331,7 +329,7 @@ export function renderStorySavesSection(): string {
       : !ed.saves.length ? `<p class="save-empty">${tx('No story saves yet. Play until the game saves, then come back.')}</p>`
       : `<div class="se-save-grid">${list.map(save => storyCard(save, ed, ed.status?.keyReady ? disabled : ' disabled')).join('')}</div>`}
     ${ed.status?.keyReady ? `<p class="se-credit">${tx('The save key is stored in your data folder.')} <button type="button" class="link-btn danger" data-se="forget-key"${disabled}>${tx('Remove the save key')}</button></p>` : ''}
-  </section>`
+  </div>`, { headingId: 'story-saves-heading', tag: ed.saves?.length ? String(ed.saves.length) : undefined })
 }
 
 // --- the editor ---------------------------------------------------------------
@@ -833,13 +831,13 @@ function pendingBar(ed: EditorState): string {
   const disabled = editorBlocked() ? ' disabled' : ''
   const result = ed.lastResult
   const failed = result?.results.filter(r => !r.ok) ?? []
-  return `<div class="se-pending" role="region" aria-label="${tx('Changes')}">
+  return `<div class="se-pending${count ? ' dirty' : ''}" role="region" aria-label="${tx('Changes')}">
     ${result ? `<div class="se-result" role="status">
       <strong>${result.changed ? tx('Save updated with {0} changes. The version from before is kept under Backups.', result.results.reduce((n, r) => n + (r.changes ?? 0), 0)) : tx('Nothing needed changing.')}</strong>
       ${failed.length ? `<ul>${failed.map(f => `<li>${esc(stepLabel(f.label))}: ${esc(errorText(f.error?.code ?? ''))}${f.error?.detail && f.error.detail !== f.error.code ? ` <small>${esc(f.error.detail)}</small>` : ''}</li>`).join('')}</ul>` : ''}
     </div>` : ''}
     <div class="se-pending-bar">
-      <span>${count ? tx('{0} changes not saved yet', count) : tx('No changes yet. Pick some above.')}</span>
+      <span>${count ? `<strong class="se-unsaved">${tx('Unsaved changes')}</strong> ${tx('{0} changes not saved yet', count)}` : tx('No changes yet. Pick some above.')}</span>
       <button type="button" class="btn sm ghost" data-se="discard"${count ? disabled : ' disabled'}>${tx('Discard')}</button>
       <button type="button" class="btn sm primary" data-se="apply"${count ? disabled : ' disabled'}>${icons.check}<span>${tx('Apply to save')}</span></button>
     </div>
@@ -1030,10 +1028,14 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
         }
         return
       case 'close':
+        if (ed.pending.size && !await confirmAction(t('Leave without applying?'),
+          `<p>${tx('{0} changes not saved yet', ed.pending.size)}. ${tx('They are dropped and the save stays as it is.')}</p>`,
+          t('Leave without applying'), t('Keep editing'), true)) return
         ed.openId = undefined
         ed.summary = undefined
         clearPending(ed)
         redrawEditor()
+        openGroup('story-saves')
         el('story-saves-heading')?.scrollIntoView({ block: 'start' })
         return
       case 'story-pick': {

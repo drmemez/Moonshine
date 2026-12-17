@@ -222,6 +222,9 @@
 }
 .se-pending-bar { display: flex; align-items: center; gap: 10px; }
 .se-pending-bar > span { flex: 1; font-size: 13.5px; font-weight: 600; }
+.se-pending.dirty { border-color: var(--warn); box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
+.se-unsaved { display: inline-flex; align-items: center; gap: 6px; color: var(--warn); margin-inline-end: 6px; }
+.se-unsaved::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
 .se-result { font-size: 13px; display: grid; gap: 6px; }
 .se-result ul { padding-inline-start: 18px; color: var(--warn); }
 .se-result small { color: var(--fg-subtle); }
@@ -366,7 +369,7 @@
 .sp-pending {
   position: sticky; inset-block-end: 0; z-index: 1;
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 12px 16px; margin-block: 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+  padding: 12px 16px; margin-block: 10px; border: 1px solid var(--warn); border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--bg-elevated) 92%, transparent); backdrop-filter: blur(8px);
 }
 .sp-pending-copy { flex: 1; display: grid; gap: 2px; min-inline-size: 200px; }

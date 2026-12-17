@@ -14,6 +14,7 @@ import { views } from '../views'
 import { switchSaveProfile, type SaveProfile } from '../api/saves'
 import { askProfileName, markProfileOpened, refreshSaveProfiles } from './save-profiles'
 import { saveDate } from './saves/confirm'
+import { group, openGroup } from './saves/group'
 
 /** What a mission button changes: the picked save, or a new save in its own profile. */
 type Target = 'save' | 'new'
@@ -133,6 +134,7 @@ export async function pickStorySave(id: string): Promise<void> {
     story.view = undefined
   }
   await refreshStoryPoints()
+  openGroup('story-points')
   const heading = document.getElementById('story-points-heading')
   heading?.scrollIntoView({ block: 'start' })
   heading?.focus()
@@ -180,7 +182,7 @@ function renderPending(disabled: string): string {
   if (!pick || !mission || !save) return ''
   return `<div class="sp-pending" role="region" aria-label="${tx('Changes')}">
     <div class="sp-pending-copy">
-      <strong>${esc(moveHeading(mission, pick.skip))}</strong>
+      <strong><span class="se-unsaved">${tx('Unsaved changes')}</span> ${esc(moveHeading(mission, pick.skip))}</strong>
       <small>${tx('Nothing changes in {0} until you press Apply to save.', slotName(save))}</small>
     </div>
     <button type="button" class="btn sm ghost" data-action="story-cancel"${disabled}>${tx('Cancel')}</button>
@@ -321,14 +323,11 @@ export function renderStoryPointsSection(): string {
   const dataDir = state.config.paths.dataDir
   const ours = story?.dataDir === dataDir ? story : undefined
   const disabled = blocked() ? ' disabled' : ''
-  return `<section aria-labelledby="story-points-heading" class="sp-section">
-    <div class="card-head">
-      <h3 class="card-title" id="story-points-heading" tabindex="-1">${tx('Story and missions')}</h3>
-    </div>
+  return group('story-points', tx('Story and missions'), tx('Jump to any chapter or mission, or skip the one you are on.'), `<div class="sp-section">
     <p class="runtime-detail">${tx('Pick a save, then any mission in any chapter to play from there, or skip the mission you are on. Moonshine moves the story the way the game does, writes it as a new version of that save and backs up your saves first. Close the game before changing a save.')}</p>
     ${renderBody(ours, disabled)}
     ${ours?.line ? renderKept(disabled) : ''}
-  </section>`
+  </div>`, { headingId: 'story-points-heading' })
 }
 
 async function change<T>(work: (dataDir: string) => Promise<T>): Promise<T | undefined> {
