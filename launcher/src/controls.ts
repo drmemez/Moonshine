@@ -271,13 +271,13 @@ export const launchFields: LaunchFieldMeta[] = [
   },
   {
     key: 'weatherFix',
-    label: 'Dynamic Weather Fix (Experimental)',
+    label: 'Dynamic Weather Fix',
     description: 'Try this if the weather stops changing.',
     control: 'toggle',
   },
   {
     key: 'rainFix',
-    label: 'Rain Fix (Experimental)',
+    label: 'Rain Fix',
     description: 'Restores missing rain in free roam on build 1.0.2.1. Missions and cutscenes keep their own weather.',
     control: 'toggle',
   },
@@ -432,7 +432,7 @@ export const settingsTabs: { id: SettingsTab; label: string }[] = [
   { id: 'app', label: 'App' },
   { id: 'folders', label: 'Folders' },
   { id: 'advanced', label: 'Advanced' },
-  { id: 'experimental', label: 'Experimental' },
+  { id: 'experimental', label: 'Engine tweaks' },
 ]
 
 export interface KeybindActionMeta {
@@ -654,14 +654,14 @@ export const friendlyDescriptions: Record<string, string> = {
   upscaler: 'Renders fewer pixels and rebuilds a sharp image, for much higher FPS. DLSS needs an RTX card. FSR and XeSS work on most GPUs.',
   upscaler_mode: 'Auto selects Quality on Series S and Performance on Series X.',
   ray_reconstruction: 'Uses DLSS to reduce noise in reflections and lighting.',
-  neural_rendering: 'Experimental DLSS 5 lighting and detail, off by default. Requires native Windows, a current driver and an active upscaler. Get Runtimes under System. RTX 50 uses NVIDIA-signed dlss/nvngx_dlssnr.dll. RTX 20/30/40 uses unsigned openNR dlss-nr-compat/nvngx_dlssnr.dll, verified by SHA-256. Reduces FPS and uses more VRAM.',
+  neural_rendering: 'DLSS 5 lighting and detail, off by default. Requires native Windows, a current driver and an active upscaler. Get Runtimes under System. RTX 50 uses NVIDIA-signed dlss/nvngx_dlssnr.dll. RTX 20/30/40 uses unsigned openNR dlss-nr-compat/nvngx_dlssnr.dll, verified by SHA-256. Reduces FPS and uses more VRAM.',
   neural_rendering_scale: 'At 25%, the model processes fewer pixels, but lighting and fine detail may look softer. Display resolution stays the same.',
   upscaler_sharpening: 'How much the upscaler sharpens the image. Lower it if edges look grainy.',
   upscaler_sharpener: 'RCAS reduces halos. CAS brings out fine detail.',
   frame_generation: 'Adds extra frames for smoother motion.',
   frame_generator: 'DLSS needs an RTX card. FSR works on most GPUs.',
   reflex: 'Reduces the delay between input and what you see.',
-  frame_warp: 'Experimental. Adjusts the camera just before display without moving the HUD. Requires an NVIDIA RTX GPU, nvngx_latewarp.dll (install via Get Runtimes under System) and an active upscaler. Works without Frame Generation or with DLSS Frame Generation. FSR and XeSS Frame Generation are unsupported. Off by default.',
+  frame_warp: 'Adjusts the camera just before display without moving the HUD. Requires an NVIDIA RTX GPU, nvngx_latewarp.dll (install via Get Runtimes under System) and an active upscaler. Works without Frame Generation or with DLSS Frame Generation. FSR and XeSS Frame Generation are unsupported. Off by default.',
   frame_warp_reach: 'Limits how far Frame Warp can rotate each frame. The default of 1.9° matches the NGX single-pass gather kernel. Higher values may cause artifacts at the edges of the screen.',
   texture_detail: 'Lower this if you run out of video memory.',
   motion_blur: 'Blurs fast camera and object movement. Off gives the clearest picture.',
@@ -861,9 +861,7 @@ export function outputSize(profile: string, resolution: string): string {
 export function fitBadges(key: string, launch: LaunchOptions): string[] {
   switch (key) {
     case 'ray_reconstruction':
-    case 'neural_rendering': return ['Experimental', 'Heavy VRAM']
-    case 'frame_warp': return ['Experimental']
-    case 'dlssPreset': return ['M', 'L'].includes(launch.dlssPreset) ? ['Experimental'] : []
+    case 'neural_rendering': return ['Heavy VRAM']
     case 'frame_generation': return ['Heavy VRAM']
     case 'console': return launch.console === 'series-x' ? ['Heavy VRAM'] : []
     case 'resolution': {

@@ -13,6 +13,7 @@ apply runs the steps one after another; a step the engine refuses is skipped wit
 on. Character swapping (charLooks, npcDress, mmChar, lookPiercings) is refused outright.
 """
 import json
+import re
 import sys
 import traceback
 
@@ -157,11 +158,17 @@ def _trophies(b):
     return [{k: t.get(k) for k in ('id', 'name', 'grade', 'hidden', 'settable', 'state', 'reason')} for t in rows]
 
 
+_CONSOLE_NOTE = re.compile(r'\s*(?:Not )?[Tt]ested on (?:a )?(?:PS5|console)[^.]*\.')
+
+
 def _stats(b):
     import money
     import savedit
-    return [{k: s[k] for k in ('id', 'category', 'label', 'help', 'risk', 'unit', 'entries', 'max')}
+    rows = [{k: s[k] for k in ('id', 'category', 'label', 'help', 'risk', 'unit', 'entries', 'max')}
             for s in savedit.featured(savedit.section(b, money.SEC_STAT))]
+    for r in rows:
+        r['help'] = _CONSOLE_NOTE.sub('', r['help'] or '').strip()
+    return rows
 
 
 def _story(b):

@@ -917,8 +917,8 @@ test('catalogs cover launcher controls, messages and runtime descriptions', asyn
     assert.equal(backendText('Headlights accepts only one key. Remove extra bindings before saving.'),
       t('{0}: {1}', 'Headlights', t('Keep only one key for this action.')), code)
     assert.ok(backendText('Custom, up to 42 GB.').includes('42'))
-    const card = 'AMD Radeon RX 5700 XT · 8 GB VRAM · AMD Radeon (Experimental) · No hardware ray tracing. The game needs DirectX Raytracing: a GeForce RTX 20, Radeon RX 6000, Intel Arc or newer card.'
-    assert.equal(backendText(card), 'AMD Radeon RX 5700 XT · 8 GB VRAM · ' + t('AMD Radeon (Experimental)') + ' · ' +
+    const card = 'AMD Radeon RX 5700 XT · 8 GB VRAM · AMD Radeon · No hardware ray tracing. The game needs DirectX Raytracing: a GeForce RTX 20, Radeon RX 6000, Intel Arc or newer card.'
+    assert.equal(backendText(card), 'AMD Radeon RX 5700 XT · 8 GB VRAM · AMD Radeon · ' +
       t('No hardware ray tracing. The game needs DirectX Raytracing: a GeForce RTX 20, Radeon RX 6000, Intel Arc or newer card.'), code)
     assert.notEqual(backendText('Custom, up to 42 GB.'), 'Custom, up to 42 GB.')
     assert.notEqual(backendText('The cache folder does not exist yet. Prepare shaders first.'), 'The cache folder does not exist yet. Prepare shaders first.')

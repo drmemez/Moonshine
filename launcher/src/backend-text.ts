@@ -71,8 +71,8 @@ export function backendText(source: string): string {
   if (foreign) return t('Warning: found {0} foreign file(s) in shader-replace{1} — foreign shader packs can cause missing pipelines or a black 3D world. Open System → Remove foreign shaders to clean it.', foreign[1], foreign[2])
   const memory = /^RAM (.+?), swap (.+?), free cache space (.+)$/.exec(source)
   if (memory) return t('RAM {0}, swap {1}, free cache space {2}', memory[1], memory[2], memory[3])
-  const gpu = /^(\d+) adapter\(s\): (.+)\. Guest selection unverified\.$/.exec(source)
-  if (gpu) return t('{0} adapter(s): {1}. Guest selection unverified.', gpu[1], gpu[2])
+  const gpu = /^(\d+) adapter\(s\): (.+)\.$/.exec(source)
+  if (gpu) return t('{0} adapter(s): {1}.', gpu[1], gpu[2])
   // The expected directory can contain parentheses and is only shown here.
   const missingShaders = /^Missing 'shader-replace' folder next to moonshine-runtime\.exe \((.+)\)\. Extract the full moonshine-win64\.zip archive \(including the shader-replace folder\) into one folder, not just the \.exe files\.$/.exec(source)
   if (missingShaders) {
@@ -85,9 +85,6 @@ export function backendText(source: string): string {
   }
   const gpuNote = gpuNotes.find(note => source.endsWith(' · ' + note))
   if (gpuNote) return backendText(source.slice(0, -(gpuNote.length + 3))) + ' · ' + t(gpuNote)
-  if (source.endsWith(' · AMD Radeon (Experimental)')) {
-    return source.replace(/AMD Radeon \(Experimental\)$/, () => t('AMD Radeon (Experimental)'))
-  }
   const download = /^Could not download (.+)\. (HTTP error (\d{3})\.|Certificate verification failed\.|Connection timed out\.|DNS lookup failed\.|Connection failed\.|Network request failed\.)$/.exec(source)
   if (download) {
     const reason = download[3] ? t('HTTP error {0}.', download[3]) : t(download[2])

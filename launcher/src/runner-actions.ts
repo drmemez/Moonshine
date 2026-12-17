@@ -173,7 +173,7 @@ export async function runRunnerAction(action: string): Promise<void> {
   } finally {
     state.setupBusy = null
     if (revision === state.setupRevision && config === JSON.stringify(state.config)) {
-      const details = installed + (failure || t('Files and runner found. Vulkan and gameplay are unverified.'))
+      const details = installed + (failure || t('Files and runner found.'))
       setupReport.current = { config, error: !!failure, details }
       if (checked) {
         // A background scan started while the manual check was pending is older too.

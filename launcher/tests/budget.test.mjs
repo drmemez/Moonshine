@@ -71,19 +71,19 @@ test('trim and undo contain only affected controls and skip inactive features an
   assert.ok(!disabled.segments.some(s => s.id === 'frame_warp'))
 })
 
-test('badges follow the selected profile, default output size and experimental preset', () => {
+test('badges follow the selected profile and default output size', () => {
   const { launch } = config()
   assert.deepEqual(fitBadges('resolution', launch), [])
   assert.deepEqual(fitBadges('console', launch), [])
   assert.deepEqual(fitBadges('dlssPreset', launch), [])
-  assert.deepEqual(fitBadges('frame_warp', launch), ['Experimental'])
+  assert.deepEqual(fitBadges('frame_warp', launch), [])
   assert.deepEqual(fitBadges('frame_generation', launch), ['Heavy VRAM'])
   for (const key of ['ray_reconstruction', 'neural_rendering']) {
-    assert.deepEqual(fitBadges(key, launch), ['Experimental', 'Heavy VRAM'])
+    assert.deepEqual(fitBadges(key, launch), ['Heavy VRAM'])
   }
   launch.console = 'series-x'
   for (const key of ['resolution', 'console']) assert.deepEqual(fitBadges(key, launch), ['Heavy VRAM'])
-  for (const dlssPreset of ['L', 'M']) assert.deepEqual(fitBadges('dlssPreset', { ...launch, dlssPreset }), ['Experimental'])
+  for (const dlssPreset of ['L', 'M']) assert.deepEqual(fitBadges('dlssPreset', { ...launch, dlssPreset }), [])
 })
 
 // Run the real hint, meter and preset writer with the same host boundaries as Play.

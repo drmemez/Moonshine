@@ -250,8 +250,8 @@ export function renderSection(section: Section, filtering: boolean): string {
         ${group('Overrides & Entitlements', fields(advancedOverrideFields) + renderPathSettingRow('shaderReplace'))}`
     case 'experimental':
       return `<div class="experimental-warning" role="note">
-          <strong>${tx('Untested engine settings')}</strong>
-          ${tx('Untested on PC. May cause rendering errors.')}
+          <strong>${tx('Engine settings from the game')}</strong>
+          ${tx('May cause rendering errors.')}
         </div>` + advancedGroups.map(label => {
           const keys = section.keys.filter(key => advancedGroup(state.definitions.get(key)!) === label)
           return keys.length ? group(label, fields(keys)) : ''

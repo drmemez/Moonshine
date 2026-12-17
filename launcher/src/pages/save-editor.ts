@@ -461,8 +461,8 @@ function sectionWeapons(s: SaveSummary): string {
       <div class="se-row-actions">${pendingButton(`finishes:${c.who}`, t('Every finish for owned weapons'),
         { label: t('{0}: every finish for owned weapons', name), edits: { guns: { variants: { [c.who]: 'all' } } } })}</div>
       ${gunList(c.who, 'offered', c.offered ?? [], t('Regular weapons'))}
-      ${gunList(c.who, 'legendary', c.legendary ?? [], t('Special editions'), t('Reward and ex-con finishes, added with their gun. Tested less than regular weapons.'))}
-      ${gunList(c.who, 'experimental', c.experimental ?? [], t('Other variants'), t('Variants the game rarely hands out. Experimental.'))}
+      ${gunList(c.who, 'legendary', c.legendary ?? [], t('Special editions'), t('Reward and ex-con finishes, added with their gun.'))}
+      ${gunList(c.who, 'experimental', c.experimental ?? [], t('Other variants'), t('Variants the game rarely hands out.'))}
     </div>`
     }).join('')}
     ${standout.length ? `<div class="se-card"><h3>${tx('Standout weapons')}</h3>
@@ -609,7 +609,7 @@ function sectionStats(s: SaveSummary, ed: EditorState): string {
   return `<p class="se-lead">${tx('The numbers the game keeps on your career. Changing most of them only changes what the stats screen shows.')}</p>
     <div class="segmented wrap" role="radiogroup" aria-label="${tx('Stat group')}">${tabs}</div>
     <div class="se-stats">${shown.map(st => `<div class="se-stat">
-      <h4>${esc(st.label)} ${st.risk === 'tested' ? '' : `<span class="runtime-tag ${st.risk === 'danger' ? 'warn' : ''}">${esc(st.risk === 'danger' ? t('Careful') : t('Untested'))}</span>`}</h4>
+      <h4>${esc(st.label)} ${st.risk === 'danger' ? `<span class="runtime-tag warn">${esc(t('Careful'))}</span>` : ''}</h4>
       ${st.help ? `<p class="se-note">${esc(st.help)}</p>` : ''}
       <div class="se-fields">${(st.entries ?? []).map((e: any) => numberField(`stat:${e.group}:${e.row}`,
         (st.entries.length > 1 ? ownerName(e.owner) : t('Value')), e.value, 0, st.max ?? 999999999,

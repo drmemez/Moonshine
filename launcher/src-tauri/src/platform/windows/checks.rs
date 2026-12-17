@@ -288,7 +288,7 @@ pub(crate) fn check_gpu(facts: &Facts) -> Check {
             "gpu",
             title,
             Status::Info,
-            format!("{vram} · AMD Radeon (Experimental)"),
+            format!("{vram} · AMD Radeon"),
         ),
         _ => Check::new("gpu", title, Status::Warn, vram),
     }

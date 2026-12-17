@@ -58,10 +58,10 @@ test('F10 caps and the frame queue have no row of their own: the launcher field 
   for (const field of linked) assert.ok(definitions.some(d => d.key === field.inGame), field.inGame)
 })
 
-test('Game pairs the experimental rain toggle with its live F10 override', () => {
+test('Game pairs the rain toggle with its live F10 override', () => {
   const game = settingsSections(definitions).find(s => s.id === 'game')
   const toggle = launchFields.find(f => f.key === 'rainFix')
-  assert.equal(toggle.label, 'Rain Fix (Experimental)')
+  assert.equal(toggle.label, 'Rain Fix')
   assert.equal(toggle.control, 'toggle')
   assert.ok(game.keys.includes('rainFix'))
   assert.ok(game.keys.includes('rain_fix'))

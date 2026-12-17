@@ -52,7 +52,7 @@ fn memory(cache: &Path) -> Check {
 pub(crate) fn run_checks(config: &Config, root: &Path, console: &str, texture: &str) -> Vec<Check> {
     let (hw, count) = super::hardware::cached();
     let detail = format!(
-        "{} adapter(s): {}. Guest selection unverified.",
+        "{} adapter(s): {}.",
         count,
         hw.gpu.as_deref().unwrap_or("unknown")
     );
@@ -93,7 +93,7 @@ pub(crate) fn run_checks(config: &Config, root: &Path, console: &str, texture: &
             "setup",
             "Linux setup",
             Status::Ok,
-            "Files and runner found. Vulkan and gameplay are unverified.",
+            "Files and runner found.",
         ),
         Err(e) => Check::new("setup", "Linux setup", Status::Bad, format!("{e:#}")),
     });

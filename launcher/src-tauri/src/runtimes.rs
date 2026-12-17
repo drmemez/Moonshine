@@ -176,7 +176,7 @@ const PACKAGES: &[Package] = &[
     Package {
         id: "dlss-nr",
         title: "DLSS 5 Neural Rendering 310.9.16 (RTX 50, NVIDIA-signed)",
-        detail: "Experimental",
+        detail: "DLSS 5 neural rendering for RTX 50 cards.",
         folder: "dlss",
         source: NR_ARCHIVE,
         members: &[Member::new(
@@ -189,7 +189,7 @@ const PACKAGES: &[Package] = &[
     Package {
         id: "dlss-nr-compat",
         title: "DLSS 5 Neural Rendering 310.9.16 (RTX 20/30/40, unsigned openNR)",
-        detail: "Experimental",
+        detail: "DLSS 5 neural rendering for RTX 20, 30 and 40 cards.",
         folder: "dlss-nr-compat",
         source: NR_ARCHIVE,
         members: &[Member::new(
