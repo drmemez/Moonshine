@@ -333,11 +333,21 @@ select:disabled {
 
 .page-title {
   font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 600;
+  font-size: 26px;
+  font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1.15;
   color: var(--fg);
+}
+.page-title::after {
+  content: '';
+  display: block;
+  width: 32px;
+  height: 3px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.85;
 }
 
 .page-meta {
@@ -423,9 +433,22 @@ select:disabled {
   min-width: 112px;
   padding: 0 30px;
   gap: 12px;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
 }
+
+/* Play always wears the theme's accent, with a soft glow in the same colour. */
+.btn.primary.btn-launch:not(:disabled, .is-running) {
+  box-shadow: 0 0 18px -4px color-mix(in srgb, var(--accent) 55%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+  transition: box-shadow 0.2s ease;
+}
+.btn.primary.btn-launch:not(:disabled, .is-running):hover {
+  box-shadow: 0 0 26px -4px color-mix(in srgb, var(--accent) 70%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+@media (prefers-reduced-motion: reduce) { .btn.primary.btn-launch { transition: none; } }
 
 .btn-launch svg {
   width: 11px;
@@ -767,8 +790,8 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 
 .card-title {
   font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .notice,
@@ -834,8 +857,8 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 
 .section-title {
   font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--fg);
 }
 

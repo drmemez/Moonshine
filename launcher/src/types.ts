@@ -22,8 +22,8 @@ export type SprintMode = 'click' | 'hold' | 'tap' | 'holda'
 export type PromptStyle = 'auto' | 'keys' | 'xbox' | 'playstation'
 export type AutoCenterMode = 'auto' | 'off' | 'on'
 export type LogFilter = 'all' | 'game' | 'shaders' | 'launcher' | 'problems'
-export type PresetId = 'moonlight' | 'moonshine' | 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk' | 'ink'
-export type BackendPresetId = 'moonlight' | 'moonshine' | 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk'
+export type PresetId = 'moonlight' | 'moonshine' | 'ember' | 'obsidian' | 'vice' | 'ocean' | 'crimson' | 'aurora' | 'sunset' | 'paper' | 'zinc' | 'chalk' | 'ink'
+export type BackendPresetId = 'moonlight' | 'moonshine' | 'ember' | 'obsidian' | 'vice' | 'ocean' | 'crimson' | 'aurora' | 'sunset' | 'paper' | 'zinc' | 'chalk'
 
 export interface Paths {
   gameDir: string

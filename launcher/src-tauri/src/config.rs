@@ -548,7 +548,7 @@ impl Config {
         ensure!(
             matches!(
                 self.theme.preset.as_str(),
-                "moonlight" | "moonshine" | "ember" | "obsidian" | "paper" | "zinc" | "chalk"
+                "moonlight" | "moonshine" | "ember" | "obsidian" | "vice" | "ocean" | "crimson" | "aurora" | "sunset" | "paper" | "zinc" | "chalk"
             ),
             "Unknown theme"
         );
