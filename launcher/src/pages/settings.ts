@@ -126,10 +126,9 @@ function renderSettings(): string {
     </div>
     <div class="settings-layout">
       <div class="settings-sections" role="tablist" aria-orientation="vertical" aria-label="${tx('Settings categories')}">
-        ${settingsTabs.map(({ id, label }) => `<button type="button" role="tab" id="category-${id}"
-          aria-controls="settings-content" data-settings-tab="${id}">
-          <span>${tx(label)}${id === 'experimental' ? ' <small id="experimental-count"></small>' : ''}</span>
-          <b id="changed-${id}"></b>
+        ${settingsTabs.map(({ id, label, group }) => `${group ? `<span class="settings-heading" role="presentation">${tx(group)}</span>` : ''}
+        <button type="button" role="tab" id="category-${id}" aria-controls="settings-content" data-settings-tab="${id}">
+          <span>${tx(label)}</span>
         </button>`).join('')}
       </div>
       <div class="settings-content" id="settings-content"></div>
@@ -153,11 +152,7 @@ export function syncSettingsCounts(): void {
     const active = id === state.settingsTab
     btn.tabIndex = active ? 0 : -1
     btn.setAttribute('aria-selected', String(active && !filtering))
-    const badge = el('changed-' + id)!
-    badge.textContent = String(count)
-    badge.hidden = count === 0
-    badge.setAttribute('aria-label', t('{0} changed', count))
-    if (id === 'experimental') el('experimental-count')!.textContent = String(keys.length)
+    btn.classList.toggle('has-changes', count > 0)
     if (active) reset.disabled = id === 'keybinds'
       ? !state.bindingsSource || state.bindingsLoading || (!count && !state.bindingsError)
       : !count

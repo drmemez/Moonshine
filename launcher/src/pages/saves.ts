@@ -1,8 +1,9 @@
 import {
-  backupSaves, currentSaves, findSaves, importSaves, listSaveBackups,
+  backupSaves, currentSaves, deleteSaveBackups, findSaves, importSaves, listSaveBackups,
   openSavesFolder, previewSaveImport, restoreSaves, type ImportResult, type SaveBackup,
 } from '../api/saves'
 import { backendText } from '../backend-text'
+import { confirmAction } from '../confirm'
 import { icons } from '../controls'
 import { setNotice } from '../feedback'
 import { t } from '../i18n'
@@ -12,10 +13,10 @@ import type { SaveSource } from '../types'
 import { esc } from '../ui'
 import { type Page, views } from '../views'
 import { open } from '@tauri-apps/plugin-dialog'
-import { confirmSaveImport, confirmSaveRestore, saveDate, slotCount } from './saves/confirm'
-import { renderProfilesSection } from './save-profiles'
+import { confirmSaveImport, confirmSaveRestore, containerName, saveDate, slotCount } from './saves/confirm'
+import { openedProfile, renderProfilesSection } from './save-profiles'
 import { refreshStorySaves, renderSaveEditor, renderStorySavesSection, storySavesOpen } from './save-editor'
-import { refreshStoryPoints, renderStoryPointsSection } from './story-points'
+import { noPrologueAvailable, refreshStoryPoints, renderStoryPointsSection } from './story-points'
 import './saves.css'
 
 export { confirmSaveImport } from './saves/confirm'
@@ -91,7 +92,9 @@ function saveReason(reason: string): string {
   const removed = /^Removed profile (.+)$/.exec(reason)
   if (removed) return t('Removed profile {0}', removed[1])
   const edit = /^Before editing (.+)$/.exec(reason)
-  if (edit) return t('Before editing {0}', edit[1])
+  if (edit) return t('Before editing {0}', containerName(edit[1]))
+  const deleted = /^Before deleting (.+)$/.exec(reason)
+  if (deleted) return t('Before deleting {0}', containerName(deleted[1]))
   const version = /^Before update to (.+)$/.exec(reason)
   return version ? t('Before update to {0}', version[1]) : reason
 }
@@ -107,6 +110,7 @@ function backupRow(backup: SaveBackup, destination: string, disabled: string): s
     <div class="runtime-actions" role="group" aria-label="${esc(date)}">
       <button type="button" class="btn sm" data-action="saves-restore" ${attrs}${disabled}>${tx('Restore backup')}</button>
       <button type="button" class="btn sm icon-only ghost" data-action="saves-open" ${attrs} title="${tx('Open folder')}" aria-label="${tx('Open folder')}">${icons.folder}</button>
+      <button type="button" class="btn sm danger" data-action="saves-backup-delete" ${attrs}${disabled}>${tx('Delete backup')}</button>
     </div>
   </article>`
 }
@@ -157,22 +161,29 @@ function renderSaves(): string {
     : state.setupBusy === 'saves-import' ? tx('Importing saves…')
     : state.setupBusy === 'saves-backup' ? tx('Backing up saves…')
     : state.setupBusy === 'saves-restore' ? tx('Restoring saves…') : ''
+  const profile = openedProfile()
   return `
-    <section class="card save-current" aria-labelledby="saves-heading">
-      <div class="runtime-row">
+    <p class="runtime-detail sv-intro">${tx('Saves live inside profiles. First choose or make a profile, then edit, copy, move through the story or delete the saves inside it. Every change backs up your saves first.')}</p>
+    ${renderProfilesSection(noPrologueAvailable())}
+    <section class="sv-step" aria-labelledby="saves-inside-heading">
+      <div class="sv-step-head">
+        <span class="sv-step-n" aria-hidden="true">2</span>
+        <div>
+          <h2 class="card-title" id="saves-inside-heading" tabindex="-1">${profile ? tx('Saves in {0}', profile.name) : tx('Saves in the profile')}</h2>
+          <p class="runtime-detail">${profile ? tx('These are the saves the game loads while this profile is open.') : tx('Open a profile in step 1 to see its saves here.')}</p>
+        </div>
+      </div>
+      ${profile ? `
+      <div class="sv-toolbar">
         <div class="runtime-info">
-          <div class="runtime-title-line">
-            <span class="dot ${current?.slots ? 'ok' : 'hollow'}"></span>
-            <h2 class="runtime-title" id="saves-heading" tabindex="-1">${tx('Current saves')}</h2>
-            ${current ? `<span class="runtime-tag">${esc(slotCount(current.slots))}</span>` : ''}
-          </div>
-          <bdi dir="ltr" class="runtime-detail save-path">${esc(current?.path || dataDir)}</bdi>
           ${overview?.currentError ? saveError(overview.currentError) : `<p class="runtime-detail">${!current ? tx('Loading saves…')
-            : current.slots ? tx('Newest save {0}', saveDate(current.newest)) : tx('No story saves yet.')}${current?.label ? ` · <bdi>${esc(current.label)}</bdi>` : ''}</p>`}
+            : current.slots ? `${esc(slotCount(current.slots))} · ${tx('Newest save {0}', saveDate(current.newest))}` : tx('No story saves yet.')}</p>`}
+          <bdi dir="ltr" class="runtime-detail save-path" id="saves-heading" tabindex="-1">${esc(current?.path || dataDir)}</bdi>
         </div>
         <div class="runtime-actions">
-          <button type="button" class="btn sm" data-action="saves-open" ${destination}>${icons.folder}<span>${tx('Open folder')}</span></button>
-          <button type="button" class="btn sm" id="saves-backup" data-action="saves-backup" ${destination}${current?.slots ? disabled : ' disabled'}>${tx('Back up now')}</button>
+          <button type="button" class="btn sm" data-action="saves-open" ${destination} title="${tx('Show this profile’s save files in Explorer')}">${icons.folder}<span>${tx('Open folder')}</span></button>
+          <button type="button" class="btn sm" id="saves-backup" data-action="saves-backup" ${destination}${current?.slots ? disabled : ' disabled'}
+            title="${tx('Keep a copy of every save in this profile under Backups')}">${tx('Back up now')}</button>
         </div>
       </div>
       ${busy ? `<p class="runtime-detail" role="status">${busy}</p>` : ''}
@@ -180,23 +191,27 @@ function renderSaves(): string {
         <span class="runtime-detail">${tx('Previous saves backed up as {0}', undo)}</span>
         ${backups?.some(b => b.id === undo) ? `<button type="button" class="btn sm" data-action="saves-restore" data-backup="${esc(undo)}" ${destination}${disabled}>${tx('Restore backup')}</button>` : ''}
       </div>` : ''}
-    </section>
-    ${renderProfilesSection()}
-    ${renderStorySavesSection()}
-    ${renderStoryPointsSection()}
-    <section aria-labelledby="save-source-heading">
-      <div class="card-head">
-        <h2 class="card-title" id="save-source-heading">${tx('Import from another install')}</h2>
-        <button type="button" class="btn sm" id="saves-browse" data-action="saves-browse"${state.setupBusy ? ' disabled' : ''}>${icons.folder}<span>${tx('Pick folder')}</span></button>
-      </div>
-      ${rows || (overview?.sourcesError ? saveError(overview.sourcesError)
-        : `<p class="save-empty">${state.saveSources === null ? tx('Looking for saves…') : tx('No other saves found. Pick a folder to search another location.')}</p>`)}
-    </section>
-    <section aria-labelledby="save-backups-heading">
-      <div class="card-head"><h2 class="card-title" id="save-backups-heading">${tx('Backups')}</h2></div>
-      ${backups?.length ? backups.map(b => backupRow(b, dataDir, disabled)).join('')
-        : overview?.backupsError ? saveError(overview.backupsError)
-        : `<p class="save-empty">${backups ? tx('No backups yet.') : tx('Loading backups…')}</p>`}
+      ${renderStorySavesSection()}
+      <section aria-labelledby="save-source-heading">
+        <div class="card-head">
+          <h3 class="card-title" id="save-source-heading">${tx('Import saves')}</h3>
+          <button type="button" class="btn sm" id="saves-browse" data-action="saves-browse"${state.setupBusy ? ' disabled' : ''}>${icons.folder}<span>${tx('Pick folder')}</span></button>
+        </div>
+        <p class="runtime-detail">${tx('Copies the saves from another install into this profile. Slots with the same number are replaced; your saves are backed up first.')}</p>
+        ${rows || (overview?.sourcesError ? saveError(overview.sourcesError)
+          : `<p class="save-empty">${state.saveSources === null ? tx('Looking for saves…') : tx('No other saves found. Pick a folder to search another location.')}</p>`)}
+      </section>
+      ${renderStoryPointsSection()}
+      <section aria-labelledby="save-backups-heading">
+        <div class="card-head">
+          <h3 class="card-title" id="save-backups-heading">${tx('Backups')}</h3>
+          ${backups?.length ? `<button type="button" class="btn sm danger" data-action="saves-backups-clear" ${destination}${disabled}>${tx('Delete all backups')}</button>` : ''}
+        </div>
+        <p class="runtime-detail">${tx('Moonshine makes one before every change, and Back up now makes one any time. Restore puts a backup’s saves into the open profile, replacing what is there; those are backed up first too. Delete backup removes a backup for good.')}</p>
+        ${backups?.length ? backups.map(b => backupRow(b, dataDir, disabled)).join('')
+          : overview?.backupsError ? saveError(overview.backupsError)
+          : `<p class="save-empty">${backups ? tx('No backups yet.') : tx('Loading backups…')}</p>`}
+      </section>` : `<div class="sv-closed"><p>${tx('Open a profile in step 1 to see its saves here.')}</p></div>`}
     </section>`
 }
 
@@ -256,6 +271,7 @@ async function importSaveSource(src: SaveSource): Promise<ImportResult | null> {
       redrawSaves()
       const result = await importSaves(preview, src.label)
       state.setupResults[key] = result.message
+      setNotice()
       rememberBackup(dataDir, result.backupId)
       return result
     })
@@ -298,6 +314,29 @@ async function runSaveAction(name: string, triggerBtn?: HTMLButtonElement): Prom
         await backupSaves(dataDir)
         if (dataDir !== state.config.paths.dataDir) return
         setNotice(t('Saves backed up.'))
+        void refreshSaveSources()
+      })
+    } else if (name === 'saves-backup-delete' && entry) {
+      if (!await confirmAction(t('Delete this backup?'), `<p>${esc(saveDate(entry.created))} · ${esc(saveReason(entry.reason))}</p>
+        <p>${tx('This backup is removed for good and cannot be restored afterwards. Your saves stay as they are.')}</p>`, t('Delete backup'), t('Cancel'), true)) return
+      if (saveChangesBlocked() || dataDir !== state.config.paths.dataDir) return
+      await changeSaves(name, async () => {
+        await deleteSaveBackups(dataDir, [entry.id])
+        if (state.saveUndo?.backupId === entry.id) state.saveUndo = undefined
+        setNotice(t('Backup deleted.'))
+        void refreshSaveSources()
+      })
+    } else if (name === 'saves-backups-clear') {
+      const all = snapshot?.dataDir === dataDir ? snapshot.backups ?? [] : []
+      if (!all.length) return
+      if (!await confirmAction(t('Delete all {0} backups?', all.length),
+        `<p>${tx('Every backup is removed for good and none can be restored afterwards. Your saves and profiles stay as they are.')}</p>`,
+        t('Delete all backups'), t('Cancel'), true)) return
+      if (saveChangesBlocked() || dataDir !== state.config.paths.dataDir) return
+      await changeSaves(name, async () => {
+        await deleteSaveBackups(dataDir, all.map(b => b.id))
+        state.saveUndo = undefined
+        setNotice(t('All backups deleted.'))
         void refreshSaveSources()
       })
     } else if (name === 'saves-restore' && entry) {

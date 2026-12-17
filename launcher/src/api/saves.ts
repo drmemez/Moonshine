@@ -61,6 +61,9 @@ export const backupSaves = (dataDir: string) =>
 export const listSaveBackups = (dataDir: string) =>
   invoke<SaveBackup[]>('list_save_backups', { dataDir })
 
+export const deleteSaveBackups = (dataDir: string, backupIds: string[]) =>
+  invoke<SaveBackup[]>('delete_save_backups', { dataDir, backupIds })
+
 /** Returns the undo backup ID, or null if there was no active tree. */
 export const restoreSaves = (dataDir: string, backupId: string) =>
   invoke<string | null>('restore_saves', { dataDir, backupId })

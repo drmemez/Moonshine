@@ -35,7 +35,7 @@ function fixture(nvidia = true, intel = false) {
     isNvidiaGpu: () => nvidia, isIntelGpu: () => intel, optimizerActive: () => false, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},
     el: id => elements[id], icons: { play: 'play', stop: 'stop' }, esc: String, tx: String,
     t: (key, ...values) => key.replace(/\{(\d+)\}/g, (_, index) => values[index]),
-    pathsReady: () => true, getLanguage: () => 'en', formatDuration: ms => String(ms), formatBytes: bytes => (bytes / 2 ** 30).toFixed(1) + ' GiB',
+    pathsReady: () => true, profileChosen: () => true, getLanguage: () => 'en', formatDuration: ms => String(ms), formatBytes: bytes => (bytes / 2 ** 30).toFixed(1) + ' GiB',
     placeLaunchGroup() {},
     saveConfig: async () => { writes.push('config') },
     flushSettingWrites() { writes.push({ ...state.pendingSettingWrites }); state.pendingSettingWrites = {} },

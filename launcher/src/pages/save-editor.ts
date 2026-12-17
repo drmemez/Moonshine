@@ -1,6 +1,6 @@
 import { open } from '@tauri-apps/plugin-dialog'
 import {
-  applySaveEdits, copySaveToSlot, fetchSaveKey, findSaveValues, forgetSaveKey, listSaveSections, listStorySaves,
+  applySaveEdits, copySaveToSlot, deleteStorySave, fetchSaveKey, findSaveValues, forgetSaveKey, listSaveSections, listStorySaves,
   loadSaveKey, planSaveEdits, readStorySave, saveEditorCatalog, saveEditorStatus, setSaveValues,
   type AppliedEdits, type CatalogItem, type EditorStatus, type EditStep, type SaveSection, type SaveSummary,
   type SaveValue, type StorySave, type ValueEdit, type ValuePage,
@@ -15,7 +15,7 @@ import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
 import { freshRows, pickAll, pickRow, renderRows, stepsFor, type RowCategory, type RowsState } from './save-editor-rows'
-import { pickStorySave } from './story-points'
+import { pickStorySave, refreshStoryPoints, slotName } from './story-points'
 import { saveDate } from './saves/confirm'
 import './save-editor.css'
 
@@ -251,12 +251,6 @@ function sortedSaves(ed: EditorState): StorySave[] {
   return list.sort(by[ed.sort])
 }
 
-function slotName(save: StorySave): string {
-  if (save.autosave) return t('Autosave')
-  const n = Number(save.slot.slice(4))
-  return Number.isFinite(n) ? t('Slot {0}', n + 1) : save.slot
-}
-
 function storyCard(save: StorySave, ed: EditorState, disabled: string): string {
   const pct = save.percent ?? 0
   const target = ed.copyTarget[save.id] ?? ''
@@ -279,12 +273,20 @@ function storyCard(save: StorySave, ed: EditorState, disabled: string): string {
       <button type="button" class="btn sm primary" data-se="open" data-id="${esc(save.id)}"${disabled}>${icons.settings}<span>${tx('Edit this save')}</span></button>
       <label class="se-copy">
         <select data-se-copy-target="${esc(save.id)}" aria-label="${tx('Copy to slot')}"${disabled}>
-          <option value="">${tx('Copy to slot…')}</option>${slots}
+          <option value="">${tx('Copy to another slot…')}</option>${slots}
         </select>
       </label>
       <button type="button" class="btn sm" data-se="copy" data-id="${esc(save.id)}"${target ? disabled : ' disabled'}>${icons.copy}<span>${tx('Copy')}</span></button>
+      <button type="button" class="btn sm danger" data-se="delete" data-id="${esc(save.id)}"${disabled}>${tx('Delete save')}</button>
     </div>
   </article>`
+}
+
+/** Slot counts, the story picker and kept saves all follow the saves folder. */
+async function afterSlotChange(): Promise<void> {
+  state.saveOverview = undefined
+  await import('./saves').then(m => m.refreshSaveSources())
+  await refreshStoryPoints()
 }
 
 function keyCard(ed: EditorState, disabled: string): string {
@@ -314,9 +316,9 @@ export function renderStorySavesSection(): string {
     .join('')
   return `<section class="se-saves" aria-labelledby="story-saves-heading">
     <div class="card-head">
-      <h2 class="card-title" id="story-saves-heading">${tx('Story saves')}</h2>
-      <span class="runtime-detail">${tx('Edit money, stats, weapons, clothes, cars, the map and 100% completion. Every edit backs up your saves first.')}</span>
+      <h3 class="card-title" id="story-saves-heading">${tx('Story saves')}</h3>
     </div>
+    <p class="runtime-detail">${tx('Edit this save opens the editor: money, stats, weapons, clothes, cars, the map, 100% completion and the story. Copy puts a duplicate in another slot. Delete save removes it from this profile. Every change backs up your saves first.')}</p>
     ${ed.statusError ? `<p class="se-note warn">${esc(backendText(ed.statusError))}</p>` : ''}
     ${engineDown ? `<p class="se-note warn" role="alert">${esc(backendText(ed.status?.engineError ?? ''))}</p>` : ''}
     ${keyCard(ed, disabled)}
@@ -328,8 +330,7 @@ export function renderStorySavesSection(): string {
       : !ed.saves ? `<p class="save-empty">${tx('Looking for story saves…')}</p>`
       : !ed.saves.length ? `<p class="save-empty">${tx('No story saves yet. Play until the game saves, then come back.')}</p>`
       : `<div class="se-save-grid">${list.map(save => storyCard(save, ed, ed.status?.keyReady ? disabled : ' disabled')).join('')}</div>`}
-    ${ed.status?.keyReady ? `<p class="se-credit">${tx('Save editing is based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage). This is a modified version; it is not made or supported by NotHGM.')}
-      <button type="button" class="link-btn" data-se="forget-key"${disabled}>${tx('Remove the save key')}</button></p>` : ''}
+    ${ed.status?.keyReady ? `<p class="se-credit">${tx('The save key is stored in your data folder.')} <button type="button" class="link-btn danger" data-se="forget-key"${disabled}>${tx('Remove the save key')}</button></p>` : ''}
   </section>`
 }
 
@@ -648,7 +649,7 @@ function statCategory(key: string): string {
   }
 }
 
-function sectionStory(s: SaveSummary, ed: EditorState): string {
+function sectionStory(s: SaveSummary): string {
   const story = s.story ?? {}
   const chapters: any[] = story.chapters ?? []
   const missions: any[] = story.missions ?? []
@@ -867,7 +868,7 @@ export function renderSaveEditor(): string {
       case 'completion': body = sectionCompletion(s, ed); break
       case 'trophies': body = sectionTrophies(s, ed); break
       case 'stats': body = sectionStats(s, ed); break
-      case 'story': body = sectionStory(s, ed); break
+      case 'story': body = sectionStory(s); break
       case 'values': body = sectionValues(ed); break
       case 'rows': body = renderRows(rowCats(ed), ed.rows, editorBlocked() ? ' disabled' : ''); break
     }
@@ -1022,7 +1023,12 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
   const { se, id, key, value, who, group } = target.dataset
   try {
     switch (se) {
-      case 'open': if (id && !editorBlocked()) await openSave(id); return
+      case 'open':
+        if (id && !editorBlocked()) {
+          setNotice()
+          await openSave(id)
+        }
+        return
       case 'close':
         ed.openId = undefined
         ed.summary = undefined
@@ -1046,7 +1052,12 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
         el('se-tab-' + ed.section)?.focus()
         if (ed.section === 'values' && !ed.values.page && !ed.values.loading) await loadValues(ed)
         return
-      case 'values-find': await loadValues(ed); return
+      case 'values-find': {
+        const box = document.querySelector<HTMLInputElement>('[data-se-query]')
+        if (box) ed.values.query = box.value
+        await loadValues(ed)
+        return
+      }
       case 'values-page': await loadValues(ed, Number(value) || 0); return
       case 'values-discard': ed.values.edits.clear(); redrawEditor(); return
       case 'values-save': await saveValues(ed); return
@@ -1069,7 +1080,7 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
         return
       }
       case 'forget-key':
-        if (!await confirmAction(t('Remove the save key?'), `<p>${tx('Your saves stay as they are. You need the key again to edit them.')}</p>`, t('Remove'))) return
+        if (!await confirmAction(t('Remove the save key?'), `<p>${tx('Your saves stay as they are. You need the key again to edit them.')}</p>`, t('Remove'), t('Cancel'), true)) return
         await forgetSaveKey(dataDir)
         await refreshStorySaves()
         return
@@ -1078,7 +1089,7 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
         const save = ed.saves?.find(s => s.id === id)
         if (!id || !dest || !save || editorBlocked()) return
         const replaced = ed.saves?.find(s => s.slot === dest)
-        const ok = await confirmAction(t('Copy this save?'), `<p><bdi>${esc(save.title)}</bdi> → ${esc(t('Slot {0}', Number(dest.slice(4)) + 1))}</p>
+        const ok = await confirmAction(t('Copy this save?'), `<p><bdi>${esc(save.title.replace(/^\(Autosave\)\s*/, ''))}</bdi> · ${esc(slotName(save))} → ${esc(t('Slot {0}', Number(dest.slice(4)) + 1))}</p>
           ${replaced ? `<p class="save-warning">${tx('This replaces {0} in that slot. All saves are backed up first.', replaced.title)}</p>` : `<p>${tx('All saves are backed up first.')}</p>`}`, t('Copy'))
         if (!ok) return
         ed.busy = t('Copying…')
@@ -1087,6 +1098,23 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
         delete ed.copyTarget[id]
         setNotice(t('Save copied. Load it from the game menu.'))
         redrawEditor()
+        void afterSlotChange()
+        return
+      }
+      case 'delete': {
+        const save = ed.saves?.find(s => s.id === id)
+        if (!id || !save || editorBlocked()) return
+        const name = save.title.replace(/^\(Autosave\)\s*/, '')
+        const ok = await confirmAction(t('Delete this save?'), `<p><bdi>${esc(name)}</bdi> · ${esc(slotName(save))} · ${esc(t('Story progress {0}', storyPercent(save.percent)))}</p>
+          <p>${tx('The save leaves this profile and the game no longer shows it. A backup of all your saves is made first, so you can bring it back from Backups at the bottom of this page.')}</p>`,
+          t('Delete save'), t('Cancel'), true)
+        if (!ok) return
+        ed.busy = t('Deleting…')
+        redrawEditor()
+        try { ed.saves = await deleteStorySave(dataDir, id) } finally { ed.busy = undefined }
+        setNotice(t('Deleted {0}. A copy is kept under Backups.', slotName(save)))
+        redrawEditor()
+        void afterSlotChange()
         return
       }
       case 'toggle-step': {

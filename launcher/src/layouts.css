@@ -171,6 +171,10 @@ html:is([lang="ja"], [lang="ko"], [lang^="zh"], [dir="rtl"]) .page-eyebrow { let
     mask-composite: intersect;
   }
 
+}
+
+/* Top bar and Sidebar share the Play page's side column. */
+:root:is([data-layout="top"], [data-layout="sidebar"]) {
   & .play-layout:has(.play-side) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 248px;
@@ -234,17 +238,6 @@ html:is([lang="ja"], [lang="ko"], [lang^="zh"], [dir="rtl"]) .page-eyebrow { let
     flex: none;
     padding: 0 12px;
   }
-
-  & .session-summary {
-    margin: 12px 0 8px;
-    padding: 12px 14px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: var(--card);
-  }
-
-  & .session-summary .side-big b { font-size: 26px; }
-  & .session-summary > * + * { margin-top: 4px; }
 
   & .play-hero {
     height: 236px;
@@ -455,7 +448,6 @@ html:is([lang="ja"], [lang="ko"], [lang^="zh"], [dir="rtl"]) .page-eyebrow { let
   & .on-play .session-summary { grid-column: 2; }
   & .session-summary .side-grid { grid-template-columns: repeat(3, auto); gap: 26px; }
   & .session-summary dd { font-size: 17px; }
-  & .facts-bar .fact-item:not(.warn) { display: none; }
 
   /* The header fills the window, so a notice after it would start off-screen. */
   & .on-play .notice {
@@ -533,8 +525,8 @@ html:is([lang="ja"], [lang="ko"], [lang^="zh"], [dir="rtl"]) .page-eyebrow { let
 .layout-preview .pv-dots { width: 3%; background: repeating-linear-gradient(var(--chip-line) 0 5px, transparent 5px 13px); }
 
 @media (max-width: 940px) {
-  :root[data-layout="top"] .play-layout:has(.play-side) { grid-template-columns: minmax(0, 1fr); }
-  :root[data-layout="top"] .play-side { grid-template-columns: 1fr 1fr; align-items: stretch; }
+  :root:is([data-layout="top"], [data-layout="sidebar"]) .play-layout:has(.play-side) { grid-template-columns: minmax(0, 1fr); }
+  :root:is([data-layout="top"], [data-layout="sidebar"]) .play-side { grid-template-columns: 1fr 1fr; align-items: stretch; }
   :root:is([data-layout="top"], [data-layout="focus"]) .rail { gap: 14px; padding-inline-start: 18px; }
   :root:is([data-layout="top"], [data-layout="focus"]) .nav-item { padding-inline: 8px; }
   :root:is([data-layout="top"], [data-layout="focus"]) .nav-item[aria-selected="true"]::after { inset-inline: 8px; }
@@ -544,7 +536,6 @@ html:is([lang="ja"], [lang="ko"], [lang^="zh"], [dir="rtl"]) .page-eyebrow { let
 }
 
 @media (max-height: 560px) {
-  :root[data-layout="sidebar"] .session-summary { display: none; }
   :root[data-layout="sidebar"] .wordmark { padding-bottom: 12px; }
   :root[data-layout="sidebar"] .nav-item { height: 32px; }
 }

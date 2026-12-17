@@ -365,3 +365,4 @@
 .runtime-tag.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
 .sp-all > summary { cursor: pointer; font-size: 13px; color: var(--fg-muted); padding-block: 6px; }
 .sp-all[open] > summary { color: var(--fg); }
+.se-save-actions .btn.danger { margin-inline-start: auto; }

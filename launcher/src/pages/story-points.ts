@@ -11,8 +11,8 @@ import { isBusyProcess, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
-import { switchSaveProfile } from '../api/saves'
-import { askProfileName, refreshSaveProfiles } from './save-profiles'
+import { switchSaveProfile, type SaveProfile } from '../api/saves'
+import { askProfileName, markProfileOpened, refreshSaveProfiles } from './save-profiles'
 import { saveDate } from './saves/confirm'
 
 /** What a mission button changes: the picked save, or a new save in its own profile. */
@@ -133,8 +133,14 @@ export async function pickStorySave(id: string): Promise<void> {
   heading?.focus()
 }
 
+export function slotName(save: StorySave): string {
+  if (save.autosave) return t('Autosave')
+  const n = Number(save.slot.slice(4))
+  return Number.isFinite(n) ? t('Slot {0}', n + 1) : save.slot
+}
+
 function saveLabel(save: StorySave): string {
-  return `${bareTitle(save.title)} · ${save.autosave ? t('Autosave') : t('Slot {0}', save.index)} · ${percentText(save.percent)}`
+  return `${bareTitle(save.title)} · ${slotName(save)} · ${percentText(save.percent)}`
 }
 
 function renderWhere(view: StoryView, disabled: string): string {
@@ -237,7 +243,7 @@ function pointRow(point: StoryPoint, disabled: string): string {
     </div>
     <div class="runtime-actions">
       <button type="button" class="btn sm" data-action="point-start" data-point="${esc(point.id)}"${disabled}>${tx('New profile from here')}</button>
-      <button type="button" class="btn sm ghost" data-action="point-remove" data-point="${esc(point.id)}" aria-label="${esc(t('Forget {0}', bareTitle(point.title)))}"${disabled}>${tx('Forget')}</button>
+      <button type="button" class="btn sm danger" data-action="point-remove" data-point="${esc(point.id)}" aria-label="${esc(t('Forget {0}', bareTitle(point.title)))}"${disabled}>${tx('Forget this copy')}</button>
     </div>
   </li>`
 }
@@ -283,16 +289,9 @@ export function renderStoryPointsSection(): string {
   const dataDir = state.config.paths.dataDir
   const ours = story?.dataDir === dataDir ? story : undefined
   const disabled = blocked() ? ' disabled' : ''
-  const skip = storyReady() ? chapterStart(1) : undefined
-  const keptSkip = skip ? undefined : afterPrologue()
   return `<section aria-labelledby="story-points-heading" class="sp-section">
     <div class="card-head">
-      <h2 class="card-title" id="story-points-heading" tabindex="-1">${tx('Story and missions')}</h2>
-      <div class="runtime-actions">
-        <button type="button" class="btn sm" data-action="point-new-game"${disabled}>${tx('New game')}</button>
-        ${skip ? `<button type="button" class="btn sm" data-action="story-to" data-mission="${esc(skip.id)}"${disabled}>${tx('Skip the prologue')}</button>`
-          : keptSkip ? `<button type="button" class="btn sm" data-action="point-start" data-point="${esc(keptSkip.id)}"${disabled}>${tx('Skip the prologue')}</button>` : ''}
-      </div>
+      <h3 class="card-title" id="story-points-heading" tabindex="-1">${tx('Story and missions')}</h3>
     </div>
     <p class="runtime-detail">${tx('Pick a save, then any mission in any chapter to play from there, or skip the mission you are on. Moonshine moves the story the way the game does, writes it as a new version of that save and backs up your saves first. Close the game before changing a save.')}</p>
     ${renderBody(ours, disabled)}
@@ -315,14 +314,15 @@ async function change<T>(work: (dataDir: string) => Promise<T>): Promise<T | und
   }
 }
 
-async function newSaveAt(mission: StoryMission): Promise<void> {
-  const answer = await askProfileName(t('New save at {0}', mission.title), mission.title, t('Create'), false)
+async function newSaveAt(mission: StoryMission, name = mission.title): Promise<void> {
+  const answer = await askProfileName(t('New save at {0}', mission.title), name, t('Create'), false)
   if (!answer) return
   const sides = !!story?.sides
   const made = await change(async dataDir => {
     const profiles = await newStorySave(dataDir, state.config.paths.gameDir, answer.name, mission.id, sides)
     const id = profiles.find(p => p.name === answer.name && !p.active)?.id
     if (id) await switchSaveProfile(dataDir, id)
+    markProfileOpened()
     return profiles
   })
   if (!made) return
@@ -345,12 +345,13 @@ async function moveStory(missionId: string, skip: boolean): Promise<void> {
   const order = view.missions.findIndex(m => m.id === mission.id)
   const behind = view.position.done.includes(mission.id)
     || (view.position.upNext.length > 0 && view.position.upNext.every(id => view.missions.findIndex(m => m.id === id) > order))
-  const heading = skip ? t('Skip {0}?', mission.title) : t('Play from {0}?', mission.title)
+  const slot = slotName(save)
+  const heading = skip ? t('Skip {0}', mission.title) : t('Play from {0}', mission.title)
   const body = `<p>${skip
-    ? tx('{0} counts as passed in {1} and the story moves on to what comes after it.', mission.title, bareTitle(save.title))
+    ? tx('{0} counts as passed in this save ({1}) and the story moves on to what comes after it.', mission.title, slot)
     : behind
-      ? tx('{0} is behind where {1} is, so the story is played again from a new game up to it. Missions after it are no longer done.', mission.title, bareTitle(save.title))
-      : tx('The missions between where {1} is and {0} count as passed, and {0} becomes the next mission.', mission.title, bareTitle(save.title))}</p>
+      ? tx('{0} comes before where this save ({1}) is, so the story is played again from a new game up to it. Missions after it are no longer done.', mission.title, slot)
+      : tx('The missions between where this save ({1}) is and {0} count as passed, and {0} becomes the next mission.', mission.title, slot)}</p>
     ${sides ? `<p>${tx('Side missions before it are passed too, where the story allows it.')}</p>` : ''}
     <p>${tx('Money, weapons and other rewards from passed missions are not added. Your saves are backed up first, so you can undo this from Backups.')}</p>
     <p>${tx('Load the save from the game menu after this.')}</p>`
@@ -359,10 +360,25 @@ async function moveStory(missionId: string, skip: boolean): Promise<void> {
   if (!moved) return
   const next = moved.position.upNext.map(id => view.missions.find(m => m.id === id)?.title).filter(Boolean)
   setNotice(next.length
-    ? t('{0} is now at {1} ({2}). Up next: {3}.', bareTitle(moved.title), chapterName(moved.position.chapter), percentText(moved.percent), next.join(', '))
-    : t('{0} is now at {1} ({2}).', bareTitle(moved.title), chapterName(moved.position.chapter), percentText(moved.percent)))
+    ? t('{0} is now at {1} ({2}). Up next: {3}.', slot, chapterName(moved.position.chapter), percentText(moved.percent), next.join(', '))
+    : t('{0} is now at {1} ({2}).', slot, chapterName(moved.position.chapter), percentText(moved.percent)))
   if (story) story.chapter = moved.position.chapter
+  await import('./save-editor').then(m => m.refreshStorySaves())
   await refreshStoryPoints()
+}
+
+/** Whether "New game without the prologue" has something to start from. */
+export function noPrologueAvailable(): boolean {
+  return (storyReady() && !!chapterStart(1)) || !!afterPrologue()
+}
+
+async function switchTo(dataDir: string, name: string, list: SaveProfile[]): Promise<void> {
+  const id = list.find(p => p.name === name && !p.active)?.id
+  if (id) await switchSaveProfile(dataDir, id)
+  markProfileOpened()
+  state.saveOverview = undefined
+  await refreshSaveProfiles()
+  if (state.tab === 'Saves') await import('./saves').then(m => m.refreshSaveSources())
 }
 
 export async function runStoryPointAction(name: string, trigger?: HTMLElement): Promise<void> {
@@ -397,20 +413,25 @@ export async function runStoryPointAction(name: string, trigger?: HTMLElement): 
     if (!answer) return
     await change(async dataDir => {
       const { createSaveProfile } = await import('../api/saves')
-      await createSaveProfile(dataDir, answer.name, false)
-      setNotice(t('{0} is ready. Switch to it under Save profiles, then start the game for a fresh story.', answer.name))
-      await refreshSaveProfiles()
+      await switchTo(dataDir, answer.name, await createSaveProfile(dataDir, answer.name, false))
+      setNotice(t('{0} is now your active profile. Start the game for a fresh story.', answer.name))
     })
+    await refreshStoryPoints()
+  } else if (name === 'point-skip-prologue') {
+    const start = storyReady() ? chapterStart(1) : undefined
+    const kept = start ? undefined : afterPrologue()
+    if (start) await newSaveAt(start, t('New game, no prologue'))
+    else if (kept) await runStoryPointAction('point-start', Object.assign(document.createElement('button'), { dataset: { point: kept.id } }))
   } else if (name === 'point-start' && point) {
     const answer = await askProfileName(t('New profile from {0}', bareTitle(point.title)), bareTitle(point.title), t('Create'), false)
     if (!answer) return
     await change(async dataDir => {
-      await startProfileFromPoint(dataDir, point.id, answer.name)
-      setNotice(t('{0} is ready. Switch to it under Save profiles, then load the save from the game menu.', answer.name))
-      await refreshSaveProfiles()
+      await switchTo(dataDir, answer.name, await startProfileFromPoint(dataDir, point.id, answer.name))
+      setNotice(t('{0} is now your active profile. Load the save from the game menu.', answer.name))
     })
+    await refreshStoryPoints()
   } else if (name === 'point-remove' && point) {
-    if (!await confirmAction(t('Forget {0}?', bareTitle(point.title)), `<p>${tx('Only this copy is removed. Your saves and profiles stay as they are.')}</p>`, t('Forget'))) return
+    if (!await confirmAction(t('Forget {0}', bareTitle(point.title)), `<p>${tx('Only this copy is removed. Your saves and profiles stay as they are.')}</p>`, t('Forget'), t('Cancel'), true)) return
     await change(dataDir => removeStoryPoint(dataDir, point.id))
     await refreshStoryPoints()
   }

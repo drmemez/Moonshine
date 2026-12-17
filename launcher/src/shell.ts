@@ -21,7 +21,7 @@ import { playHeading, playPage, updateFactsBar, updateQuickGraphics, updateShade
 import { showFirstRun } from './pages/first-run'
 import { renderSessionSummary, showRow, updatePlayHero } from './pages/play-hero'
 import { refreshSaveSources, runSaveAction, savesPage } from './pages/saves'
-import { refreshSaveProfiles, runProfileAction } from './pages/save-profiles'
+import { profileChosen, refreshSaveProfiles, runProfileAction } from './pages/save-profiles'
 import {
   applyBestPreset,
   applyLabPreset,
@@ -373,6 +373,10 @@ async function launchProcess(kind: ProcessKind, playAfter = false, safe?: Config
   if (state.boot?.platform?.importPath || (kind !== 'profile' && requiredSetupFailure())) return false
   if (kind === 'profile' && state.boot?.platform?.profile === false) return false
   if (!pathsReady(kind, state.pathStates)) return false
+  if ((kind === 'play' || playAfter) && !profileChosen()) {
+    setNotice(t('Pick a save profile on the Play page first.'), true)
+    return false
+  }
   state.starting = true
   updateChrome()
 
@@ -710,6 +714,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'point-start':
     case 'point-remove':
     case 'point-new-game':
+    case 'point-skip-prologue':
     case 'point-show-all':
     case 'point-chapter':
     case 'point-import-folder':
@@ -721,6 +726,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     case 'profile-new':
     case 'profile-switch':
+    case 'profile-open':
     case 'profile-rename':
     case 'profile-remove':
       await runProfileAction(name, triggerBtn)
@@ -737,6 +743,8 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'saves-refresh':
     case 'saves-backup':
     case 'saves-restore':
+    case 'saves-backup-delete':
+    case 'saves-backups-clear':
     case 'saves-open':
     case 'saves-browse':
     case 'saves-import':
@@ -810,7 +818,6 @@ function mountShell(): void {
               </button>`,
             ).join('')}
           </nav>
-          ${place === 'sidebar' ? renderSessionSummary() : ''}
           <div class="rail-footer">
             ${updateMenu()}
           </div>
@@ -827,7 +834,7 @@ function mountShell(): void {
                 ${renderLogActions()}
                 <button type="button" class="btn sm" id="setup-recheck" data-action="setup-recheck" hidden>${icons.refresh}<span>${tx('Recheck all')}</span></button>
                 <div class="hero-chips" id="hero-chips" role="group" aria-label="${tx('At a glance')}" hidden></div>
-                ${place === 'top' ? '' : '<div class="facts-bar" id="play-facts" hidden></div>'}
+                ${place === 'top' || place === 'sidebar' ? '' : '<div class="facts-bar" id="play-facts" hidden></div>'}
                 <div class="hero-launch" id="hero-launch"></div>
                 ${place === 'focus' || place === 'panel' ? renderSessionSummary() : ''}
               </header>

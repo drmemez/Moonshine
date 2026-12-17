@@ -302,6 +302,18 @@ pub(super) fn copy_to_slot(data_dir: &Path, title: &Path, id: &str, target: &str
     commit(&dir, &moved, &keys).map(|_| ())
 }
 
+/// Removes one story save. The saves are backed up first, so it can be restored from Backups.
+pub(super) fn delete_save(title: &Path, id: &str) -> Result<()> {
+    let dir = container_of(title, id)?;
+    let slot = id.rsplit('/').next().unwrap_or_default().to_owned();
+    backup::snapshot(title, Reason::Deleted(slot))?;
+    // Out of the game's sight in one step; a leftover ".deleting" folder is ignored by every listing.
+    let doomed = dir.with_extension("deleting");
+    fs::rename(&dir, &doomed)?;
+    fs::remove_dir_all(&doomed)?;
+    Ok(())
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StoryView {
@@ -442,6 +454,28 @@ pub(super) fn status(data_dir: &Path) -> Result<Status> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deleting_a_save_backs_it_up_and_leaves_the_others() {
+        let temp = tempfile::tempdir().unwrap();
+        let title = temp.path().join(TITLE);
+        let game = saves_dir(&title).join("0009000000000001").join("user");
+        for (slot, bytes) in [("SARC0003", b"three".as_slice()), ("SARC0015", b"auto".as_slice())] {
+            let v1 = save_layout::container_dir(&game, slot).join("v1");
+            fs::create_dir_all(&v1).unwrap();
+            fs::write(v1.join("0"), bytes).unwrap();
+        }
+        delete_save(&title, "0009000000000001/user/SARC0003").unwrap();
+        assert!(!save_layout::container_dir(&game, "SARC0003").exists());
+        assert!(save_layout::container_dir(&game, "SARC0015").join("v1").join("0").is_file());
+        let kept = backup::list(&title).unwrap();
+        let b = kept.iter().find(|b| b.reason == "Before deleting SARC0003").unwrap();
+        let copy = save_layout::container_dir(&title.join(&b.id).join("saves").join("0009000000000001").join("user"), "SARC0003");
+        assert_eq!(fs::read(copy.join("v1").join("0")).unwrap(), b"three");
+        assert!(delete_save(&title, "0009000000000001/user/SARC0003").is_err());
+        assert!(delete_save(&title, "0009000000000001/user/Player").is_err());
+        assert!(delete_save(&title, "../user/SARC0015").is_err());
+    }
 
     /// MOONSHINE_SAVE_TREE, MOONSHINE_SAVE_KEY and MOONSHINE_GAME_DIR: moves
     /// the story of a temporary copy forward, past a mission and back again.

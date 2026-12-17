@@ -75,6 +75,16 @@ pub(super) fn lookup(title: &Path, id: &str) -> Result<Backup> {
     })
 }
 
+/// Removes one backup for good. The id is checked the same way as for a restore.
+pub(super) fn delete(title: &Path, id: &str) -> Result<()> {
+    lookup(title, id)?;
+    let root = title.join(id);
+    let doomed = title.join(format!("{id}.deleting"));
+    fs::rename(&root, &doomed).with_context(|| format!("Removing backup {}", root.display()))?;
+    fs::remove_dir_all(&doomed).with_context(|| format!("Removing backup {}", root.display()))?;
+    Ok(())
+}
+
 pub(super) fn list(title: &Path) -> Result<Vec<Backup>> {
     if !title.try_exists()? {
         return Ok(Vec::new());

@@ -54,6 +54,22 @@ pub(crate) async fn backup_saves(
 }
 
 #[tauri::command]
+pub(crate) async fn delete_save_backups(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    backup_ids: Vec<String>,
+) -> Reply<Vec<backup::Backup>> {
+    change(state, SAVE_BUSY, move || {
+        let title = title(&data_dir)?;
+        for id in &backup_ids {
+            backup::delete(&title, id)?;
+        }
+        backup::list(&title)
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn restore_saves(
     state: State<'_, Launcher>,
     data_dir: PathBuf,

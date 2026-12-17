@@ -21,11 +21,6 @@ export async function listenForProcessStatus(onStatus: (status: DiagnosticStatus
   }
 }
 
-// Mix into Config. Persist changes through the usual save_config queue.
-export interface WindowPreference {
-  rememberWindowState: boolean
-}
-
 export type CreateShortcutResult = 'created' | 'updated'
 export type RemoveShortcutResult = 'removed' | 'absent'
 

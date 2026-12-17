@@ -419,19 +419,20 @@ export const launchFields: LaunchFieldMeta[] = [
   },
 ]
 
-export const settingsTabs: { id: SettingsTab; label: string }[] = [
-  { id: 'graphics', label: 'Display' },
+/** `group` starts a new heading in the settings list. */
+export const settingsTabs: { id: SettingsTab; label: string; group?: string }[] = [
+  { id: 'graphics', label: 'Display', group: 'Game' },
   { id: 'performance', label: 'Performance' },
   { id: 'upscaling', label: 'Upscaling & Frame Gen' },
   { id: 'quality', label: 'Quality & World' },
   { id: 'effects', label: 'Effects & Camera' },
-  { id: 'keybinds', label: 'Mouse & Keyboard' },
+  { id: 'game', label: 'Starting the game' },
+  { id: 'keybinds', label: 'Mouse & Keyboard', group: 'Controls' },
   { id: 'controller', label: 'Controller' },
-  { id: 'game', label: 'Game' },
-  { id: 'appearance', label: 'Appearance' },
+  { id: 'appearance', label: 'Appearance', group: 'Moonshine' },
   { id: 'app', label: 'App' },
   { id: 'folders', label: 'Folders' },
-  { id: 'advanced', label: 'Advanced' },
+  { id: 'advanced', label: 'Advanced', group: 'Advanced' },
   { id: 'experimental', label: 'Engine tweaks' },
 ]
 

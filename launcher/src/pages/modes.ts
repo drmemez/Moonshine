@@ -47,10 +47,6 @@ function goalExtras(goal: Goal): string[] {
   return [nvidia ? t('Reflex on') : t('{0}: {1}', t('Frame queue limit'), t('2 frames'))]
 }
 
-export function modeTitle(goal: string): string {
-  return modeHelp[goal as Goal]?.title ?? goal
-}
-
 export function hardwareLine(): string {
   const hw = state.hardware
   if (state.hardwarePending) return t('Detecting…')

@@ -77,12 +77,12 @@ function renderProfilesRow(): string {
       <div class="setting-control-cell profile-actions" role="group" aria-labelledby="profiles-label">
         <div class="profile-line">
           <input type="text" class="input" id="profile-name" data-profile-name="1" maxlength="40" spellcheck="false" value="${esc(profileDraft)}" placeholder="${esc(t('Profile name'))}" aria-label="${esc(t('Profile name'))}"${busy}>
-          <button type="button" class="btn sm" id="profile-save" data-profile="save"${busy}>${tx('Save profile')}</button>
+          <button type="button" class="btn sm" id="profile-save" data-launch-profile="save"${busy}>${tx('Save profile')}</button>
         </div>
         <div class="profile-line">
           <select class="select-native" id="profile-pick" data-profile-pick="1" aria-label="${esc(t('Saved profiles'))}"${none || busy}>${options}</select>
-          <button type="button" class="btn sm" id="profile-load" data-profile="load"${none || busy}>${tx('Load')}</button>
-          <button type="button" class="btn sm ghost" id="profile-delete" data-profile="delete"${none || busy}>${tx('Delete')}</button>
+          <button type="button" class="btn sm" id="profile-load" data-launch-profile="load"${none || busy}>${tx('Load')}</button>
+          <button type="button" class="btn sm ghost" id="profile-delete" data-launch-profile="delete"${none || busy}>${tx('Delete')}</button>
         </div>
       </div>
     </div>`

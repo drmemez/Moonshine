@@ -92,6 +92,20 @@ pub(crate) async fn copy_save_to_slot(
 }
 
 #[tauri::command]
+pub(crate) async fn delete_story_save(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    id: String,
+) -> crate::Reply<Vec<EditableSave>> {
+    change(state, EDIT_BUSY, move || {
+        let title = title(&data_dir)?;
+        delete_save(&title, &id)?;
+        list(&title)
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn read_save_story(data_dir: PathBuf, game_dir: PathBuf, id: String) -> crate::Reply<StoryView> {
     read(move || story_view(&root(&data_dir)?, &title(&data_dir)?, &game_dir, &id)).await
 }

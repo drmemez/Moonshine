@@ -69,8 +69,14 @@
 .settings-sections button:hover,
 .settings-sections button[aria-selected="true"] { color: var(--fg); background: var(--raise); }
 .settings-sections button:focus-visible { outline: 2px solid var(--accent); }
-.settings-sections button:is(#category-keybinds, #category-game, #category-advanced) { margin-block-start: 8px; }
-.settings-sections small { font-size: 11px; color: var(--fg-muted); }
+.settings-heading {
+  padding: 12px 9px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  opacity: 0.8;
+}
+.settings-heading:first-child { padding-block-start: 2px; }
 .settings-content { container-type: inline-size; min-width: 0; }
 .settings-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .settings-group h2 { margin: 6px 0 0; font-size: 15px; font-weight: 600; }

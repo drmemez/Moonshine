@@ -7,7 +7,7 @@ import { t } from '../src/i18n.ts'
 
 const names = ['esc', 'tx', 'renderSetup', 'renderHardware', 'renderSetupRow', 'renderRuntimeRow', 'renderRuntimes',
   'renderRuntimeBadgeHtml', 'runtimeDot', 'runSetupAction', 'compactGpuName', 'formatBytes', 'larpRootDir',
-  'isBulkSetupFix', 'confirmSaveImport', 'confirmSaveRestore', 'slotCount', 'saveDate']
+  'isBulkSetupFix', 'confirmSaveImport', 'confirmSaveRestore', 'slotCount', 'saveDate', 'renderAbout', 'containerName']
 const functions = statements.filter(n => ts.isFunctionDeclaration(n) && names.includes(n.name.text))
 assert.equal(functions.length, names.length)
 const script = launcherScript(functions.map(n => n.getText().replace(/^export /, '')).join('\n'))
@@ -32,6 +32,17 @@ function fixture() {
   runInNewContext(script, s)
   return s
 }
+
+test('System shows the licence notice and both credits, the Save Garage line word for word', () => {
+  const s = fixture()
+  s.boot = { appVersion: '9.9.9' }
+  const html = s.renderAbout()
+  assert.match(html, /Moonshine 9\.9\.9 by MemeZ/)
+  assert.match(html, /Based on Save Garage by NotHGM \(https:\/\/github\.com\/NotHGM\/save-garage\)/)
+  assert.match(html, /modified version of Save Garage/)
+  assert.match(html, /VODKA by skuza/)
+  for (const id of ['licence', 'source-code', 'vodka', 'save-garage']) assert.match(html, new RegExp(`data-link="${id}"`))
+})
 
 test('System puts failures first, keeps info visible and collapses only successful checks', () => {
   const s = fixture()
@@ -77,12 +88,14 @@ test('Recheck all refreshes both inventories and never wipes a save result', asy
   assert.deepEqual(s.setupResults, { 'saves:one': 'imported' })
 })
 
-test('confirmation shows exact slot identities, age, escaping and the scope of restore', () => {
+test('confirmation names replaced slots as the game menu does, with age, escaping and the scope of restore', () => {
   const s = fixture()
   const preview = { slots: 3, source: 'A & B', newest: 1712345000, currentNewest: 1712345500, older: true,
-    replacedSlots: [{ profile: '<user>', title: 'game', name: 'slot-2' }] }
+    replacedSlots: [{ profile: '<user>', title: 'game', name: 'SARC0015' }, { profile: '<user>', title: 'game', name: 'SARC0001' },
+      { profile: '<user>', title: 'game', name: 'Player' }, { profile: '<user>', title: 'game', name: '<odd>' }] }
   const { body } = s.confirmSaveImport(preview)
-  assert.match(body, /A &amp; B[^]*3 slots[^]*older than yours[^]*&lt;user&gt; \/ game \/ slot-2/)
+  assert.match(body, /A &amp; B[^]*3 slots[^]*older than yours[^]*Autosave[^]*Slot 2[^]*Player profile[^]*&lt;odd&gt;/)
+  assert.doesNotMatch(body, /SARC/)
   assert.ok(body.includes(s.saveDate(preview.newest)))
   assert.ok(body.includes(s.saveDate(preview.currentNewest)))
   const fresh = s.confirmSaveImport({ ...preview, older: false, replacedSlots: [] })

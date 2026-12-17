@@ -36,6 +36,7 @@ enum Reason {
     Update(String),
     Removed(String),
     Edit(String),
+    Deleted(String),
 }
 
 impl Reason {
@@ -47,6 +48,7 @@ impl Reason {
             Self::Update(version) => format!("Before update to v{version}"),
             Self::Removed(profile) => format!("Removed profile {profile}"),
             Self::Edit(slot) => format!("{EDIT_PREFIX}{slot}"),
+            Self::Deleted(slot) => format!("Before deleting {slot}"),
         }
     }
 
@@ -116,18 +118,21 @@ fn story(slot: &fs::DirEntry) -> Option<Story> {
             .filter(|(_, _, size)| *size > 0)
             .map(|(_, path, _)| modified_seconds(&path))
             .max()?;
+        let label = contents.display.filter(|d| d.trim() != legacy && !d.trim().starts_with("SARC"));
         return Some(Story {
             name: legacy,
             newest,
-            label: contents.display,
+            label,
         });
     }
 
     let (path, manifest) = current_version(&slot.path()).ok()??;
+    // The game stores the container name as the display name; that is not worth showing.
+    let label = (manifest.display != manifest.name).then_some(manifest.display);
     (!manifest.blobs.is_empty() && data_file(&path.join("0"))).then(|| Story {
         name: manifest.name,
         newest: modified_seconds(&path.join(save_layout::MANIFEST)),
-        label: Some(manifest.display),
+        label,
     })
 }
 

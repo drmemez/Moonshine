@@ -8,6 +8,48 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-17
+
+### Changed
+
+- Saves page in two steps. Step 1 is the profiles: each one is a card with Open, Rename and a
+  red Delete profile, plus ways to make a new one (empty, new game, new game without the
+  prologue). Step 2 shows what is inside the open profile, in this order: its story saves,
+  Import saves, Story and missions, and Backups. Saves stay hidden until a profile is opened.
+- The Play page's save profile picker starts on None selected. Play stays locked, and says
+  Pick a save profile, until a profile or + New game is picked. The picker stands out in the
+  accent colour, and in amber while nothing is picked.
+- Every delete or remove button is red, says exactly what it removes, and asks first with a
+  red confirm button.
+- Fine-tune on the Play page is always shown under the graphics modes instead of folded away.
+- Settings are grouped under Game, Controls, Moonshine and Advanced. The change counts beside
+  each category are gone.
+- Every layout shows the same Last session card and status list. Sidebar shows them beside the
+  Play page like Top bar does, so the side rail has no empty gaps.
+
+### Added
+
+- Delete save on every story save card. All saves are backed up first, so a deleted save can
+  be restored from Backups.
+- Delete backup on every backup, and Delete all backups.
+
+### Removed
+
+- About 230 unused translation entries, unused code in the app and the save editor, and an
+  old 13 GB build folder from the source tree.
+
+### Notes
+
+- Deleting a backup can't be undone. Deleting a save or a profile can: both are backed up
+  first.
+- Delete profile isn't offered for the profile the game uses; open another one first.
+- Choosing a save profile is asked once per start of Moonshine. A Play started from the
+  desktop shortcut uses the profile the game used last.
+- The save editor's money, stats, weapons, clothes and cars still run on a modified Save
+  Garage (NotHGM, https://github.com/NotHGM/save-garage). Its licence requires that credit in
+  the app and the README while its code ships, so it is on System, About. It goes away when
+  those parts are rewritten in Moonshine's own code.
+
 ## [1.0.7] - 2026-12-17
 
 ### Changed

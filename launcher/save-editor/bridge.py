@@ -35,10 +35,16 @@ def _safe(fn, *args, **kw):
         return {'problem': getattr(e, 'code', None) or type(e).__name__, 'detail': str(e)[:200]}
 
 
+# Engine notes about its own test status are for its developers, not for someone editing a save.
+_DEV_NOTE = re.compile(r'experimental|untested|not tested|tested on|\bPS5\b|unconfirmed|unverified', re.I)
+
+
 def _error(e):
-    return {'code': getattr(e, 'code', None) or str(e).split(':', 1)[0][:60] or type(e).__name__,
-            'detail': (getattr(e, 'detail', None) or str(e))[:400],
-            'part': getattr(e, 'part', None), 'field': getattr(e, 'field', None)}
+    code = getattr(e, 'code', None) or str(e).split(':', 1)[0][:60] or type(e).__name__
+    detail = (getattr(e, 'detail', None) or str(e))[:400]
+    if _DEV_NOTE.search(detail):
+        detail = code
+    return {'code': code, 'detail': detail, 'part': getattr(e, 'part', None), 'field': getattr(e, 'field', None)}
 
 
 def _load(path):

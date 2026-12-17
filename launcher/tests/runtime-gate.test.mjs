@@ -13,7 +13,7 @@ function fixture(missing) {
   const s = {
     started: [], notices: [], runtimesChecked: true, packages: [{ id: 'agility', missing }, { id: 'dlss', missing: ['nvngx_dlss.dll'] }],
     config: { paths: {} }, pathStates: {}, telemetry: {}, updateRevision: 0, refreshed: 0,
-    t: String, isBusyProcess: () => false, requiredSetupFailure() {}, pathsReady: () => true, updateChrome() {},
+    t: String, isBusyProcess: () => false, requiredSetupFailure() {}, pathsReady: () => true, profileChosen: () => true, updateChrome() {},
     flushPendingWrites: async () => {}, setPlayWhenDone() {}, refreshRuntimes: async () => { s.refreshed++ },
     setNotice(text, error, actions) { if (text) s.notices.push({ text, error, actions }) },
     invoke: async (_, { kind }) => { s.started.push(kind) },

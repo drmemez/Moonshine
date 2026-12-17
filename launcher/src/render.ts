@@ -61,11 +61,6 @@ function tx(source: string, ...args: (string | number)[]): string {
   return esc(t(source, ...args))
 }
 
-function baseName(path: string): string {
-  const clean = path.replace(/[\\/]+$/, '')
-  return clean.split(/[\\/]/).pop() || clean
-}
-
 function formatBytes(bytes: number): string {
   if (bytes >= 1024 ** 3) return t('{0} GiB', (bytes / 1024 ** 3).toFixed(1).replace(/\.0$/, ''))
   if (bytes >= 1024 ** 2) return t('{0} MiB', (bytes / 1024 ** 2).toFixed(1).replace(/\.0$/, ''))
@@ -745,7 +740,6 @@ function focusPath(key: string): void {
 }
 
 export {
-  baseName,
   compactGpuName,
   displayChoice,
   direct3dMissing,

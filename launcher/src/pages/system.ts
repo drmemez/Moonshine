@@ -486,7 +486,25 @@ function renderSetup(): string {
       </section>
       ${renderRuntimes()}
       <div><button type="button" class="btn sm ghost" data-tab="Saves">${icons.folder}<span>${tx('Saves')}</span></button></div>
+      ${renderAbout()}
     </div>`
+}
+
+// The licences of VODKA and of the save editor's engine (GPL-3.0, with Save Garage's section 7 terms) ask for these
+// notices in the app itself. The Save Garage line is kept word for word, untranslated, as its terms require.
+function renderAbout(): string {
+  const link = (id: string, label: string) =>
+    `<button type="button" class="link-btn" data-action="open-link" data-link="${id}">${label}</button>`
+  return `<section aria-labelledby="about-heading" class="about-card">
+      <div class="card-head"><h2 class="card-title" id="about-heading">${tx('About Moonshine')}</h2></div>
+      <p class="runtime-detail">${tx('Moonshine {0} by MemeZ. Free software under the GNU General Public License, version 3 or later, with no warranty.', state.boot?.appVersion ?? '')}
+        ${link('licence', tx('Read the licence'))} ${link('source-code', tx('Source code'))}</p>
+      <ul class="about-credits">
+        <li>${tx('Built from VODKA by skuza.')} ${link('vodka', 'VODKA')}</li>
+        <li>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage). ${link('save-garage', 'Save Garage')}<br>
+          <small>${tx('The save editor uses a modified version of Save Garage. It is not the official Save Garage and is not made, checked or supported by NotHGM.')}</small></li>
+      </ul>
+    </section>`
 }
 
 const systemPage: Page = {

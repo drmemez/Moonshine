@@ -91,6 +91,9 @@ export const planSaveEdits = (dataDir: string, id: string, actions: string[], op
 export const applySaveEdits = (dataDir: string, id: string, steps: EditStep[]) =>
   invoke<AppliedEdits>('apply_save_edits', { dataDir, id, steps })
 
+export const deleteStorySave = (dataDir: string, id: string) =>
+  invoke<StorySave[]>('delete_story_save', { dataDir, id })
+
 export const copySaveToSlot = (dataDir: string, id: string, target: string) =>
   invoke<StorySave[]>('copy_save_to_slot', { dataDir, id, target })
 

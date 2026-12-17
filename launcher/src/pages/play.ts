@@ -272,8 +272,9 @@ function renderQuickGraphicsInner(): string {
     </div>`
   void tuning
   return `${renderFitHint()}${renderModeCards()}
-  <details class="quick-more" id="quick-more"${fineTuneOpen() ? ' open' : ''}>
-    <summary>${tx('Fine-tune: preset, resolution, upscaler, frame generation and FPS cap')}</summary>
+  <section class="quick-more" id="quick-more" aria-labelledby="quick-more-heading">
+    <h3 class="quick-more-title" id="quick-more-heading">${tx('Fine-tune')}</h3>
+    <p class="quick-hint">${tx('Change the preset, resolution, upscaler, frame generation or FPS cap one at a time. The mode above then shows as your own settings.')}</p>
     <div class="quick-grid">
     ${row('optimizer', t('Optimizer'), optimizer.hint, optimizer.control)}
     ${row('preset', t('Preset'), preset.hint, preset.control, overrides)}
@@ -292,19 +293,8 @@ function renderQuickGraphicsInner(): string {
       wantsXessFg ? runtimeNote('xess') : runtimeNote('dlss'))}
     ${row('fps', t('FPS cap'), pins?.frame_rate ? pinned : '', renderSegmentedHtml('setting', 'frame_rate', settingValue('frame_rate'), segmentedTitleControls.frame_rate))}
     </div>
-  </details>`
+  </section>`
 }
-
-const fineTuneKey = 'moonshine.quickFineTune'
-function fineTuneOpen(): boolean {
-  try { return localStorage.getItem(fineTuneKey) === '1' } catch { return false }
-}
-document.addEventListener('toggle', event => {
-  const target = event.target
-  if (target instanceof HTMLDetailsElement && target.id === 'quick-more') {
-    try { localStorage.setItem(fineTuneKey, target.open ? '1' : '0') } catch { /* session only */ }
-  }
-}, true)
 
 function updateQuickGraphics(): void {
   const host = el('quick-graphics-body')
@@ -354,7 +344,7 @@ function renderPlay(): string {
       </section>
       ${renderSessionCard()}` : ''}
     </div>
-    ${!setup && layout() === 'top' ? `<aside class="play-side">
+    ${!setup && (layout() === 'top' || layout() === 'sidebar') ? `<aside class="play-side">
       ${renderSessionSummary()}
       <div class="facts-bar" id="play-facts" hidden></div>
     </aside>` : ''}

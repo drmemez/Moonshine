@@ -26,7 +26,7 @@ function fixture() {
   const label = {}, dot = {}
   const state = {
     requiredSetupFailure: () => undefined, direct3dMissing: () => false, pathFields, gameTabPathKeys, pathStates: { cacheDir: { state: 'missing', detail: 'Not set' } },
-    config: { paths: { cacheDir: input.value } }, ready: false, pathsReady: () => true,
+    config: { paths: { cacheDir: input.value } }, ready: false, pathsReady: () => true, profileChosen: () => true,
     updateInstalling: false, updateRevision: 0, cacheEdit: undefined, capturingBind: null, capturedButton: null,
     tab: 'Settings', settingsTab: 'folders', HTMLElement, icons: {}, t: String, tx: String, esc: String, backendText: String,
     el: id => ({ 'path-cacheDir': input, 'open-cache': button, 'path-state-cacheDir': label, 'path-dot-cacheDir': dot })[id],

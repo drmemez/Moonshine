@@ -4,6 +4,7 @@ import { t } from './i18n'
 import { firstRunPlayHint, firstRunReady, showFirstRun } from './pages/first-run'
 import { updateShaderDrawer } from './pages/play'
 import { optionsButton, playSummary } from './pages/play-hero'
+import { profileChosen } from './pages/save-profiles'
 import { playWhenDone, shadersReady } from './preparation'
 import { el, formatDuration, isBusyProcess, settingValue, tx } from './render'
 import { state } from './state'
@@ -111,16 +112,18 @@ function updateActionbar(): void {
   const blocked = state.stopping || state.starting || state.runtimeBusy || state.updateInstalling || !!state.setupBusy
   const label = active
     ? state.stopping ? (playing ? t('Stopping…') : t('Canceling…')) : playing ? t('Stop game') : t('Cancel')
-    : state.starting ? t('Starting…') : t('Play')
+    : state.starting ? t('Starting…') : profileChosen() ? t('Play') : t('Pick a save profile')
   main.innerHTML = `${active ? icons.stop : icons.play}<span>${esc(label)}</span>`
   main.classList.toggle('is-running', active)
-  main.disabled = state.stopping || state.starting || (!active && (blocked || !firstRunReady()))
-  main.title = !active && !firstRunReady() ? firstRunPlayHint() : ''
+  main.disabled = state.stopping || state.starting || (!active && (blocked || !firstRunReady() || !profileChosen()))
+  main.title = !active && !firstRunReady() ? firstRunPlayHint() : !active && !profileChosen() ? t('Pick a save profile on the Play page first.') : ''
 
   const more = el<HTMLButtonElement>('launch-more')!
   more.hidden = active
   more.disabled = blocked
   if (active) el('launch-menu')?.hidePopover()
+  const playNow = el<HTMLButtonElement>('launch-menu')?.querySelector<HTMLButtonElement>('[data-process="play"]')
+  if (playNow) playNow.disabled = !profileChosen()
   const now = el('launch-now')
   if (now) now.textContent = shadersReady() ? t('Play') : t('Play now (may stutter)')
   el<HTMLButtonElement>('prepare-play')!.disabled = blocked || active || !firstRunReady() || !pathsReady('shaders', state.pathStates)

@@ -185,8 +185,8 @@ function wireEvents(): void {
         await editShortcut(button.dataset.shortcut, flushPendingWrites)
       } else if (button.dataset.transfer) {
         await transferSettings(button.dataset.transfer, flushPendingWrites, changeLanguage)
-      } else if (button.dataset.profile) {
-        await editProfile(button.dataset.profile, flushPendingWrites, changeLanguage)
+      } else if (button.dataset.launchProfile) {
+        await editProfile(button.dataset.launchProfile, flushPendingWrites, changeLanguage)
       } else if (button.dataset.action) {
         await runAction(button.dataset.action, button)
         if (button.dataset.action.startsWith('setup-') && state.firstRunPending && state.tab === 'Play') renderPane()

@@ -39,4 +39,4 @@ function drawGameArt(): void {
   }
 }
 
-export { drawGameArt, refreshGameArt }
+export { refreshGameArt }

@@ -198,6 +198,26 @@ fn manual_and_update_backups_preserve_dates_and_do_not_migrate_config() {
 }
 
 #[test]
+fn deleting_a_backup_removes_only_that_backup() {
+    let temp = tempfile::tempdir().unwrap();
+    let title = temp.path();
+    write(&title.join(LEGACY), b"saves");
+    let first = backup::snapshot(title, Reason::Manual).unwrap();
+    std::thread::sleep(Duration::from_millis(2));
+    let second = backup::snapshot(title, Reason::Manual).unwrap();
+    backup::delete(title, &first.id).unwrap();
+    let left = backup::list(title).unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].id, second.id);
+    assert!(!title.join(&first.id).exists());
+    assert_eq!(fs::read(title.join(LEGACY)).unwrap(), b"saves");
+    for id in [first.id.as_str(), "../saves", "saves", ""] {
+        assert!(backup::delete(title, id).is_err(), "{id}");
+    }
+    assert!(title.join(LEGACY).is_file());
+}
+
+#[test]
 fn restore_rejects_paths_missing_records_and_partial_trees_without_displacing_progress() {
     let temp = tempfile::tempdir().unwrap();
     let title = temp.path();

@@ -471,6 +471,28 @@ select:disabled {
   border-color: var(--chip-line);
 }
 
+.btn.danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, var(--raise));
+}
+
+.btn.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 20%, var(--raise));
+}
+
+.btn.danger.solid {
+  border-color: transparent;
+  background: var(--danger);
+  color: #1d0507;
+  font-weight: 600;
+}
+
+.btn.danger.solid:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 85%, white);
+}
+
 .btn.sm {
   height: 32px;
   padding: 0 14px;

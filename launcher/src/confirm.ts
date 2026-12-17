@@ -2,7 +2,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { t } from './i18n'
 import { esc } from './ui'
 
-export function confirmAction(heading: string, body: string, action: string, cancel = t('Cancel')): Promise<boolean> {
+/** `danger` paints the confirm button red, for anything that deletes or removes. */
+export function confirmAction(heading: string, body: string, action: string, cancel = t('Cancel'), danger = false): Promise<boolean> {
   const dialog = document.createElement('dialog')
   dialog.className = 'save-confirm'
   dialog.setAttribute('aria-labelledby', 'confirm-heading')
@@ -14,7 +15,7 @@ export function confirmAction(heading: string, body: string, action: string, can
     </div>
     <form method="dialog" class="version-actions">
       <button class="btn sm" value="cancel" autofocus>${esc(cancel)}</button>
-      <button class="btn sm primary" value="confirm">${esc(action)}</button>
+      <button class="btn sm ${danger ? 'danger solid' : 'primary'}" value="confirm">${esc(action)}</button>
     </form>`
   const link = dialog.querySelector<HTMLButtonElement>('button[data-link]')
   if (link) link.onclick = async () => {

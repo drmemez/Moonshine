@@ -6,8 +6,6 @@ A row's edits are the bridge's apply edits for that one item; value rows put the
 Rows of one category merge into one step (lists add up), so a category never mixes an "all" row with single items.
 A category that fails to read is left out; the rest still come back.
 """
-import re
-
 V = '{value}'
 WHO = ('lucia', 'jason')
 NAMES = {'lucia': 'Lucia', 'jason': 'Jason'}
@@ -37,10 +35,6 @@ def _cat(key, group, rows, help=None, single=False, separate=False):
     if separate:
         c['separate'] = True
     return c
-
-
-def _done_label(label):
-    return re.sub(r'\s+', ' ', label).strip()
 
 
 # ---------------------------------------------------------------- quick boosts
@@ -124,7 +118,6 @@ def inventory_cats(b):
     import player
     import levels
     import growth
-    import outfits
     out = []
     held = _pending(b)
     inv = {c['key']: c for c in items.read(b)['characters']}

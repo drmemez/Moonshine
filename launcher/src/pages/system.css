@@ -114,6 +114,9 @@
 .mode-sets span { font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--fg-muted); }
 .mode-note, .mode-pending { font-size: 12px; color: var(--fg-muted); margin: 0; }
 .quick-more { margin-block-start: 14px; border-block-start: 1px solid var(--border); padding-block-start: 10px; }
-.quick-more > summary { cursor: pointer; font-size: 13px; color: var(--fg-muted); padding-block: 4px; }
-.quick-more > summary:hover, .quick-more[open] > summary { color: var(--fg); }
+.quick-more-title { font-size: 14px; font-weight: 600; margin: 4px 0 2px; }
 .quick-more > .quick-grid { margin-block-start: 10px; }
+
+.about-card .about-credits { margin: 8px 0 0; padding-left: 18px; color: var(--fg-muted); font-size: 13px; line-height: 1.6; }
+.about-card .about-credits small { color: var(--fg-subtle); }
+.about-card .link-btn { margin-left: 4px; }

@@ -55,10 +55,9 @@ function chipsInner(): string {
 
 function summaryInner(): string {
   const report = state.config.launch.sessionReport ? state.session : null
-  const place = layout()
   const locale = getLanguage()
   if (!report) {
-    return place === 'top' && state.config.launch.sessionReport
+    return state.config.launch.sessionReport
       ? `<h2 class="side-label">${tx('Last session')}</h2><p class="side-note">${tx('No sessions yet')}</p>` : ''
   }
   const whole = (value: number) => Math.round(value).toLocaleString(locale)
@@ -67,17 +66,9 @@ function summaryInner(): string {
   const ended = new Date(report.endedMs).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
   const item = (label: string, value: string) => `<div><dt>${esc(t(label))}</dt><dd>${esc(value)}</dd></div>`
   const big = `<p class="side-big"><b>${whole(report.avgFps)}</b> <span>${tx('FPS average')}</span></p>`
-  if (place === 'sidebar') {
-    return `<h2 class="side-label">${tx('Last session')}</h2>${big}<p class="side-note">${esc(t('1% low') + ' ' + whole(report.lowFps) + ' · ' + played)}</p>`
-  }
-  if (place === 'focus') {
-    return `<dl class="side-grid">${item('Average', fps(report.avgFps))}${item('1% low', fps(report.lowFps))}${item('Last session', played)}</dl>`
-  }
   const crashFree = crashFreeSummary()
   const extra = crashFree ? item('Crash-free', crashFree) : ''
-  if (place === 'panel') {
-    return `<dl class="side-grid">${item('Average', fps(report.avgFps))}${item('1% low', fps(report.lowFps))}${item('Last session', ended)}${item('Played', played)}${extra}</dl>`
-  }
+  // Every layout shows the same card; only where it sits changes.
   return `<h2 class="side-label">${tx('Last session')}</h2>${big}
     <dl class="side-grid">${item('1% low', fps(report.lowFps))}${item('Played', played)}${extra}</dl>
     <p class="side-note">${esc(ended)}</p>`
@@ -96,8 +87,7 @@ function draw(id: string, html: string): void {
 
 /** `ready`: the Play page is showing the game, not setup. */
 export function updatePlayHero(ready: boolean): void {
-  const inSidebar = layout() === 'sidebar'
-  draw('session-summary', ready || inSidebar ? summaryInner() : '')
+  draw('session-summary', ready ? summaryInner() : '')
   draw('hero-chips', ready && layout() === 'focus' && !state.hardwarePending ? chipsInner() : '')
 }
 
