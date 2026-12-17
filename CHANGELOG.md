@@ -12,10 +12,26 @@ in the VODKA builds it is forked from, are kept in
 
 ### Changed
 
-- Saves page in two steps. Step 1 is the profiles: each one is a card with Open, Rename and a
-  red Delete profile, plus ways to make a new one (empty, new game, new game without the
-  prologue). Step 2 shows what is inside the open profile, in this order: its story saves,
-  Import saves, Story and missions, and Backups. Saves stay hidden until a profile is opened.
+- Saves page reorganised. Import saves is at the top; with no profile open it brings saves in
+  as a new profile. Below it, the profiles: each one is a card with Open, Rename and a red
+  Delete profile, plus ways to make a new one (empty, new game, new game without the
+  prologue). The open profile then shows its story saves, Story and missions, and Backups,
+  each a section that folds away. Saves stay hidden until a profile is opened.
+- The save editor and the Story and missions bar say Unsaved changes while anything is picked
+  but not applied, and closing the editor with changes asks before dropping them.
+- The Play page's profile picker has no box around it; the rounded picker itself is in the
+  accent colour, and amber while nothing is picked.
+- Bigger, bolder headings with a small accent mark: page titles, setting categories, section
+  titles and the Mods page's sections.
+- The Play button is bold and has a soft glow in the theme's accent colour. It always follows
+  the theme.
+- Settings: the category list and the settings each scroll on their own, and the search bar
+  stays at the top.
+- The Play page shows a Detected hardware panel above the graphics modes: graphics card and
+  generation, video memory, CPU threads, display and refresh rate, and the card's class, with
+  what that means for the modes. Apply recommended sits right under it.
+- Mods page grouped into Installed mods, VISE, Folders and How to install a mod, with Add mod,
+  Refresh and Logs at the top.
 - The Play page's save profile picker starts on None selected. Play stays locked, and says
   Pick a save profile, until a profile or + New game is picked. The picker stands out in the
   accent colour, and in amber while nothing is picked.
@@ -34,6 +50,9 @@ in the VODKA builds it is forked from, are kept in
 
 ### Added
 
+- Five colour themes: Vice, Ocean, Crimson, Aurora and Sunset.
+- Moving a save's story also sets who is playable at that point: Jason, Lucia or both, the
+  way the story hands them over.
 - Delete save on every story save card. All saves are backed up first, so a deleted save can
   be restored from Backups.
 - Delete backup on every backup, and Delete all backups.
@@ -49,6 +68,7 @@ in the VODKA builds it is forked from, are kept in
 
 ### Removed
 
+- VODKA as an import source on the Saves page.
 - About 230 unused translation entries, unused code in the app and the save editor, and an
   old 13 GB build folder from the source tree.
 - The save editor's teleport height map (1.6 MB), unused since Teleport was removed. Updating
@@ -56,6 +76,9 @@ in the VODKA builds it is forked from, are kept in
 
 ### Notes
 
+- A new install starts with motion blur, depth of field and vignettes off. Settings already
+  made are kept.
+- The translation layer is unchanged in 2.0; making it faster is the next release's work.
 - Deleting a backup can't be undone. Deleting a save or a profile can: both are backed up
   first.
 - Delete profile isn't offered for the profile the game uses; open another one first.
