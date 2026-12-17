@@ -8,26 +8,6 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
-## [2.1.0-beta.1] - 2026-12-17
-
-A beta for starting a save at any mission with the whole world open.
-
-### Added
-
-- New saves can start in the 100% world (beta). Pick any mission under Saves → Story and missions → A new save and tick Start in the 100% world: the save is made from a finished-story save in your story points with only the story set back to that mission, so safehouses, phone apps, contacts, the map, money, guns and cars are all there.
-- Save packs import from .rar and .7z archives as well as .zip, so a finished-story pack can be added in one step.
-- Story repairs in the save editor: Raul won't call Lucia, Monty's intel missing, cell towers for Hidden Charges, missions that stall because you already own the clothes or guns they hand out, gang hideout watches, missed time-limited events, street encounters that never come back, and passing open side tasks one by one. Each is only offered on a save that shows the problem.
-
-### Fixed
-
-- An archive import stops as soon as what it unpacks passes the size limit, and an archive whose contents can't be listed is refused.
-
-### Notes
-
-- The 100% world keeps everything the finished-story save has: future contacts, homes, cars, the open map and finished side content stay, and the % in the game's load menu counts that side content, so it reads high even early in the story.
-- Story progress, objectives, the chapter and the characters you can play are set exactly to the mission you pick. What later missions' own scripts set (for example heist boards and story phone calls) stays as it is at 100% and has not been checked in game for every mission.
-- .rar and .7z packs are unpacked with the tar that comes with Windows; on Linux, unpack the archive first and add its folder.
-
 ## [2.0.1] - 2026-12-17
 
 ### Changed

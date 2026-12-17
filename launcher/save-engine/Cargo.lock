@@ -157,7 +157,7 @@ dependencies = [
 
 [[package]]
 name = "moonshine-save"
-version = "2.1.0-beta.1"
+version = "2.0.1"
 dependencies = [
  "aes",
  "anyhow",
