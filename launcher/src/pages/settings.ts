@@ -263,6 +263,8 @@ export function selectSettingsSection(section: SettingsTab, selectTab: (tab: 'Se
   else selectTab('Settings')
   const canvas = el('canvas')
   if (canvas) canvas.scrollTop = 0
+  const content = el('settings-content')
+  if (content) content.scrollTop = 0
   if (path) focusPath(path)
   else el('category-' + section)?.focus()
 }

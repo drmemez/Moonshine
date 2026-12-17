@@ -278,7 +278,7 @@ function remember(): void {
 }
 
 function scrollBy(amount: number): void {
-  const from = document.activeElement?.closest<HTMLElement>('.console-output, .canvas, .palette-drawer')
+  const from = document.activeElement?.closest<HTMLElement>('.console-output, .settings-content, .settings-sections, .canvas, .palette-drawer')
   const scroller = from ?? document.querySelector<HTMLElement>('.canvas')
   scroller?.scrollBy({ top: amount * SCROLL_PX })
 }

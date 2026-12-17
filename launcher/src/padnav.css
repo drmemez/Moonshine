@@ -66,3 +66,5 @@
   background: var(--surface);
   color: var(--fg);
 }
+
+:root.pad-nav .sv-group > .sv-group-head:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
