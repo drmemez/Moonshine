@@ -2229,4 +2229,6 @@ export default {
   "Side missions before it are passed too, where the story allows it.": "在剧情允许的范围内，之前的支线任务也视为已完成。",
   "Start of": "章节开头：",
   "{0} is ready with a save at {1}. Switch to it under Save profiles, then load the save from the game menu.": "{0} 已就绪，存档位于 {1}。在“存档档案”中切换到它，然后从游戏菜单读取存档。",
+  "A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu.": "会在单独的档案中从零新建存档，并把剧情设到你选择的任务。Moonshine 会切换到该档案，存档可立即在“剧情存档”中编辑，或从游戏菜单读取。",
+  "{0} is now your active profile, with a save at {1}. Edit it under Story saves or load it from the game menu.": "{0} 现在是当前档案，存档位于 {1}。可在“剧情存档”中编辑，或从游戏菜单读取。",
 } satisfies Record<string, string>

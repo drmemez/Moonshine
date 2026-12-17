@@ -2245,4 +2245,6 @@ export default {
   "Side missions before it are passed too, where the story allows it.": "스토리가 허용하는 한 그 앞의 사이드 미션도 완료로 처리됩니다.",
   "Start of": "시작 지점:",
   "{0} is ready with a save at {1}. Switch to it under Save profiles, then load the save from the game menu.": "{0} 준비 완료({1}의 세이브). 세이브 프로필에서 전환한 다음 게임 메뉴에서 세이브를 불러오세요.",
+  "A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu.": "별도 프로필에 새 세이브를 처음부터 만들고, 스토리를 고른 미션에 맞춥니다. Moonshine이 그 프로필로 전환하므로 '스토리 세이브'에서 바로 편집하거나 게임 메뉴에서 불러올 수 있습니다.",
+  "{0} is now your active profile, with a save at {1}. Edit it under Story saves or load it from the game menu.": "{0}이(가) 이제 활성 프로필입니다({1}의 세이브). '스토리 세이브'에서 편집하거나 게임 메뉴에서 불러오세요.",
 } satisfies Record<string, string>

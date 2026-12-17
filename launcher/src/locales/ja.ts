@@ -2192,4 +2192,6 @@ export default {
   "Side missions before it are passed too, where the story allows it.": "ストーリー上可能な範囲で、それより前のサイドミッションもクリア扱いになります。",
   "Start of": "開始地点:",
   "{0} is ready with a save at {1}. Switch to it under Save profiles, then load the save from the game menu.": "{0} の準備ができました（{1} のセーブ）。セーブプロファイルで切り替えてから、ゲームのメニューでセーブをロードしてください。",
+  "A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu.": "別のプロファイルに新しいセーブを一から作り、ストーリーを選んだミッションに合わせます。Moonshine はそのプロファイルに切り替えるので、「ストーリーのセーブ」ですぐ編集したり、ゲームのメニューからロードしたりできます。",
+  "{0} is now your active profile, with a save at {1}. Edit it under Story saves or load it from the game menu.": "{0} がアクティブなプロファイルになりました（{1} のセーブ）。「ストーリーのセーブ」で編集するか、ゲームのメニューからロードしてください。",
 } satisfies Record<string, string>

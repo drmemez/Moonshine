@@ -2113,4 +2113,6 @@ export default {
   "Side missions before it are passed too, where the story allows it.": "Wcześniejsze misje poboczne też liczą się jako zaliczone, jeśli fabuła na to pozwala.",
   "Start of": "Początek:",
   "{0} is ready with a save at {1}. Switch to it under Save profiles, then load the save from the game menu.": "{0} jest gotowy z zapisem przy {1}. Przełącz się na niego w Profilach zapisów, a potem wczytaj zapis z menu gry.",
+  "A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu.": "Nowy zapis powstaje od zera we własnym profilu, z fabułą przy wybranej misji. Moonshine przełącza się na ten profil, więc zapis można od razu edytować w sekcji Zapisy z trybu fabularnego albo wczytać z menu gry.",
+  "{0} is now your active profile, with a save at {1}. Edit it under Story saves or load it from the game menu.": "{0} jest teraz twoim aktywnym profilem, z zapisem przy {1}. Edytuj go w sekcji Zapisy z trybu fabularnego albo wczytaj z menu gry.",
 } satisfies Record<string, string>

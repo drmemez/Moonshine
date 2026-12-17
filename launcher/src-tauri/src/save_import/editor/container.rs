@@ -372,6 +372,22 @@ pub fn retitle(raw: &[u8], keys: &Keys, slot: Option<&str>, index: Option<u32>) 
     encode(&jsav, &template, keys)
 }
 
+/// A new container for `jsav` laid out like `head`, in `slot` as save `index`,
+/// saved at `time` (Unix seconds).
+pub fn fresh(jsav: &[u8], head: &[u8], keys: &Keys, slot: &str, index: u32, time: u64, title: &str, percent: f32) -> Result<Vec<u8>> {
+    ensure!(head.len() >= HDR, "The new save's header is damaged.");
+    ensure!(slot.len() == 8 && slot.starts_with("SARC"), "Invalid save slot {slot}.");
+    let mut template = head[..HDR].to_vec();
+    template[OFF_SLOT..OFF_AUTOSAVE].fill(0);
+    template[OFF_SLOT..OFF_SLOT + 8].copy_from_slice(slot.as_bytes());
+    put_u32(&mut template, OFF_AUTOSAVE, if slot == "SARC0015" { 0x10000 } else { 0 });
+    put_u32(&mut template, OFF_INDEX, index);
+    template[OFF_TIME..OFF_TIME + 8].copy_from_slice(&time.to_le_bytes());
+    let sum = header_checksum(&template);
+    put_u32(&mut template, OFF_CHECKSUM, sum);
+    reseal(jsav, &template, keys, title, percent)
+}
+
 /// An edited save sealed with the old one's header, showing `title` and
 /// `percent` on the load screen.
 pub fn reseal(jsav: &[u8], raw: &[u8], keys: &Keys, title: &str, percent: f32) -> Result<Vec<u8>> {

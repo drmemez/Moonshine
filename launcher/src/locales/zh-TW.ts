@@ -2269,4 +2269,6 @@ export default {
   "Side missions before it are passed too, where the story allows it.": "在劇情允許的範圍內，之前的支線任務也視為已完成。",
   "Start of": "章節開頭：",
   "{0} is ready with a save at {1}. Switch to it under Save profiles, then load the save from the game menu.": "{0} 已就緒，存檔位於 {1}。在「存檔設定檔」中切換到它，然後從遊戲選單讀取存檔。",
+  "A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu.": "會在獨立的設定檔中從零建立新存檔，並把劇情設到你選擇的任務。Moonshine 會切換到該設定檔，存檔可立即在「劇情存檔」中編輯，或從遊戲選單讀取。",
+  "{0} is now your active profile, with a save at {1}. Edit it under Story saves or load it from the game menu.": "{0} 現在是目前的設定檔，存檔位於 {1}。可在「劇情存檔」中編輯，或從遊戲選單讀取。",
 } satisfies Record<string, string>

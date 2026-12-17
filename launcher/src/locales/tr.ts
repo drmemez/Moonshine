@@ -2113,4 +2113,6 @@ export default {
   "Side missions before it are passed too, where the story allows it.": "Hikâye izin verdiği ölçüde önceki yan görevler de geçilmiş sayılır.",
   "Start of": "Başlangıç:",
   "{0} is ready with a save at {1}. Switch to it under Save profiles, then load the save from the game menu.": "{0}, {1} görevinde bir kayıtla hazır. Kayıt profillerinden ona geçin, sonra kaydı oyun menüsünden yükleyin.",
+  "A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu.": "Yeni bir kayıt sıfırdan kendi profilinde oluşturulur ve hikâye seçtiğiniz göreve getirilir. Moonshine o profile geçer; kayıt Hikâye modu kayıtları bölümünde düzenlenmeye ya da oyun menüsünden yüklenmeye hazırdır.",
+  "{0} is now your active profile, with a save at {1}. Edit it under Story saves or load it from the game menu.": "{0} artık etkin profiliniz; {1} görevinde bir kaydı var. Hikâye modu kayıtları bölümünde düzenleyin ya da oyun menüsünden yükleyin.",
 } satisfies Record<string, string>

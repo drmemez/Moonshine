@@ -314,7 +314,7 @@ impl Story {
     fn percent(&self, records: &[(u32, u32)]) -> f32 {
         let main: HashSet<u32> = self.graph.content.values().filter(|c| c.kind == MAIN).map(|c| c.name).collect();
         let points: f64 = records.iter().map(|(id, _)| if main.contains(id) { 2.0 } else { 1.0 }).sum();
-        let value = points * MAIN_WEIGHT / 2.0;
+        let value = (points * MAIN_WEIGHT / 2.0).max(0.0);
         ((value * 100.0).round() / 100.0).min(100.0) as f32
     }
 
@@ -335,10 +335,17 @@ impl Story {
         let mut rebuilt = false;
         match how {
             Move::Skip => {
-                let running: Vec<u32> = m.nodes.iter().copied().filter(|x| st.active.contains_key(x)).collect();
-                ensure!(!running.is_empty(), "{} is not up next in this save, so it cannot be skipped.", m.title);
-                for x in running {
-                    st.pass(g, x, None)?;
+                let running = |st: &State| m.nodes.iter().copied().filter(|x| st.active.contains_key(x)).collect::<Vec<_>>();
+                ensure!(!running(&st).is_empty(), "{} is not up next in this save, so it cannot be skipped.", m.title);
+                // A mission in parts starts the next part as one ends; pass them all.
+                for _ in 0..8 {
+                    let now = running(&st);
+                    if now.is_empty() {
+                        break;
+                    }
+                    for x in now {
+                        st.pass(g, x, None)?;
+                    }
                 }
             }
             Move::To => {

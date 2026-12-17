@@ -240,8 +240,8 @@ pub(super) fn import(title: &Path, from: &Path) -> Result<usize> {
     Ok(added)
 }
 
-const USER_FOLDER: &str = "0009000000000001";
-const GAME_FOLDER: &str = "00000000-0000-0000-0000-00007952987a";
+pub(super) const USER_FOLDER: &str = "0009000000000001";
+pub(super) const GAME_FOLDER: &str = "00000000-0000-0000-0000-00007952987a";
 
 const READ_WITH: u32 = 2;
 
@@ -366,8 +366,16 @@ pub(super) fn fill(title: &Path, id: &str, saves: &Path) -> Result<()> {
     // This install's own user folder wins, so a save from elsewhere loads here.
     let user = scan(&saves_dir(title)).into_iter().next().map(|(user, ..)| user).unwrap_or_else(|| parts[0].to_owned());
     let game = saves.join(&user).join(parts[1]);
-    let active_game = saves_dir(title).join(&user).join(parts[1]);
-    fs::create_dir_all(&game)?;
+    copy_account(title, &user, parts[1], &game)?;
+    copy_tree(&kept_slot(title, &point), &save_layout::container_dir(&game, &point.slot))?;
+    Ok(())
+}
+
+/// Creates `game` with the active profile's own containers (settings, player)
+/// in it, so a new profile keeps them.
+pub(super) fn copy_account(title: &Path, user: &str, game_folder: &str, game: &Path) -> Result<()> {
+    let active_game = saves_dir(title).join(user).join(game_folder);
+    fs::create_dir_all(game)?;
     if plain_dir(&active_game) {
         for entry in entries(&active_game) {
             let name = entry.file_name().to_string_lossy().into_owned();
@@ -380,7 +388,6 @@ pub(super) fn fill(title: &Path, id: &str, saves: &Path) -> Result<()> {
             }
         }
     }
-    copy_tree(&kept_slot(title, &point), &save_layout::container_dir(&game, &point.slot))?;
     Ok(())
 }
 

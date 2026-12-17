@@ -2283,4 +2283,6 @@ export default {
   "Side missions before it are passed too, where the story allows it.": "Побочные миссии до неё тоже засчитываются, где это позволяет сюжет.",
   "Start of": "Начало:",
   "{0} is ready with a save at {1}. Switch to it under Save profiles, then load the save from the game menu.": "«{0}» готов, сохранение на «{1}». Переключитесь на него в разделе «Профили сохранений», затем загрузите сохранение из меню игры.",
+  "A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu.": "Новое сохранение создаётся с нуля в отдельном профиле, с сюжетом на выбранной миссии. Moonshine переключается на этот профиль, так что сохранение можно сразу изменить в разделе «Сохранения сюжетного режима» или загрузить из меню игры.",
+  "{0} is now your active profile, with a save at {1}. Edit it under Story saves or load it from the game menu.": "«{0}» теперь ваш активный профиль, с сохранением на «{1}». Измените его в разделе «Сохранения сюжетного режима» или загрузите из меню игры.",
 } satisfies Record<string, string>

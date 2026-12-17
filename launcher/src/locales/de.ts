@@ -2113,4 +2113,6 @@ export default {
   "Side missions before it are passed too, where the story allows it.": "Nebenmissionen davor gelten ebenfalls als bestanden, soweit die Story es zulässt.",
   "Start of": "Anfang von",
   "{0} is ready with a save at {1}. Switch to it under Save profiles, then load the save from the game menu.": "{0} ist bereit, mit einem Spielstand bei {1}. Wechsle unter „Spielstandprofile“ dorthin und lade den Spielstand dann über das Spielmenü.",
+  "A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu.": "Ein neuer Spielstand entsteht aus dem Nichts in einem eigenen Profil, mit der Story bei der gewählten Mission. Moonshine wechselt zu diesem Profil, sodass du den Spielstand unter „Story-Spielstände“ bearbeiten oder über das Spielmenü laden kannst.",
+  "{0} is now your active profile, with a save at {1}. Edit it under Story saves or load it from the game menu.": "{0} ist jetzt dein aktives Profil, mit einem Spielstand bei {1}. Bearbeite ihn unter „Story-Spielstände“ oder lade ihn über das Spielmenü.",
 } satisfies Record<string, string>

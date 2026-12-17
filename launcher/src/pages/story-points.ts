@@ -11,6 +11,7 @@ import { isBusyProcess, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
+import { switchSaveProfile } from '../api/saves'
 import { askProfileName, refreshSaveProfiles } from './save-profiles'
 import { saveDate } from './saves/confirm'
 
@@ -155,7 +156,7 @@ function renderWhere(view: StoryView, disabled: string): string {
 
 function renderOptions(disabled: string): string {
   const mode = target()
-  const canNew = points().length > 0
+  const canNew = storyReady()
   const choice = (value: Target, label: string, off: boolean) =>
     `<button type="button" class="seg-btn" role="radio" aria-checked="${mode === value}" data-action="story-target" data-value="${value}"${off ? ' disabled' : disabled}>${tx(label)}</button>`
   return `<div class="sp-options">
@@ -168,7 +169,7 @@ function renderOptions(disabled: string): string {
     <label class="se-check inline"><input type="checkbox" data-story-sides${story?.sides ? ' checked' : ''}${disabled}>
       <span>${tx('Also pass the side missions before it')}</span></label>
   </div>
-  ${mode === 'new' ? `<p class="runtime-detail sp-muted">${tx('A new save is made in its own profile from the earliest save Moonshine has kept, with the story moved to the mission you pick. Money, weapons and the rest stay as that save had them; the save editor can change them.')}</p>` : ''}`
+  ${mode === 'new' ? `<p class="runtime-detail sp-muted">${tx('A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu.')}</p>` : ''}`
 }
 
 function renderJump(disabled: string): string {
@@ -264,7 +265,6 @@ function renderBody(ours: StoryState | undefined, disabled: string): string {
   if (line.needsKey) return `<p class="runtime-files-note">${tx('Get the save key under Story saves above to read and change where your saves are in the story.')}</p>`
   if (line.storyError) return `<p class="runtime-files-note" role="alert">${tx('The story could not be read from the game files: {0}', backendText(line.storyError))}</p>`
   const saves = ours?.saves ?? []
-  if (!saves.length && !points().length) return `<p class="save-empty">${tx('No story saves yet. Play until the game saves, then come back.')}</p>`
   const mode = target()
   const picker = mode === 'new' ? '' : `<label class="sp-save">
       <span>${tx('Save to change')}</span>
@@ -319,10 +319,18 @@ async function newSaveAt(mission: StoryMission): Promise<void> {
   const answer = await askProfileName(t('New save at {0}', mission.title), mission.title, t('Create'), false)
   if (!answer) return
   const sides = !!story?.sides
-  const made = await change(dataDir => newStorySave(dataDir, state.config.paths.gameDir, answer.name, mission.id, sides))
+  const made = await change(async dataDir => {
+    const profiles = await newStorySave(dataDir, state.config.paths.gameDir, answer.name, mission.id, sides)
+    const id = profiles.find(p => p.name === answer.name && !p.active)?.id
+    if (id) await switchSaveProfile(dataDir, id)
+    return profiles
+  })
   if (!made) return
-  setNotice(t('{0} is ready with a save at {1}. Switch to it under Save profiles, then load the save from the game menu.', answer.name, mission.title))
+  setNotice(t('{0} is now your active profile, with a save at {1}. Edit it under Story saves or load it from the game menu.', answer.name, mission.title))
+  if (story) { story.target = 'save'; story.save = undefined; story.view = undefined }
+  state.saveOverview = undefined
   await refreshSaveProfiles()
+  if (state.tab === 'Saves') await import('./saves').then(m => m.refreshSaveSources())
   await refreshStoryPoints()
 }
 

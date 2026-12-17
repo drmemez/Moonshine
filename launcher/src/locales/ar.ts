@@ -2113,4 +2113,6 @@ export default {
   "Side missions before it are passed too, where the story allows it.": "تُحتسب المهام الجانبية التي قبلها منجزة أيضًا، حيث تسمح القصة بذلك.",
   "Start of": "بداية:",
   "{0} is ready with a save at {1}. Switch to it under Save profiles, then load the save from the game menu.": "{0} جاهز بملف حفظ عند {1}. انتقل إليه من ملفات الحفظ الشخصية، ثم حمّل ملف الحفظ من قائمة اللعبة.",
+  "A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu.": "يُنشأ ملف حفظ جديد من لا شيء في ملف شخصي خاص به، مع ضبط القصة على المهمة التي تختارها. ينتقل Moonshine إلى ذلك الملف الشخصي، فيصبح ملف الحفظ جاهزًا للتعديل في «ملفات حفظ طور القصة» أو للتحميل من قائمة اللعبة.",
+  "{0} is now your active profile, with a save at {1}. Edit it under Story saves or load it from the game menu.": "أصبح {0} ملفك الشخصي النشط، مع ملف حفظ عند {1}. عدّله في «ملفات حفظ طور القصة» أو حمّله من قائمة اللعبة.",
 } satisfies Record<string, string>
