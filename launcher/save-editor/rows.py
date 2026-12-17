@@ -836,9 +836,86 @@ def _safe_list(fn, b):
     return r if isinstance(r, list) else [r]
 
 
+
+# ---------------------------------------------------------------- story repairs
+NOT_YET = 'This save has not reached it yet.'
+
+
+def story_repairs(b):
+    """Fixes for known places where the story or a side activity gets stuck, each offered only where this save shows
+    the problem."""
+    def safe(fn):
+        try:
+            return fn(b)
+        except Exception:
+            return None
+    out = []
+    import storyfixes
+    for f in (safe(storyfixes.read) or {}).get('fixes', []):
+        settled = f['state'] in ('done', 'armed')
+        why = {'not_reached': NOT_YET, 'no_sign': "This save doesn't have this problem."}.get(f['state'], "Not needed in this save.")
+        out.append(_row('fix-' + f['key'], f['name'], {'completion': {'storyFixes': {f['key']: True}}},
+                        done=settled or None, locked=None if f['canFix'] or settled else why,
+                        help='Re-arms the story step that was skipped. Load the save, switch to Lucia and walk around '
+                             'for two or three minutes: Raul calls.'))
+    import heistprep
+    hp = safe(heistprep.read)
+    if hp:
+        intel = hp['intel']
+        out.append(_row('fix-montyintel', "Monty's intel missing (The Cartel Heist)", {'completion': {'heistPrep': {'intel': True}}},
+                        done=intel['have'] or None, locked=None if intel['canAdd'] or intel['have'] else NOT_YET,
+                        help='Records the intel from The Missing Link, so the bank heist can go on.'))
+        tw = hp['towers']
+        out.append(_row('fix-towers', 'Cell towers rigged (Hidden Charges)', {'completion': {'heistPrep': {'towers': tw['of']}}},
+                        done=(tw['count'] >= tw['of']) or None, locked=None if tw['canRaise'] or tw['count'] >= tw['of'] else NOT_YET,
+                        help='%d of %d recorded.' % (tw['count'], tw['of'])))
+    import storyblock
+    sb = safe(storyblock.read)
+    for m in (sb or {}).get('missions', []):
+        if m.get('done') or not m.get('canFix'):
+            continue
+        out.append(_row('block-' + m['id'], '%s can’t start' % m['title'], {'completion': {'storyBlock': {'missions': [m['id']]}}},
+                        help='The mission gives or sells %s you already own, so it can stall. This takes those items off '
+                             'until the mission hands them out.' % ('clothes' if m.get('kind') == 'clothing' else 'guns')))
+    import hideoutwatches
+    hw = safe(hideoutwatches.read)
+    if hw and hw.get('offered'):
+        out.append(_row('fix-watches', 'Gang hideout says key items are missing', {'completion': {'hideoutWatches': {'locations': 'all'}}},
+                        help='Takes back the one watch that keeps a looted hideout from counting as done.'))
+    import socialposts
+    for e in (safe(socialposts.read) or {}).get('events', []):
+        if e['kind'] == 'task':
+            continue
+        out.append(_row('event-' + e['key'], 'Missed event: %s' % e['name'], {'completion': {'missedEvents': {e['key']: True}}},
+                        done=(e['state'] == 'done' or e.get('alreadyOn')) or None,
+                        locked=None if e['canReoffer'] or e['state'] == 'done' else NOT_YET if e['state'] == 'not_reached' else "Not missed in this save.",
+                        help='Offers the time-limited event again.'))
+    import encounters
+    for f in (safe(encounters.read) or {}).get('families', []):
+        if not f['canReset']:
+            continue
+        out.append(_row('enc-' + f['id'], 'Street encounter back: %s' % f['name'], {'completion': {'encounters': {'experimental': True, 'families': [f['id']]}}},
+                        help='Clears the cooldown that stops it from ever coming back.'))
+    import sidemissions
+    sm = safe(sidemissions.read)
+    if sm:
+        offered = [t for t in sm['tasks'] if t['state'] == 'offered']
+        for t in offered:
+            if t['title']:
+                out.append(_row('side-' + t['id'], 'Pass side task: %s' % t['title'], {'completion': {'sidemissions': {'experimental': True, 'tasks': [t['id']]}}},
+                                help='Records it as done the way the game does. Its reward is not given.'))
+        rest = [t['id'] for t in offered if not t['title']]
+        if rest:
+            out.append(_row('side-objectives', 'Pass the other open side objectives (%d)' % len(rest),
+                            {'completion': {'sidemissions': {'experimental': True, 'tasks': rest}}},
+                            help='Records them as done the way the game does. Rewards are not given.'))
+    return [_cat('story-repairs', 'Story repairs', out,
+                 'Each fix is only offered where this save shows the problem. Rows you can’t pick say why.', separate=True)]
+
+
 def build(b, extra=()):
     cats = []
-    for fn in (boosts, money_rows, inventory_cats, barber_cats, outfit_cats, wardrobe_tools, *extra, garage_cats, world_cats, profile_cats, collectibles_cat, completion_cats,
+    for fn in (boosts, money_rows, inventory_cats, barber_cats, outfit_cats, wardrobe_tools, *extra, garage_cats, world_cats, profile_cats, collectibles_cat, completion_cats, story_repairs,
                trophy_cats, stats_cats):
         cats += [c for c in _safe_list(fn, b) if c]
     return cats

@@ -94,6 +94,7 @@ const CAT_NAMES: Record<string, () => string> = {
   'compendium-animals': () => t('Compendium: animals'),
   'compendium-vehicles': () => t('Compendium: vehicles'),
   'compendium-weapons': () => t('Compendium: weapons'),
+  'story-repairs': () => t('Story repairs'),
   cheats: () => t('Cheats'),
   trophies: () => t('Trophies'),
   awards: () => t('Awards'),
@@ -114,6 +115,7 @@ const GROUP_NAMES: Record<string, () => string> = {
   'Cars & homes': () => t('Cars & homes'),
   'Map & world': () => t('Map & world'),
   '100% & collectibles': () => t('100% & collectibles'),
+  'Story repairs': () => t('Story repairs'),
   'Trophies & cheats': () => t('Trophies & cheats'),
   Stats: () => t('Stats'),
 }
