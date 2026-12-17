@@ -8,6 +8,27 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-17
+
+### Added
+
+- Story and missions on Saves: pick a save, then any mission in any chapter to play from there,
+  or skip the mission you are on. The chapter, next mission and % are set the way the game
+  would set them, read from your own game files, and the save is backed up first. Going back to
+  an earlier mission replays the story from a new game up to it. Money, weapons and other
+  mission rewards are not added; the save editor can add those.
+- One-click chapter starts, and an option to also pass every side mission before the chosen
+  mission. Skip the prologue now moves a save straight to the first chapter.
+- New saves at any mission: Moonshine builds one in its own profile from the earliest save it
+  has kept, with the story set to the mission you pick, ready to edit like any other save.
+
+### Changed
+
+- Where a kept story save stands (chapter, next mission and %) is now read by Moonshine itself.
+- Saves lists profiles first, then the saves in the active profile, then the story. The save
+  editor's story tab opens the mission picker on that save.
+- Weapons from the save editor go in the weapon locker, ready to equip.
+
 ## [1.0.3] - 2026-12-17
 
 ### Added
@@ -301,7 +322,9 @@ First Moonshine release, forked from VODKA 0.7.6.
 
 - Upstream's donation, chat and mirror links, and its update checks.
 
-[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.4...HEAD
+[1.0.4]: https://github.com/drmemez/Moonshine/compare/v1.0.3...v1.0.4
+[1.0.3]: https://github.com/drmemez/Moonshine/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/drmemez/Moonshine/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/drmemez/Moonshine/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.6...v1.0.0
