@@ -1,3 +1,4 @@
+import { runStoryPointAction } from './pages/story-points'
 import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
 import { refreshControllers } from './controllers'
@@ -705,6 +706,12 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'profiles-manage':
       selectTab('Saves')
       el('save-profiles-heading')?.focus()
+      break
+    case 'point-start':
+    case 'point-remove':
+    case 'point-new-game':
+    case 'point-show-all':
+      await runStoryPointAction(name, triggerBtn)
       break
     case 'profile-new':
     case 'profile-switch':
