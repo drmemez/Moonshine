@@ -83,3 +83,37 @@
 @media (max-width: 900px) {
   .system-hardware { grid-template-columns: repeat(3, 1fr); }
 }
+
+.mode-picker { display: grid; gap: 12px; }
+.mode-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mode-hw { display: grid; gap: 2px; }
+.mode-hw small { color: var(--fg-muted); font-size: 12px; }
+.mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.mode-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 12px 14px;
+  text-align: start;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+}
+.mode-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.mode-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mode-card.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.mode-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mode-top strong { font-size: 14px; margin-inline-end: auto; }
+.mode-badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.mode-badge.on { background: var(--accent); color: var(--bg); }
+.mode-help { font-size: 12.5px; line-height: 1.45; color: var(--fg-muted); }
+.mode-sets { display: flex; flex-wrap: wrap; gap: 4px; }
+.mode-sets span { font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--fg-muted); }
+.mode-note, .mode-pending { font-size: 12px; color: var(--fg-muted); margin: 0; }
+.quick-more { margin-block-start: 14px; border-block-start: 1px solid var(--border); padding-block-start: 10px; }
+.quick-more > summary { cursor: pointer; font-size: 13px; color: var(--fg-muted); padding-block: 4px; }
+.quick-more > summary:hover, .quick-more[open] > summary { color: var(--fg); }
+.quick-more > .quick-grid { margin-block-start: 10px; }

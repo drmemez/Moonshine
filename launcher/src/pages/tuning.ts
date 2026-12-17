@@ -4,6 +4,8 @@ import { optimizerActive } from '../optimizer'
 import { compactGpuName, el, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
+import { gpuTier } from '../pc-tier'
+import { renderModeCards } from './modes'
 
 // The scan's ways to run this PC. Picking one sets a preset and the FPS cap
 // the hardware can hold with it; any later change makes it custom. Setup also
@@ -41,13 +43,47 @@ export function renderTuningRow(custom = false): { hint: string; control: string
   }
 }
 
+const archNames: Record<string, string> = {
+  turing: 'RTX 20 series', ampere: 'RTX 30 series', ada: 'RTX 40 series', blackwell: 'RTX 50 series',
+  rdna2: 'RDNA 2', rdna3: 'RDNA 3', rdna4: 'RDNA 4', arc: 'Intel Arc',
+}
+
+// What the scan found and what that means for the modes below.
+function renderSetupHardware(): string {
+  const hw = state.hardware
+  if (state.hardwarePending) return `<p class="mode-pending" role="status">${tx('Reading your hardware…')}</p>`
+  const vram = hw?.vramBytes ? Math.round(hw.vramBytes / 2 ** 30) : 0
+  const rows: [string, string][] = [
+    [t('Graphics'), [compactGpuName(hw?.gpu), hw?.arch && archNames[hw.arch] ? archNames[hw.arch] : ''].filter(Boolean).join(' · ') || t('Not reported')],
+    [t('Video memory'), vram ? t('{0} GB', String(vram)) : t('Not reported')],
+    [t('CPU'), hw?.logicalCores ? t('{0} threads', String(hw.logicalCores)) : t('Not reported')],
+    [t('Display'), hw?.display ? `${hw.display[0]} × ${hw.display[1]}` : t('Not reported')],
+  ]
+  if (hw?.battery) rows.push([t('Power'), t('Laptop or handheld with a battery')])
+  const tier = gpuTier(hw)
+  const verdict = [
+    t('Your graphics card is below the console the game was made for. Max FPS or Balanced keeps it smooth.'),
+    t('Your graphics card is about a console\'s match. Balanced is a good start; Max FPS if you want more frames.'),
+    t('Your graphics card is well above a console. Max FPS holds high frame rates; Max graphics shows every detail at 60.'),
+    t('Your graphics card is among the fastest. Every mode runs well; pick by what you care about most.'),
+  ][tier]
+  return `<div class="setup-hw">
+    <dl class="setup-hw-facts">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd><bdi>${esc(v)}</bdi></dd></div>`).join('')}</dl>
+    <p class="setup-hw-verdict">${esc(verdict)}${vram && vram < 10 ? ' ' + esc(t('With {0} GB of video memory the Series S data set is used, which needs less memory.', String(vram))) : ''}</p>
+  </div>`
+}
+
 // Offered in setup once the data folder is usable: picking writes title settings.
 export function renderSetupTuning(): string {
   if (!state.ready) return ''
-  const row = renderTuningRow(true)
-  return `<div class="setup-tuning" id="setup-tuning" role="group" aria-label="${tx('Tuned for this PC')}">
-    <div class="step-copy"><strong>${tx('How should it run?')}</strong><small>${esc(row.hint)}</small></div>
-    ${row.control}
+  void renderTuningRow
+  return `<div class="setup-tuning" id="setup-tuning" role="group" aria-labelledby="setup-tuning-heading">
+    <div class="step-copy">
+      <strong id="setup-tuning-heading">${tx('Tune the game for this PC')}</strong>
+      <small>${tx('Moonshine read your hardware. Pick what matters most to you; the best fit is marked. You can change this any time on the Play page.')}</small>
+    </div>
+    ${renderSetupHardware()}
+    ${renderModeCards({ setup: true })}
   </div>`
 }
 

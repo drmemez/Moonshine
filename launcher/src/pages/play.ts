@@ -34,6 +34,7 @@ import { type Page, views } from '../views'
 import { renderFitHint } from '../vram-fit'
 import { playSummary, renderSessionSummary } from './play-hero'
 import { firstRunSubtitle, renderFirstRunSetup, showFirstRun, updateFirstRunActions } from './first-run'
+import { renderModeCards } from './modes'
 import { refreshSetupTuning, renderTuningRow } from './tuning'
 import { renderProfilePicker } from './save-profiles'
 
@@ -269,8 +270,11 @@ function renderQuickGraphicsInner(): string {
       <div class="quick-pair">${control}</div>
       ${note}
     </div>`
-  return `${renderFitHint()}<div class="quick-grid">
-    ${row('tuning', t('Tuning'), tuning.hint, tuning.control)}
+  void tuning
+  return `${renderFitHint()}${renderModeCards()}
+  <details class="quick-more" id="quick-more"${fineTuneOpen() ? ' open' : ''}>
+    <summary>${tx('Fine-tune: preset, resolution, upscaler, frame generation and FPS cap')}</summary>
+    <div class="quick-grid">
     ${row('optimizer', t('Optimizer'), optimizer.hint, optimizer.control)}
     ${row('preset', t('Preset'), preset.hint, preset.control, overrides)}
     ${row('console', t('Console profile'), t('Series S uses less video memory. Series X shows more detail.'),
@@ -287,8 +291,20 @@ function renderQuickGraphicsInner(): string {
       renderSegmentedHtml('setting', 'frame_generation', fg, frameGenerationOptions()) + generatorSelect(generatorDisabled),
       wantsXessFg ? runtimeNote('xess') : runtimeNote('dlss'))}
     ${row('fps', t('FPS cap'), pins?.frame_rate ? pinned : '', renderSegmentedHtml('setting', 'frame_rate', settingValue('frame_rate'), segmentedTitleControls.frame_rate))}
-  </div>`
+    </div>
+  </details>`
 }
+
+const fineTuneKey = 'moonshine.quickFineTune'
+function fineTuneOpen(): boolean {
+  try { return localStorage.getItem(fineTuneKey) === '1' } catch { return false }
+}
+document.addEventListener('toggle', event => {
+  const target = event.target
+  if (target instanceof HTMLDetailsElement && target.id === 'quick-more') {
+    try { localStorage.setItem(fineTuneKey, target.open ? '1' : '0') } catch { /* session only */ }
+  }
+}, true)
 
 function updateQuickGraphics(): void {
   const host = el('quick-graphics-body')
