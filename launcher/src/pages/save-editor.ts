@@ -13,6 +13,7 @@ import { el, isBusyProcess, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
+import { pickStorySave } from './story-points'
 import { saveDate } from './saves/confirm'
 import './save-editor.css'
 
@@ -41,7 +42,7 @@ const QUICK_ACTIONS: { key: string; label: string; help: string }[] = [
   { key: 'money', label: 'Money', help: 'Cash, stash and bank to the most the game allows.' },
   { key: 'ammo', label: 'Ammo & pocket items', help: 'Every ammo type full, missing types added, pocket items topped up.' },
   { key: 'characters', label: 'Character stats', help: 'Skills 99, special meter, health, stamina and focus bars full, top strength, cardio and focus levels, full health and armour.' },
-  { key: 'weapons', label: 'Weapons', help: 'Every regular weapon for both, and owned weapon variants made usable.' },
+  { key: 'weapons', label: 'Weapons', help: 'Every regular weapon for both, in the weapon locker and ready to equip, and owned weapon variants made usable.' },
   { key: 'clothes', label: 'Clothes & outfits', help: 'Every outfit piece for Lucia and Jason, and every saved outfit slot.' },
   { key: 'map', label: 'Map & radio', help: 'The whole map revealed, every radio station and track, the news marked read.' },
   { key: 'completion', label: '100% completion', help: 'Collectibles, challenges, gyms, hoops, robberies, activities, discoveries, compendium and stunts.' },
@@ -640,7 +641,8 @@ function sectionStory(s: SaveSummary, ed: EditorState): string {
   return `<p class="se-lead">${tx('Where this save is in the story.')}</p>
     <div class="se-card">
       <h3>${tx('Change the mission')}</h3>
-      <p>${tx('Open Story and missions on the Saves page to play from any mission in any chapter, or to skip the one you are on.')}</p>
+      <p>${tx('Play from any mission in any chapter, jump to the start of a chapter, or skip the one you are on.')}</p>
+      <div class="se-row-actions"><button type="button" class="btn sm primary" data-se="story-pick">${tx('Pick a mission for this save')}</button></div>
     </div>
     ${chapters.map(ch => `<details class="se-group"${ch.done < ch.of ? ' open' : ''}><summary>${tx('Chapter {0}', ch.n)} <span class="runtime-tag">${tx('{0} of {1}', ch.done, ch.of)}</span></summary>
       <ul class="se-list">${missions.filter(m => m.chapter === ch.n).map(m => `<li class="${m.done ? 'done' : ''}"><span>${esc(m.title)}</span><small>${m.done ? tx('Done') : m.optional ? tx('Optional') : ''}</small></li>`).join('')}</ul>
@@ -864,6 +866,15 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
         redrawEditor()
         el('story-saves-heading')?.scrollIntoView({ block: 'start' })
         return
+      case 'story-pick': {
+        const open = ed.openId
+        ed.openId = undefined
+        ed.summary = undefined
+        ed.pending.clear()
+        redrawEditor()
+        if (open) await pickStorySave(open)
+        return
+      }
       case 'sort': ed.sort = (value as StorySort) ?? 'newest'; redrawEditor(); return
       case 'section':
         ed.section = (value as EditorSection) ?? 'quick'

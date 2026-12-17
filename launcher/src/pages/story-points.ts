@@ -1,6 +1,6 @@
 import { open } from '@tauri-apps/plugin-dialog'
 import {
-  importStoryPoints, listStoryPoints, listStorySaves, readSaveStory, removeStoryPoint, setSaveStory, startProfileFromPoint,
+  importStoryPoints, listStoryPoints, listStorySaves, newStorySave, readSaveStory, removeStoryPoint, setSaveStory, startProfileFromPoint,
   type StoryMission, type StoryPoint, type StorySave, type StoryTimeline, type StoryView,
 } from '../api/save-editor'
 import { backendText } from '../backend-text'
@@ -14,6 +14,9 @@ import { views } from '../views'
 import { askProfileName, refreshSaveProfiles } from './save-profiles'
 import { saveDate } from './saves/confirm'
 
+/** What a mission button changes: the picked save, or a new save in its own profile. */
+type Target = 'save' | 'new'
+
 interface StoryState {
   dataDir: string
   line?: StoryTimeline
@@ -24,6 +27,8 @@ interface StoryState {
   viewError?: string
   chapter?: number
   showAll?: boolean
+  target?: Target
+  sides?: boolean
 }
 
 let story: StoryState | undefined
@@ -54,6 +59,12 @@ function missions(): StoryMission[] {
   return story?.view?.missions ?? story?.line?.missions ?? []
 }
 
+/** The mission a chapter opens with. */
+function chapterStart(n: number): StoryMission | undefined {
+  const list = missions().filter(m => m.chapter === n)
+  return list.find(m => !m.optional) ?? list[0]
+}
+
 /** The earliest kept save past the prologue, for a playthrough that skips it. */
 function afterPrologue(): StoryPoint | undefined {
   return points().filter(p => (p.chapter ?? 0) >= 1).sort((a, b) => (a.percent ?? 0) - (b.percent ?? 0))[0]
@@ -62,6 +73,16 @@ function afterPrologue(): StoryPoint | undefined {
 /** The newest autosave, or the newest save when there is none. */
 function defaultSave(saves: StorySave[]): string | undefined {
   return (saves.find(s => s.autosave) ?? saves[0])?.id
+}
+
+function storyReady(): boolean {
+  const line = story?.line
+  return !!line && !line.needsKey && !line.storyError && line.missions.length > 0
+}
+
+function target(): Target {
+  if (!story?.saves?.length) return 'new'
+  return story.target ?? 'save'
 }
 
 async function readView(dataDir: string, id: string, mine: number): Promise<void> {
@@ -78,7 +99,9 @@ export async function refreshStoryPoints(): Promise<void> {
   if (!dataDir) return
   const mine = ++request
   const keep = story?.dataDir === dataDir ? story : undefined
-  const next: StoryState = { dataDir, chapter: keep?.chapter, showAll: keep?.showAll, save: keep?.save, view: keep?.view }
+  const next: StoryState = {
+    dataDir, chapter: keep?.chapter, showAll: keep?.showAll, save: keep?.save, view: keep?.view, target: keep?.target, sides: keep?.sides,
+  }
   try {
     const [line, saves] = await Promise.all([
       listStoryPoints(dataDir, state.config.paths.gameDir),
@@ -94,6 +117,19 @@ export async function refreshStoryPoints(): Promise<void> {
   story = next
   if (next.save && !next.line?.needsKey && !next.line?.storyError) await readView(dataDir, next.save, mine)
   if (state.tab === 'Saves') views.renderPane()
+}
+
+/** Opens the story section on one save, from the save editor. */
+export async function pickStorySave(id: string): Promise<void> {
+  if (story) {
+    story.save = id
+    story.target = 'save'
+    story.view = undefined
+  }
+  await refreshStoryPoints()
+  const heading = document.getElementById('story-points-heading')
+  heading?.scrollIntoView({ block: 'start' })
+  heading?.focus()
 }
 
 function saveLabel(save: StorySave): string {
@@ -117,17 +153,50 @@ function renderWhere(view: StoryView, disabled: string): string {
   </div>`
 }
 
-function renderMissions(view: StoryView, disabled: string): string {
-  const list = view.missions
+function renderOptions(disabled: string): string {
+  const mode = target()
+  const canNew = points().length > 0
+  const choice = (value: Target, label: string, off: boolean) =>
+    `<button type="button" class="seg-btn" role="radio" aria-checked="${mode === value}" data-action="story-target" data-value="${value}"${off ? ' disabled' : disabled}>${tx(label)}</button>`
+  return `<div class="sp-options">
+    <div class="sp-option">
+      <span>${tx('Change')}</span>
+      <div class="segmented" role="radiogroup" aria-label="${tx('Change')}">
+        ${choice('save', 'This save', !story?.saves?.length)}${choice('new', 'A new save', !canNew)}
+      </div>
+    </div>
+    <label class="se-check inline"><input type="checkbox" data-story-sides${story?.sides ? ' checked' : ''}${disabled}>
+      <span>${tx('Also pass the side missions before it')}</span></label>
+  </div>
+  ${mode === 'new' ? `<p class="runtime-detail sp-muted">${tx('A new save is made in its own profile from the earliest save Moonshine has kept, with the story moved to the mission you pick. Money, weapons and the rest stay as that save had them; the save editor can change them.')}</p>` : ''}`
+}
+
+function renderJump(disabled: string): string {
+  const chapters = [...new Set(missions().map(m => m.chapter))].sort((a, b) => a - b)
+  const buttons = chapters.map(n => {
+    const first = chapterStart(n)
+    return first ? `<button type="button" class="btn sm" data-action="story-to" data-mission="${esc(first.id)}"
+      title="${esc(first.title)}"${disabled}>${esc(chapterName(n))}</button>` : ''
+  }).join('')
+  return `<div class="sp-jump">
+    <span>${tx('Start of')}</span>
+    <div class="runtime-actions">${buttons}</div>
+  </div>`
+}
+
+function renderMissions(view: StoryView | undefined, disabled: string): string {
+  const list = missions()
+  const mode = target()
   const chapters = [...new Set(list.map(m => m.chapter))].sort((a, b) => a - b)
-  const chosen = chapters.includes(story?.chapter ?? -1) ? story!.chapter! : view.position.chapter
-  const done = new Set(view.position.done)
-  const next = new Set(view.position.upNext)
+  const here = view?.position.chapter ?? chapters[0] ?? 0
+  const chosen = chapters.includes(story?.chapter ?? -1) ? story!.chapter! : here
+  const done = new Set(mode === 'save' ? view?.position.done ?? [] : [])
+  const next = new Set(mode === 'save' ? view?.position.upNext ?? [] : [])
   const tabs = chapters.map(n => {
     const all = list.filter(m => m.chapter === n)
     const finished = all.filter(m => done.has(m.id)).length
     return `<button type="button" class="seg-btn" role="radio" aria-checked="${n === chosen}" data-action="point-chapter" data-chapter="${n}"
-      tabindex="${n === chosen ? 0 : -1}">${esc(chapterName(n))} <small>${finished}/${all.length}</small></button>`
+      tabindex="${n === chosen ? 0 : -1}">${esc(chapterName(n))} <small>${mode === 'save' ? `${finished}/${all.length}` : all.length}</small></button>`
   }).join('')
   const rows = list.filter(m => m.chapter === chosen).map(m => {
     const isNext = next.has(m.id)
@@ -137,9 +206,11 @@ function renderMissions(view: StoryView, disabled: string): string {
       isNext ? `<span class="runtime-tag">${tx('Up next')}</span>` : '',
       isDone ? `<span class="runtime-tag ok">${tx('Done')}</span>` : '',
     ].join(' ')
-    const act = isNext
-      ? `<button type="button" class="btn sm" data-action="story-skip" data-mission="${esc(m.id)}"${disabled}>${tx('Skip')}</button>`
-      : `<button type="button" class="btn sm" data-action="story-to" data-mission="${esc(m.id)}"${disabled}>${tx('Play from here')}</button>`
+    const act = mode === 'new'
+      ? `<button type="button" class="btn sm" data-action="story-to" data-mission="${esc(m.id)}"${disabled}>${tx('New save here')}</button>`
+      : isNext
+        ? `<button type="button" class="btn sm" data-action="story-skip" data-mission="${esc(m.id)}"${disabled}>${tx('Skip')}</button>`
+        : `<button type="button" class="btn sm" data-action="story-to" data-mission="${esc(m.id)}"${disabled}>${tx('Play from here')}</button>`
     return `<li class="sp-mission ready${isNext ? ' here' : ''}${isDone ? ' done' : ''}">
       <span class="sp-order">${m.order}</span>
       <span class="sp-mission-title"><bdi>${esc(m.title)}</bdi> ${tags}</span>
@@ -149,7 +220,7 @@ function renderMissions(view: StoryView, disabled: string): string {
   return `<div class="sp-picker">
     <div class="segmented sp-chapters" role="radiogroup" aria-label="${tx('Chapter')}">${tabs}</div>
     <ol class="sp-missions">${rows}</ol>
-    <p class="runtime-detail sp-muted">${tx('Play from here makes that mission the next one in this save. Missions before it count as passed: the story, chapter and completion move on, but money, weapons and other rewards those missions hand out are not added. The save editor can add those.')}</p>
+    ${mode === 'new' ? '' : `<p class="runtime-detail sp-muted">${tx('Play from here makes that mission the next one in this save. Missions before it count as passed: the story, chapter and completion move on, but money, weapons and other rewards those missions hand out are not added. The save editor can add those.')}</p>`}
   </div>`
 }
 
@@ -186,37 +257,46 @@ function renderKept(disabled: string): string {
   </details>`
 }
 
+function renderBody(ours: StoryState | undefined, disabled: string): string {
+  const line = ours?.line
+  if (ours?.error) return `<p class="runtime-files-note" role="alert">${esc(backendText(ours.error))}</p>`
+  if (!line) return `<p class="save-empty">${tx('Reading the story…')}</p>`
+  if (line.needsKey) return `<p class="runtime-files-note">${tx('Get the save key under Story saves above to read and change where your saves are in the story.')}</p>`
+  if (line.storyError) return `<p class="runtime-files-note" role="alert">${tx('The story could not be read from the game files: {0}', backendText(line.storyError))}</p>`
+  const saves = ours?.saves ?? []
+  if (!saves.length && !points().length) return `<p class="save-empty">${tx('No story saves yet. Play until the game saves, then come back.')}</p>`
+  const mode = target()
+  const picker = mode === 'new' ? '' : `<label class="sp-save">
+      <span>${tx('Save to change')}</span>
+      <select id="story-save-select"${disabled}>${saves.map(s => `<option value="${esc(s.id)}"${s.id === ours?.save ? ' selected' : ''}>${esc(saveLabel(s))}</option>`).join('')}</select>
+    </label>`
+  const view = ours?.view && ours.view.missions.length ? ours.view : undefined
+  if (mode === 'save' && ours?.viewError) return `${renderOptions(disabled)}${picker}<p class="runtime-files-note" role="alert">${esc(backendText(ours.viewError))}</p>`
+  if (mode === 'save' && !view) return `${renderOptions(disabled)}${picker}<p class="save-empty">${tx('Reading the story…')}</p>`
+  return `${renderOptions(disabled)}${picker}
+    ${mode === 'save' && view ? renderWhere(view, disabled) : ''}
+    ${renderJump(disabled)}
+    ${renderMissions(view, disabled)}`
+}
+
 export function renderStoryPointsSection(): string {
   const dataDir = state.config.paths.dataDir
   const ours = story?.dataDir === dataDir ? story : undefined
   const disabled = blocked() ? ' disabled' : ''
-  const line = ours?.line
-  const saves = ours?.saves ?? []
-  const skip = afterPrologue()
-  const view = ours?.view && ours.view.missions.length ? ours.view : undefined
-  const body = ours?.error ? `<p class="runtime-files-note" role="alert">${esc(backendText(ours.error))}</p>`
-    : !line ? `<p class="save-empty">${tx('Reading the story…')}</p>`
-    : line.needsKey ? `<p class="runtime-files-note">${tx('Get the save key under Story saves above to read and change where your saves are in the story.')}</p>`
-    : line.storyError ? `<p class="runtime-files-note" role="alert">${tx('The story could not be read from the game files: {0}', backendText(line.storyError))}</p>`
-    : !saves.length ? `<p class="save-empty">${tx('No story saves yet. Play until the game saves, then come back.')}</p>`
-    : `<label class="sp-save">
-        <span>${tx('Save to change')}</span>
-        <select id="story-save-select"${disabled}>${saves.map(s => `<option value="${esc(s.id)}"${s.id === ours?.save ? ' selected' : ''}>${esc(saveLabel(s))}</option>`).join('')}</select>
-      </label>
-      ${ours?.viewError ? `<p class="runtime-files-note" role="alert">${esc(backendText(ours.viewError))}</p>`
-        : !view ? `<p class="save-empty">${tx('Reading the story…')}</p>`
-        : `${renderWhere(view, disabled)}${renderMissions(view, disabled)}`}`
+  const skip = storyReady() ? chapterStart(1) : undefined
+  const keptSkip = skip ? undefined : afterPrologue()
   return `<section aria-labelledby="story-points-heading" class="sp-section">
     <div class="card-head">
-      <h2 class="card-title" id="story-points-heading">${tx('Story and missions')}</h2>
+      <h2 class="card-title" id="story-points-heading" tabindex="-1">${tx('Story and missions')}</h2>
       <div class="runtime-actions">
         <button type="button" class="btn sm" data-action="point-new-game"${disabled}>${tx('New game')}</button>
-        ${skip ? `<button type="button" class="btn sm" data-action="point-start" data-point="${esc(skip.id)}"${disabled}>${tx('Skip the prologue')}</button>` : ''}
+        ${skip ? `<button type="button" class="btn sm" data-action="story-to" data-mission="${esc(skip.id)}"${disabled}>${tx('Skip the prologue')}</button>`
+          : keptSkip ? `<button type="button" class="btn sm" data-action="point-start" data-point="${esc(keptSkip.id)}"${disabled}>${tx('Skip the prologue')}</button>` : ''}
       </div>
     </div>
     <p class="runtime-detail">${tx('Pick a save, then any mission in any chapter to play from there, or skip the mission you are on. Moonshine moves the story the way the game does, writes it as a new version of that save and backs up your saves first. Close the game before changing a save.')}</p>
-    ${body}
-    ${line ? renderKept(disabled) : ''}
+    ${renderBody(ours, disabled)}
+    ${ours?.line ? renderKept(disabled) : ''}
   </section>`
 }
 
@@ -235,11 +315,25 @@ async function change<T>(work: (dataDir: string) => Promise<T>): Promise<T | und
   }
 }
 
+async function newSaveAt(mission: StoryMission): Promise<void> {
+  const answer = await askProfileName(t('New save at {0}', mission.title), mission.title, t('Create'), false)
+  if (!answer) return
+  const sides = !!story?.sides
+  const made = await change(dataDir => newStorySave(dataDir, state.config.paths.gameDir, answer.name, mission.id, sides))
+  if (!made) return
+  setNotice(t('{0} is ready with a save at {1}. Switch to it under Save profiles, then load the save from the game menu.', answer.name, mission.title))
+  await refreshSaveProfiles()
+  await refreshStoryPoints()
+}
+
 async function moveStory(missionId: string, skip: boolean): Promise<void> {
+  const mission = missions().find(m => m.id === missionId)
+  if (!mission) return
+  if (!skip && target() === 'new') return newSaveAt(mission)
   const view = story?.view
   const save = story?.saves?.find(s => s.id === story?.save)
-  const mission = view?.missions.find(m => m.id === missionId)
-  if (!view || !save || !mission) return
+  if (!view || !save) return
+  const sides = !skip && !!story?.sides
   const order = view.missions.findIndex(m => m.id === mission.id)
   const behind = view.position.done.includes(mission.id)
     || (view.position.upNext.length > 0 && view.position.upNext.every(id => view.missions.findIndex(m => m.id === id) > order))
@@ -249,10 +343,11 @@ async function moveStory(missionId: string, skip: boolean): Promise<void> {
     : behind
       ? tx('{0} is behind where {1} is, so the story is played again from a new game up to it. Missions after it are no longer done.', mission.title, bareTitle(save.title))
       : tx('The missions between where {1} is and {0} count as passed, and {0} becomes the next mission.', mission.title, bareTitle(save.title))}</p>
+    ${sides ? `<p>${tx('Side missions before it are passed too, where the story allows it.')}</p>` : ''}
     <p>${tx('Money, weapons and other rewards from passed missions are not added. Your saves are backed up first, so you can undo this from Backups.')}</p>
     <p>${tx('Load the save from the game menu after this.')}</p>`
   if (!await confirmAction(heading, body, skip ? t('Skip') : t('Play from here'))) return
-  const moved = await change(dataDir => setSaveStory(dataDir, state.config.paths.gameDir, save.id, mission.id, skip))
+  const moved = await change(dataDir => setSaveStory(dataDir, state.config.paths.gameDir, save.id, mission.id, skip, sides))
   if (!moved) return
   const next = moved.position.upNext.map(id => view.missions.find(m => m.id === id)?.title).filter(Boolean)
   setNotice(next.length
@@ -269,6 +364,10 @@ export async function runStoryPointAction(name: string, trigger?: HTMLElement): 
     if (story) story.chapter = Number(trigger?.dataset.chapter)
     views.renderPane()
     document.querySelector<HTMLElement>(`[data-action="point-chapter"][data-chapter="${trigger?.dataset.chapter}"]`)?.focus()
+  } else if (name === 'story-target') {
+    if (story) story.target = trigger?.dataset.value === 'new' ? 'new' : 'save'
+    views.renderPane()
+    document.querySelector<HTMLElement>(`[data-action="story-target"][data-value="${target()}"]`)?.focus()
   } else if (name === 'story-to' || name === 'story-skip') {
     await moveStory(trigger?.dataset.mission ?? '', name === 'story-skip')
   } else if (name === 'point-import-folder' || name === 'point-import-zip') {
@@ -310,12 +409,16 @@ export async function runStoryPointAction(name: string, trigger?: HTMLElement): 
 }
 
 document.addEventListener('change', event => {
-  const select = event.target
-  if (!(select instanceof HTMLSelectElement) || select.id !== 'story-save-select' || !story) return
-  story.save = select.value
+  const input = event.target
+  if (input instanceof HTMLInputElement && input.hasAttribute('data-story-sides') && story) {
+    story.sides = input.checked
+    return
+  }
+  if (!(input instanceof HTMLSelectElement) || input.id !== 'story-save-select' || !story) return
+  story.save = input.value
   story.view = undefined
   story.viewError = undefined
   views.renderPane()
   const mine = ++request
-  void readView(story.dataDir, select.value, mine).then(() => { if (state.tab === 'Saves') views.renderPane() })
+  void readView(story.dataDir, input.value, mine).then(() => { if (state.tab === 'Saves') views.renderPane() })
 })

@@ -343,11 +343,12 @@ pub(super) fn set_story(
     id: &str,
     mission: &str,
     how: crate::story::Move,
+    sides: bool,
 ) -> Result<StoryMoved> {
     let story = crate::story::load(game)?;
     let (raw, jsav, keys) = open_jsav(data_dir, title, id)?;
     let header = container::parse_header(&raw)?;
-    let moved = story.apply(jsav, mission, how, &header.title, header.percent)?;
+    let moved = story.apply(jsav, mission, how, sides, &header.title, header.percent)?;
     let asav = container::reseal(&moved.jsav, &raw, &keys, &moved.title, moved.percent)?;
     let slot = id.rsplit('/').next().unwrap_or(id).to_owned();
     let backup = backup::snapshot(title, Reason::Edit(slot))?;
@@ -361,6 +362,48 @@ pub(super) fn set_story(
         position: moved.position,
         title: moved.title,
         percent: moved.percent,
+    })
+}
+
+/// A new profile holding one save at `mission`, made from the earliest story
+/// save Moonshine has kept: its story is moved (or rebuilt from a new game) to
+/// the mission, the rest of it stays as that save had it.
+pub(super) fn new_save(
+    data_dir: &Path,
+    title: &Path,
+    game: &Path,
+    name: &str,
+    mission: &str,
+    sides: bool,
+) -> Result<Vec<super::profiles::Profile>> {
+    let keys = keys::load(data_dir)?.context("Get the save key first (Saves → Edit a save).")?;
+    let story = crate::story::load(game)?;
+    points::record(title)?;
+    let base = points::list(title)?
+        .into_iter()
+        .filter(|p| p.unreadable.is_none())
+        .min_by(|a, b| {
+            let pa = a.percent.unwrap_or(f32::MAX);
+            let pb = b.percent.unwrap_or(f32::MAX);
+            pa.total_cmp(&pb).then(a.saved_at.cmp(&b.saved_at))
+        })
+        .context("A new save is built from one the game made. Play until the game saves once (the first autosave in the prologue is enough), then try again.")?;
+    super::profiles::create_with(title, name, |saves| {
+        points::fill(title, &base.id, saves)?;
+        let slots = scan(saves);
+        ensure!(!slots.is_empty(), "The kept save could not be copied");
+        for (_, _, dir, current, header) in slots {
+            let raw = current.blob(DATA_BLOB)?;
+            let (jsav, _) = container::decode(&raw, &keys)?;
+            if story.position(&jsav)?.up_next.iter().any(|id| id == mission) && !sides {
+                continue;
+            }
+            let how = crate::story::Move::To;
+            let moved = story.apply(jsav, mission, how, sides, &header.title, header.percent)?;
+            let asav = container::reseal(&moved.jsav, &raw, &keys, &moved.title, moved.percent)?;
+            commit(&dir, &asav, &keys)?;
+        }
+        Ok(())
     })
 }
 
@@ -405,7 +448,7 @@ mod tests {
         let by = |t: &str| view.missions.iter().find(|m| m.title == t).unwrap().id.clone();
         eprintln!("{} {:?}% at {:?}", view.title, view.percent, view.position);
 
-        let to = set_story(data, &title, &game, &first.id, &by("Coffee Break"), crate::story::Move::To).unwrap();
+        let to = set_story(data, &title, &game, &first.id, &by("Coffee Break"), crate::story::Move::To, false).unwrap();
         let after = to.save.clone().unwrap();
         eprintln!("-> {} {}% v{} passed {}", after.header.title, to.percent, after.version, to.passed.len());
         assert_eq!(after.version, first.version + 1);
@@ -415,11 +458,11 @@ mod tests {
         assert!(again.position.up_next.contains(&by("Coffee Break")), "{:?}", again.position);
         assert_eq!(again.position.chapter, 2);
 
-        let skip = set_story(data, &title, &game, &first.id, &by("Coffee Break"), crate::story::Move::Skip).unwrap();
+        let skip = set_story(data, &title, &game, &first.id, &by("Coffee Break"), crate::story::Move::Skip, false).unwrap();
         eprintln!("skip -> {} {}% up next {:?}", skip.title, skip.percent, skip.position.up_next);
         assert!(skip.title.ends_with("Coffee Break"), "{}", skip.title);
 
-        let back = set_story(data, &title, &game, &first.id, &by("Gear Up"), crate::story::Move::To).unwrap();
+        let back = set_story(data, &title, &game, &first.id, &by("Gear Up"), crate::story::Move::To, false).unwrap();
         eprintln!("back -> {} {}%", back.title, back.percent);
         assert!(back.rebuilt);
         assert_eq!(back.percent, view.percent.unwrap());
@@ -431,6 +474,24 @@ mod tests {
         assert!(line.story_error.is_none() && line.missions.len() > 90);
         assert!(line.points.iter().all(|p| p.chapter.is_some() || p.unreadable.is_some()));
         eprintln!("{:?}", line.points.iter().map(|p| (&p.title, p.chapter, &p.up_next)).collect::<Vec<_>>());
+
+        let start = view.missions.iter().find(|m| m.chapter == 3 && !m.optional).unwrap().id.clone();
+        let made = new_save(data, &title, &game, "Chapter 3 run", &start, true).unwrap();
+        let made = serde_json::to_value(&made).unwrap();
+        let profile = made.as_array().unwrap().iter().find(|p| p["name"] == "Chapter 3 run").unwrap().clone();
+        assert_eq!(profile["slots"], 1);
+        assert_eq!(profile["active"], false);
+        let before = list(&title).unwrap();
+        super::super::profiles::switch(&title, profile["id"].as_str().unwrap()).unwrap();
+        let saves = list(&title).unwrap();
+        assert_eq!(saves.len(), 1);
+        let at = story_view(data, &title, &game, &saves[0].id).unwrap();
+        eprintln!("new save: {} {:?}% {:?}", saves[0].header.title, saves[0].header.percent, at.position.up_next);
+        assert!(at.position.up_next.contains(&start));
+        assert_eq!(at.position.chapter, 3);
+        read(data, &title, &saves[0].id).unwrap();
+        super::super::profiles::switch(&title, "main").unwrap();
+        assert_eq!(list(&title).unwrap().len(), before.len());
     }
 
     /// MOONSHINE_SAVE_TREE: a copy of a data folder (with 7952987A/saves);

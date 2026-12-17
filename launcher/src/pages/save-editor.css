@@ -277,6 +277,10 @@
 .sp-mission-act { display: flex; align-items: center; gap: 8px; }
 .sp-save { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-block: 10px; font-size: 13px; }
 .sp-save select { min-inline-size: min(100%, 360px); }
+.sp-options { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-block: 10px; font-size: 13px; }
+.sp-option { display: flex; align-items: center; gap: 10px; }
+.sp-jump { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-block: 10px; font-size: 13px; }
+.sp-jump > span { color: var(--fg-muted); }
 .sp-mission.done .sp-mission-title { color: var(--fg-muted); }
 .runtime-tag.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
 .sp-all > summary { cursor: pointer; font-size: 13px; color: var(--fg-muted); padding-block: 6px; }

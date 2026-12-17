@@ -181,8 +181,8 @@ function renderSaves(): string {
         ${backups?.some(b => b.id === undo) ? `<button type="button" class="btn sm" data-action="saves-restore" data-backup="${esc(undo)}" ${destination}${disabled}>${tx('Restore backup')}</button>` : ''}
       </div>` : ''}
     </section>
-    ${renderStorySavesSection()}
     ${renderProfilesSection()}
+    ${renderStorySavesSection()}
     ${renderStoryPointsSection()}
     <section aria-labelledby="save-source-heading">
       <div class="card-head">

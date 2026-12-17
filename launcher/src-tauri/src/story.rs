@@ -246,6 +246,41 @@ impl Story {
         m.nodes.iter().filter_map(|x| self.graph.content.get(x).map(|c| c.name)).collect()
     }
 
+    fn index(&self, id: &str) -> usize {
+        self.missions.iter().position(|m| m.id == id).unwrap_or(usize::MAX)
+    }
+
+    /// Passes every side mission placed before `target` that the story can
+    /// reach without passing `target` or anything after it. Ones that cannot
+    /// are left as they are.
+    fn pass_sides(&self, mut st: State, target: &Mission, known: &HashSet<u32>) -> Result<State> {
+        let g = &self.graph;
+        let at = self.index(&target.id);
+        for side in self.missions[..at.min(self.missions.len())].iter().filter(|m| m.optional) {
+            let done = side.nodes.iter().any(|x| st.finished.contains(x) || st.passed.iter().any(|(p, _)| p == x))
+                || self.names(side).iter().any(|n| known.contains(n));
+            if done {
+                continue;
+            }
+            let mut trial = st.clone();
+            let running = |t: &State| side.nodes.iter().copied().filter(|x| t.active.contains_key(x)).collect::<Vec<_>>();
+            if running(&trial).is_empty() && !trial.jump(g, &side.nodes.iter().copied().collect())? {
+                continue;
+            }
+            for x in running(&trial) {
+                trial.pass(g, x, None)?;
+            }
+            let still = target.nodes.iter().any(|x| trial.active.contains_key(x));
+            let in_order = trial.passed[st.passed.len()..]
+                .iter()
+                .all(|(x, _)| self.mission_of(*x).is_none_or(|m| m.id != target.id && self.index(&m.id) < at));
+            if still && in_order {
+                st = trial;
+            }
+        }
+        Ok(st)
+    }
+
     pub(crate) fn position(&self, jsav: &[u8]) -> Result<Position> {
         let save = Jsav::parse(jsav.to_vec())?;
         let (st, _) = save.flow()?;
@@ -285,7 +320,7 @@ impl Story {
 
     /// Moves the story in a decrypted save. `title` and `percent` are the
     /// save's own header values.
-    pub(crate) fn apply(&self, jsav: Vec<u8>, mission: &str, how: Move, title: &str, percent: Option<f32>) -> Result<Moved> {
+    pub(crate) fn apply(&self, jsav: Vec<u8>, mission: &str, how: Move, sides: bool, title: &str, percent: Option<f32>) -> Result<Moved> {
         let g = &self.graph;
         let m = self.mission(mission)?.clone();
         let mut save = Jsav::parse(jsav)?;
@@ -308,7 +343,7 @@ impl Story {
             }
             Move::To => {
                 ensure!(
-                    !m.nodes.iter().any(|x| st.active.contains_key(x)),
+                    sides || !m.nodes.iter().any(|x| st.active.contains_key(x)),
                     "{} is already up next in this save.",
                     m.title
                 );
@@ -319,6 +354,10 @@ impl Story {
                     st = State::new_game(g)?;
                     ensure!(st.jump(g, &targets)?, "The story cannot reach {} from a new game.", m.title);
                     rebuilt = true;
+                }
+                if sides {
+                    let known: HashSet<u32> = if rebuilt { HashSet::new() } else { records.list.iter().map(|(id, _)| *id).collect() };
+                    st = self.pass_sides(st, &m, &known)?;
                 }
             }
         }
@@ -435,7 +474,7 @@ mod tests {
         assert_eq!(story.percent(&Jsav::parse(early.clone()).unwrap().records().unwrap().list), 2.97);
 
         let coffee = story.missions.iter().find(|m| m.title == "Coffee Break").unwrap();
-        let moved = story.apply(early.clone(), &coffee.id, Move::To, "Gone Fishing", Some(2.97)).unwrap();
+        let moved = story.apply(early.clone(), &coffee.id, Move::To, false, "Gone Fishing", Some(2.97)).unwrap();
         eprintln!("to Coffee Break: {} {}% passed {:?}", moved.title, moved.percent, moved.passed);
         assert!(!moved.rebuilt);
         assert!(moved.position.up_next.contains(&coffee.id));
@@ -444,12 +483,34 @@ mod tests {
         let again = story.position(&moved.jsav).unwrap();
         assert!(again.up_next.contains(&coffee.id));
 
-        let skipped = story.apply(moved.jsav.clone(), &coffee.id, Move::Skip, &moved.title, Some(moved.percent)).unwrap();
+        let full = story.apply(early.clone(), &coffee.id, Move::To, true, "Gone Fishing", Some(2.97)).unwrap();
+        let before: Vec<&Mission> = story.missions.iter().take_while(|m| m.id != coffee.id).filter(|m| m.optional).collect();
+        let passed = before.iter().filter(|m| full.position.done.contains(&m.id)).count();
+        eprintln!("with side missions: {}% {passed} of {} passed", full.percent, before.len());
+        assert!(full.position.up_next.contains(&coffee.id));
+        assert!(passed > 0 && full.percent > moved.percent);
+        readable(&full.jsav);
+
+        for chapter in 1..=5 {
+            let first = story.missions.iter().find(|m| m.chapter == chapter && !m.optional).unwrap();
+            let at = story.apply(early.clone(), &first.id, Move::To, false, "Gone Fishing", Some(2.97));
+            let at = match at {
+                Ok(at) => at,
+                Err(e) if first.id == gear.id || pos.up_next.contains(&first.id) => { eprintln!("chapter {chapter}: {e}"); continue }
+                Err(e) => panic!("chapter {chapter} ({}): {e:#}", first.title),
+            };
+            eprintln!("chapter {chapter} start {}: {}% chapter {}", first.title, at.percent, at.position.chapter);
+            assert!(at.position.up_next.contains(&first.id));
+            assert_eq!(at.position.chapter, chapter);
+            readable(&at.jsav);
+        }
+
+        let skipped = story.apply(moved.jsav.clone(), &coffee.id, Move::Skip, false, &moved.title, Some(moved.percent)).unwrap();
         eprintln!("skip Coffee Break: {} {}% up next {:?}", skipped.title, skipped.percent, skipped.position.up_next);
         assert_eq!(skipped.title, "Coffee Break");
         assert!(skipped.position.done.contains(&coffee.id));
 
-        let back = story.apply(skipped.jsav, &gear.id, Move::To, &skipped.title, Some(skipped.percent)).unwrap();
+        let back = story.apply(skipped.jsav, &gear.id, Move::To, false, &skipped.title, Some(skipped.percent)).unwrap();
         eprintln!("back to Gear Up: {} {}% up next {:?}", back.title, back.percent, back.position.up_next);
         assert!(back.rebuilt);
         assert!(back.position.up_next.contains(&gear.id));

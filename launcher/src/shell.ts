@@ -716,6 +716,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'point-import-zip':
     case 'story-to':
     case 'story-skip':
+    case 'story-target':
       await runStoryPointAction(name, triggerBtn)
       break
     case 'profile-new':

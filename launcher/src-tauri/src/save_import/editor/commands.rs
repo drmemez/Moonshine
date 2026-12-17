@@ -105,10 +105,24 @@ pub(crate) async fn set_save_story(
     id: String,
     mission: String,
     skip: bool,
+    sides: Option<bool>,
 ) -> crate::Reply<StoryMoved> {
     let how = if skip { crate::story::Move::Skip } else { crate::story::Move::To };
-    change(state, EDIT_BUSY, move || set_story(&root(&data_dir)?, &title(&data_dir)?, &game_dir, &id, &mission, how))
+    let sides = sides.unwrap_or(false);
+    change(state, EDIT_BUSY, move || set_story(&root(&data_dir)?, &title(&data_dir)?, &game_dir, &id, &mission, how, sides))
         .await
+}
+
+#[tauri::command]
+pub(crate) async fn new_story_save(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    game_dir: PathBuf,
+    name: String,
+    mission: String,
+    sides: bool,
+) -> crate::Reply<Vec<crate::save_import::profiles::Profile>> {
+    change(state, EDIT_BUSY, move || new_save(&root(&data_dir)?, &title(&data_dir)?, &game_dir, &name, &mission, sides)).await
 }
 
 #[tauri::command]
