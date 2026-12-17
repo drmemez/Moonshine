@@ -43,7 +43,7 @@ pub(crate) fn closing_key(vk: u8, closing: u32) -> bool {
     }
 }
 
-/// `F5` toggles Force On-Foot Mode live (disables vehicle/aircraft overrides).
+/// `F12` toggles Force On-Foot Mode live (disables vehicle/aircraft overrides).
 static FORCE_ON_FOOT_MODE: AtomicBool = AtomicBool::new(false);
 /// `F6` toggles manual cursor unlock so the player can free the mouse anytime.
 static USER_UNLOCKED: AtomicBool = AtomicBool::new(false);
@@ -495,7 +495,7 @@ const DEFAULT_AIM_SENSITIVITY: f32 = 0.0015;
 const DEFAULT_BINDINGS_INI: &str = "\
 # Save to reload bindings while playing, or use F10 -> Controls.
 # Restart to change Enabled, NativeAim, MenuMouse or prompt icons.
-# Live hotkeys: F5 = on-foot mode, F6 = cursor lock, F8 = auto-center, [/] = AimSensitivity
+# Live hotkeys: F12 = on-foot mode, F6 = cursor lock, F8 = auto-center, [/] = AimSensitivity
 Sensitivity = 0.135
 NativeAim = 1
 AimSensitivity = 0.0015
@@ -657,9 +657,9 @@ impl FlightControls {
     fn resolve(b: &Bindings) -> Self {
         let overlaps = |a, b| key_sides(a).iter().any(|side| key_sides(b).contains(side));
         let occupied = |vk| {
-            // F5–F10 and the sensitivity brackets run before gameplay sampling
+            // F5 (mod menus), F6–F10, F12 and the sensitivity brackets run before gameplay sampling
             // or change modes. They cannot supply a reliable flight control.
-            if matches!(vk, 0x74..=0x79 | 0xDB | 0xDD) {
+            if matches!(vk, 0x74..=0x79 | 0x7B | 0xDB | 0xDD) {
                 return true;
             }
             [b.aircraft_yaw_left, b.aircraft_yaw_right, b.right_stick_mouse].into_iter()
@@ -2803,7 +2803,7 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
     // Both workouts and drills expect literal LT/RT even on a remapped layout.
     let on_foot = foot_gameplay && !any_cinematic && !minigame_override && !mode.paired();
     let mut gameplay_controls = GameplayControls::default();
-    // Menus, quick navigation, F5 and physical pads retain their own icons.
+    // Menus, quick navigation, F12 and physical pads retain their own icons.
     let route_driving = in_world && driving && !radial_wheel && !quick_nav && !any_cinematic;
     let selected = if (on_foot && b.auto_pad_layout) || route_driving {
         let detected = crate::native_actions::pad_layout(seat);
@@ -3138,9 +3138,9 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
             let is_repeat = (lparam & (1 << 30)) != 0;
             if !is_repeat && !MENU_OPEN.load(Relaxed) {
                 match wparam {
-                    0x74 /* VK_F5 */ => {
+                    0x7B /* VK_F12 */ => {
                         let next = !FORCE_ON_FOOT_MODE.fetch_xor(true, std::sync::atomic::Ordering::SeqCst);
-                        tracing::info!(active = next, "mouse and keyboard: force on-foot mode toggled (F5)");
+                        tracing::info!(active = next, "mouse and keyboard: force on-foot mode toggled (F12)");
                     }
                     0x75 /* VK_F6 */ => {
                         let unlocked = !USER_UNLOCKED.fetch_xor(true, std::sync::atomic::Ordering::SeqCst);

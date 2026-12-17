@@ -1268,7 +1268,7 @@ export default {
   "Volumetric full resolution": "ボリュメトリックのフル解像度",
   "Volumetric lighting quality": "ボリュメトリックライティングの品質",
   "Volumetrics quality": "ボリュメトリックの品質",
-  "W/S gas and brake, Space for handbrake, boat jump or cinematic Auto Drive. In flight, W/S control throttle, Numpad 8/5 pitch, Numpad 4/6 roll, A/D yaw and G landing gear. F5 toggles keyboard driving.": "W/S でアクセルとブレーキ、Space でハンドブレーキ、ボートジャンプ、シネマティック自動運転。飛行中は W/S でスロットル、Numpad 8/5 でピッチ、Numpad 4/6 でロール、A/D でヨー、G でランディングギアを操作します。F5 でキーボード運転を切り替えます。",
+  "W/S gas and brake, Space for handbrake, boat jump or cinematic Auto Drive. In flight, W/S control throttle, Numpad 8/5 pitch, Numpad 4/6 roll, A/D yaw and G landing gear. F12 toggles keyboard driving.": "W/S でアクセルとブレーキ、Space でハンドブレーキ、ボートジャンプ、シネマティック自動運転。飛行中は W/S でスロットル、Numpad 8/5 でピッチ、Numpad 4/6 でロール、A/D でヨー、G でランディングギアを操作します。F12 でキーボード運転を切り替えます。",
   "Wait for runtime installation to finish before updating.": "更新する前に、ランタイムのインストールが終わるまでお待ちください。",
   "Warm editorial white": "温かみのあるエディトリアルホワイト",
   "Water & Reflections": "水と反射",

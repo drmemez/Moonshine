@@ -1545,7 +1545,7 @@ export default {
   "Volumetric full resolution": "Effets volumétriques en pleine résolution",
   "Volumetric lighting quality": "Qualité de l’éclairage volumétrique",
   "Volumetrics quality": "Qualité des effets volumétriques",
-  "W/S gas and brake, Space for handbrake, boat jump or cinematic Auto Drive. In flight, W/S control throttle, Numpad 8/5 pitch, Numpad 4/6 roll, A/D yaw and G landing gear. F5 toggles keyboard driving.": "W/S accélérateur et frein, Espace frein à main (voitures) / saut de bateau (bateaux) / conduite auto (cinématique). Aéronefs : W/S poussée, Numpad 8/5 tangage, Numpad 4/6 roulis, A/D lacet, G train d’atterrissage. F5 désactive en direct.",
+  "W/S gas and brake, Space for handbrake, boat jump or cinematic Auto Drive. In flight, W/S control throttle, Numpad 8/5 pitch, Numpad 4/6 roll, A/D yaw and G landing gear. F12 toggles keyboard driving.": "W/S accélérateur et frein, Espace frein à main (voitures) / saut de bateau (bateaux) / conduite auto (cinématique). Aéronefs : W/S poussée, Numpad 8/5 tangage, Numpad 4/6 roulis, A/D lacet, G train d’atterrissage. F12 désactive en direct.",
   "Wait for runtime installation to finish before updating.": "Attendez la fin de l’installation des composants avant de mettre à jour.",
   "Walk backward or brake/reverse vehicles.": "Reculer à pied, freiner ou faire marche arrière en véhicule.",
   "Walk, run, or accelerate vehicles forward.": "Marcher, courir ou accélérer en véhicule vers l’avant.",

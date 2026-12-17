@@ -1563,7 +1563,7 @@ export default {
   "Volumetric full resolution": "Объёмные эффекты в полном разрешении",
   "Volumetric lighting quality": "Качество объёмного освещения",
   "Volumetrics quality": "Качество объёмных эффектов",
-  "W/S gas and brake, Space for handbrake, boat jump or cinematic Auto Drive. In flight, W/S control throttle, Numpad 8/5 pitch, Numpad 4/6 roll, A/D yaw and G landing gear. F5 toggles keyboard driving.": "W/S — газ и тормоз. Пробел — ручник, прыжок лодки или автопилот в кинорежиме. В воздухе: W/S — тяга, Numpad 8/5 — тангаж, Numpad 4/6 — крен, A/D — поворот, G — шасси. Нажмите F5 в игре для отключения.",
+  "W/S gas and brake, Space for handbrake, boat jump or cinematic Auto Drive. In flight, W/S control throttle, Numpad 8/5 pitch, Numpad 4/6 roll, A/D yaw and G landing gear. F12 toggles keyboard driving.": "W/S — газ и тормоз. Пробел — ручник, прыжок лодки или автопилот в кинорежиме. В воздухе: W/S — тяга, Numpad 8/5 — тангаж, Numpad 4/6 — крен, A/D — поворот, G — шасси. Нажмите F12 в игре для отключения.",
   "Wait for runtime installation to finish before updating.": "Дождитесь окончания установки компонентов перед обновлением.",
   "Walk backward or brake/reverse vehicles.": "Движение назад, торможение или задний ход.",
   "Walk, run, or accelerate vehicles forward.": "Ходьба, бег или ускорение транспорта.",

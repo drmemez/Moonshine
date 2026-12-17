@@ -310,7 +310,7 @@ evening setup and a competitive one in one click.
 | F11 | Hide or show the performance alert bar |
 | F7 | First-person camera, on supported game builds |
 | F6 | Release or capture the mouse |
-| F5 | Keyboard driving on or off (off gives vehicles the on-foot keys) |
+| F12 | Keyboard driving on or off (off gives vehicles the on-foot keys) |
 | F8 | Vehicle camera auto-center: cycle its modes |
 | `[` and `]` | Aim sensitivity down and up |
 | Alt+Enter | Borderless fullscreen |

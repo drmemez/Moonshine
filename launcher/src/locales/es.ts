@@ -1321,7 +1321,7 @@ export default {
   "Volumetric full resolution": "Efectos volumétricos a resolución completa",
   "Volumetric lighting quality": "Calidad de la iluminación volumétrica",
   "Volumetrics quality": "Calidad de los efectos volumétricos",
-  "W/S gas and brake, Space for handbrake, boat jump or cinematic Auto Drive. In flight, W/S control throttle, Numpad 8/5 pitch, Numpad 4/6 roll, A/D yaw and G landing gear. F5 toggles keyboard driving.": "Usa W/S para acelerar y frenar, y Space para accionar el freno de mano, saltar en barco o activar la conducción automática en modo cinemático. En aeronaves: W/S para el acelerador, Numpad 8/5 para el cabeceo, Numpad 4/6 para el alabeo, A/D para girar y G para el tren de aterrizaje. Pulsa F5 para desactivarlo durante la partida.",
+  "W/S gas and brake, Space for handbrake, boat jump or cinematic Auto Drive. In flight, W/S control throttle, Numpad 8/5 pitch, Numpad 4/6 roll, A/D yaw and G landing gear. F12 toggles keyboard driving.": "Usa W/S para acelerar y frenar, y Space para accionar el freno de mano, saltar en barco o activar la conducción automática en modo cinemático. En aeronaves: W/S para el acelerador, Numpad 8/5 para el cabeceo, Numpad 4/6 para el alabeo, A/D para girar y G para el tren de aterrizaje. Pulsa F12 para desactivarlo durante la partida.",
   "Wait for runtime installation to finish before updating.": "Espera a que termine la instalación de componentes antes de actualizar.",
   "Walk backward or brake/reverse vehicles.": "Camina hacia atrás o usa el freno o la marcha atrás en un vehículo.",
   "Walk, run, or accelerate vehicles forward.": "Camina o corre hacia delante, o acelera si vas en un vehículo.",

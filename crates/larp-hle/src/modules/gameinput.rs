@@ -556,7 +556,7 @@ fn perf_key(mut keys: Vec<KeyState>) -> Vec<KeyState> {
 /// a press dismisses the alert shown for the rest of the session, or with
 /// `perf_alerts = always` hides and shows the limiter bar. F11, because F8
 /// cycles the vehicle auto-center (`mnk`, and the pass recorder in
-/// diagnostics builds) and F5, F6, F7, F9 and F10 are taken too. The title
+/// diagnostics builds), F6, F7, F9, F10 and F12 are taken too and F5 opens mod menus. The title
 /// keeps the key when the press did nothing (no alert shown). Only keys the
 /// settings menu left reach it ([`hotkeys_and_menu`]).
 const ALERT_KEY: u8 = 0x7A;
@@ -590,8 +590,8 @@ fn alert_key(mut keys: Vec<KeyState>) -> Vec<KeyState> {
 #[test]
 fn the_alert_key_is_the_one_the_alerts_name_and_no_other_hotkey() {
     assert_eq!(mnk::vk_name(ALERT_KEY), larp_gpu::overlay::advisor::DISMISS_KEY);
-    // F5 to F10 are Moonshine's own (on-foot, cursor, first person, vehicle
-    // auto-center, performance panel, settings menu).
+    // F6 to F10 and F12 are Moonshine's own (cursor, first person, vehicle
+    // auto-center, performance panel, settings menu, on-foot); F5 opens mod menus.
     assert!(!(0x74..=0x79).contains(&ALERT_KEY));
     // With no alert shown the title keeps the key.
     let key = |virtual_key| KeyState { virtual_key, ..Default::default() };

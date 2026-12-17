@@ -1511,7 +1511,7 @@ export default {
   "Volumetric full resolution": "全分辨率体积效果",
   "Volumetric lighting quality": "体积光质量",
   "Volumetrics quality": "体积效果质量",
-  "W/S gas and brake, Space for handbrake, boat jump or cinematic Auto Drive. In flight, W/S control throttle, Numpad 8/5 pitch, Numpad 4/6 roll, A/D yaw and G landing gear. F5 toggles keyboard driving.": "W/S 加速或刹车，空格用于汽车手刹、船只跃起或电影视角自动驾驶。飞行器：W/S 控制油门，Numpad 8/5 控制俯仰，Numpad 4/6 控制横滚，A/D 控制偏航，G 收放起落架。可按 F5 即时关闭。",
+  "W/S gas and brake, Space for handbrake, boat jump or cinematic Auto Drive. In flight, W/S control throttle, Numpad 8/5 pitch, Numpad 4/6 roll, A/D yaw and G landing gear. F12 toggles keyboard driving.": "W/S 加速或刹车，空格用于汽车手刹、船只跃起或电影视角自动驾驶。飞行器：W/S 控制油门，Numpad 8/5 控制俯仰，Numpad 4/6 控制横滚，A/D 控制偏航，G 收放起落架。可按 F12 即时关闭。",
   "Wait for runtime installation to finish before updating.": "请等待运行库安装完成，再进行更新。",
   "Walk backward or brake/reverse vehicles.": "步行后退，或驾驶载具刹车及倒车。",
   "Walk, run, or accelerate vehicles forward.": "步行、奔跑或驾驶载具向前加速。",

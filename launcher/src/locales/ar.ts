@@ -1321,7 +1321,7 @@ export default {
   "Volumetric full resolution": "التأثيرات الحجمية بالدقة الكاملة",
   "Volumetric lighting quality": "جودة الإضاءة الحجمية",
   "Volumetrics quality": "جودة التأثيرات الحجمية",
-  "W/S gas and brake, Space for handbrake, boat jump or cinematic Auto Drive. In flight, W/S control throttle, Numpad 8/5 pitch, Numpad 4/6 roll, A/D yaw and G landing gear. F5 toggles keyboard driving.": "استخدم W/S للتسارع والفرملة، وSpace لفرامل اليد في السيارات أو القفز بالقوارب أو القيادة التلقائية في الوضع السينمائي. في الطائرات: W/S لدواسة الوقود، وNumpad 8/5 لخفض المقدمة ورفعها، وNumpad 4/6 للميلان، وA/D لتوجيه المقدمة، وG لعجلات الهبوط. اضغط F5 للتعطيل أثناء اللعب.",
+  "W/S gas and brake, Space for handbrake, boat jump or cinematic Auto Drive. In flight, W/S control throttle, Numpad 8/5 pitch, Numpad 4/6 roll, A/D yaw and G landing gear. F12 toggles keyboard driving.": "استخدم W/S للتسارع والفرملة، وSpace لفرامل اليد في السيارات أو القفز بالقوارب أو القيادة التلقائية في الوضع السينمائي. في الطائرات: W/S لدواسة الوقود، وNumpad 8/5 لخفض المقدمة ورفعها، وNumpad 4/6 للميلان، وA/D لتوجيه المقدمة، وG لعجلات الهبوط. اضغط F12 للتعطيل أثناء اللعب.",
   "Wait for runtime installation to finish before updating.": "انتظر حتى يكتمل تثبيت مكونات التشغيل قبل التحديث.",
   "Walk backward or brake/reverse vehicles.": "المشي للخلف أو الفرملة أو الرجوع بالمركبة.",
   "Walk, run, or accelerate vehicles forward.": "المشي أو الجري أو التسارع بالمركبة إلى الأمام.",
