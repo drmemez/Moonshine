@@ -761,8 +761,8 @@ function sectionValues(ed: EditorState): string {
       ${valueInput(ed, v)}
     </div>`).join('')}</div>` : ''}
     ${pager}
-    <div class="se-pending-bar se-values-bar">
-      <span>${count === 1 ? tx('1 value changed') : count ? tx('{0} values changed', count) : tx('Change a value above, then save.')}</span>
+    <div class="se-pending-bar se-values-bar${count ? ' dirty' : ''}">
+      <span>${count ? `<strong class="se-unsaved">${tx('Unsaved changes')}</strong> ` : ''}${count === 1 ? tx('1 value changed') : count ? tx('{0} values changed', count) : tx('Change a value above, then save.')}</span>
       <button type="button" class="btn sm ghost" data-se="values-discard"${count && !busy ? '' : ' disabled'}>${tx('Discard')}</button>
       <button type="button" class="btn sm primary" data-se="values-save"${count && !busy ? '' : ' disabled'}>${icons.check}<span>${tx('Apply to save')}</span></button>
     </div>`

@@ -385,3 +385,25 @@
 .sp-all > summary { cursor: pointer; font-size: 13px; color: var(--fg-muted); padding-block: 6px; }
 .sp-all[open] > summary { color: var(--fg); }
 .se-save-actions .btn.danger { margin-inline-start: auto; }
+
+/* With something to apply, the bar floats over the window's bottom-left corner,
+   so Apply is in reach wherever the page is scrolled. */
+.se-pending.dirty,
+.se-values-bar.dirty,
+.sp-pending {
+  position: fixed;
+  z-index: 20;
+  inset-block-end: calc(var(--footer-height, 0px) + 20px);
+  inset-inline-start: calc(var(--rail-width, 0px) + 24px);
+  inline-size: min(560px, calc(100vw - var(--rail-width, 0px) - 48px));
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--bg-elevated) 96%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.55), 0 0 0 1px color-mix(in srgb, var(--warn) 35%, transparent);
+  animation: se-float-in 0.18s ease-out;
+}
+@keyframes se-float-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .se-pending.dirty, .se-values-bar.dirty, .sp-pending { animation: none; } }
