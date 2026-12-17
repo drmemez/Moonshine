@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail, ensure};
 
 /// The PE timestamp of the one build these readers were made against
 /// (title update 1.0.2.1). The table addresses below only hold for it.
-pub(crate) const SUPPORTED_BUILD: u32 = 1_794_606_036;
+pub const SUPPORTED_BUILD: u32 = 1_794_606_036;
 
 struct Section {
     va: u32,
@@ -20,11 +20,11 @@ struct Section {
     rsize: u32,
 }
 
-pub(crate) struct Exe {
+pub struct Exe {
     file: Mutex<File>,
     sections: Vec<Section>,
-    pub(crate) image_base: u64,
-    pub(crate) timestamp: u32,
+    pub image_base: u64,
+    pub timestamp: u32,
 }
 
 fn u16_at(b: &[u8], at: usize) -> u16 {
@@ -36,7 +36,7 @@ fn u32_at(b: &[u8], at: usize) -> u32 {
 }
 
 impl Exe {
-    pub(crate) fn open(path: &Path) -> Result<Self> {
+    pub fn open(path: &Path) -> Result<Self> {
         let mut file = File::open(path).with_context(|| format!("opening {}", path.display()))?;
         let mut head = vec![0; 0x1000];
         file.read_exact(&mut head).context("reading the game executable's header")?;
@@ -58,14 +58,14 @@ impl Exe {
         Ok(Self { file: Mutex::new(file), sections, image_base, timestamp })
     }
 
-    pub(crate) fn require_supported(&self) -> Result<()> {
+    pub fn require_supported(&self) -> Result<()> {
         if self.timestamp != SUPPORTED_BUILD {
             bail!("This game build is not supported for reading game data (expected title update 1.0.2.1).");
         }
         Ok(())
     }
 
-    pub(crate) fn read_rva(&self, rva: u32, len: usize) -> Result<Vec<u8>> {
+    pub fn read_rva(&self, rva: u32, len: usize) -> Result<Vec<u8>> {
         let s = self
             .sections
             .iter()
@@ -80,7 +80,7 @@ impl Exe {
         Ok(out)
     }
 
-    pub(crate) fn read_va(&self, va: u64, len: usize) -> Result<Vec<u8>> {
+    pub fn read_va(&self, va: u64, len: usize) -> Result<Vec<u8>> {
         let rva = va.checked_sub(self.image_base).filter(|r| *r < u32::MAX as u64).context("bad address")?;
         self.read_rva(rva as u32, len)
     }

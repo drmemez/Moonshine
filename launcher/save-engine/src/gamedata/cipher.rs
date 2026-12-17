@@ -20,11 +20,11 @@ const DEC_INPUT: u32 = 0x0603_6F30;
 const DEC_ROUNDS: u32 = 0x0603_7F30;
 const ENC_INPUT: u32 = 0x0604_0F30;
 const ENC_ROUNDS: u32 = 0x0604_1F30;
-pub(crate) const TOC_IV_MAIN: u32 = 0x062F_D470;
-pub(crate) const TOC_IV_ALT: u32 = 0x062F_D460;
+pub const TOC_IV_MAIN: u32 = 0x062F_D470;
+pub const TOC_IV_ALT: u32 = 0x062F_D460;
 
 /// One direction of one key.
-pub(crate) struct Block {
+pub struct Block {
     input: [[u8; 256]; 16],
     rounds: Box<[[u32; 256]; 16]>,
     keys: [u32; 60],
@@ -67,7 +67,7 @@ impl Block {
         Ok(Self { input, rounds, keys, output, inverse })
     }
 
-    pub(crate) fn apply(&self, b: &[u8; 16]) -> [u8; 16] {
+    pub fn apply(&self, b: &[u8; 16]) -> [u8; 16] {
         let (inp, t, rk, f) = (&self.input, &*self.rounds, &self.keys, &self.output);
         let mut s = [0u32; 4];
         for c in 0..4 {
@@ -112,7 +112,7 @@ impl Block {
     }
 
     /// CBC decryption in place; `data` must be a whole number of blocks.
-    pub(crate) fn cbc_decrypt(&self, data: &mut [u8], iv: &[u8; 16]) {
+    pub fn cbc_decrypt(&self, data: &mut [u8], iv: &[u8; 16]) {
         let mut prev = *iv;
         let (blocks, _) = data.as_chunks_mut::<16>();
         for chunk in blocks {
@@ -127,14 +127,14 @@ impl Block {
 }
 
 /// The key blobs of the executable, by key id, made into ciphers on demand.
-pub(crate) struct Ciphers<'a> {
-    pub(crate) exe: &'a Exe,
+pub struct Ciphers<'a> {
+    pub exe: &'a Exe,
     blobs: HashMap<(u32, u32), Vec<u8>>,
     made: std::sync::Mutex<HashMap<(u32, bool), std::sync::Arc<Block>>>,
 }
 
 impl<'a> Ciphers<'a> {
-    pub(crate) fn load(exe: &'a Exe) -> Result<Self> {
+    pub fn load(exe: &'a Exe) -> Result<Self> {
         exe.require_supported()?;
         let raw = exe.read_rva(KEY_TABLE, 24 * KEY_TABLE_LEN)?;
         let mut blobs = HashMap::new();
@@ -166,11 +166,11 @@ impl<'a> Ciphers<'a> {
         Ok(b)
     }
 
-    pub(crate) fn decrypt(&self, id: u32) -> Result<std::sync::Arc<Block>> {
+    pub fn decrypt(&self, id: u32) -> Result<std::sync::Arc<Block>> {
         self.get(id, true)
     }
 
-    pub(crate) fn encrypt(&self, id: u32) -> Result<std::sync::Arc<Block>> {
+    pub fn encrypt(&self, id: u32) -> Result<std::sync::Arc<Block>> {
         self.get(id, false)
     }
 }

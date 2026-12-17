@@ -35,15 +35,15 @@ struct Column {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Location {
-    pub(crate) offset: u64,
-    pub(crate) stored: u64,
-    pub(crate) size: u64,
-    pub(crate) deflate: bool,
+pub struct Location {
+    pub offset: u64,
+    pub stored: u64,
+    pub size: u64,
+    pub deflate: bool,
     resource: bool,
 }
 
-pub(crate) struct Archive<'a> {
+pub struct Archive<'a> {
     ciphers: &'a Ciphers<'a>,
     file: Arc<Mutex<File>>,
     base: u64,
@@ -69,7 +69,7 @@ fn u64_at(b: &[u8], at: usize) -> u64 {
 }
 
 impl<'a> Archive<'a> {
-    pub(crate) fn open(ciphers: &'a Ciphers<'a>, path: &Path) -> Result<Self> {
+    pub fn open(ciphers: &'a Ciphers<'a>, path: &Path) -> Result<Self> {
         let file = File::open(path).with_context(|| format!("opening {}", path.display()))?;
         Self::at(ciphers, Arc::new(Mutex::new(file)), 0)
     }
@@ -176,7 +176,7 @@ impl<'a> Archive<'a> {
         }
     }
 
-    pub(crate) fn names(&self) -> Vec<u64> {
+    pub fn names(&self) -> Vec<u64> {
         let Some(ci) = self.column(COL_NAME) else { return Vec::new() };
         (0..self.entries).filter_map(|e| self.value(ci, e).map(|(b, at)| u64_at(b, at))).collect()
     }
@@ -188,7 +188,7 @@ impl<'a> Archive<'a> {
             .with_context(|| format!("{name:016x} is not in the archive"))
     }
 
-    pub(crate) fn location(&self, entry: usize) -> Result<Location> {
+    pub fn location(&self, entry: usize) -> Result<Location> {
         if let Some((b, at)) = self.column(COL_LOCATION).and_then(|ci| self.value(ci, entry)) {
             return Ok(Location {
                 offset: (u64_at(b, at) & ((1 << 40) - 1)) << 4,
@@ -214,12 +214,12 @@ impl<'a> Archive<'a> {
         bail!("archive entry has no location")
     }
 
-    pub(crate) fn nested(&self, name: u64) -> Result<Archive<'a>> {
+    pub fn nested(&self, name: u64) -> Result<Archive<'a>> {
         let loc = self.location(self.find(name)?)?;
         Archive::at(self.ciphers, self.file.clone(), self.base + loc.offset)
     }
 
-    pub(crate) fn read(&self, name: u64) -> Result<Vec<u8>> {
+    pub fn read(&self, name: u64) -> Result<Vec<u8>> {
         let entry = self.find(name)?;
         let loc = self.location(entry)?;
         ensure!(loc.stored <= MAX_FILE && loc.size <= MAX_FILE, "archive entry is too large");

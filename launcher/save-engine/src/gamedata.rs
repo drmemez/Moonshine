@@ -2,28 +2,28 @@
 //! and the binary metadata inside them. Nothing read here is stored or shipped
 //! with Moonshine; the cipher tables come from the player's own executable.
 
-pub(crate) mod cipher;
-pub(crate) mod exe;
-pub(crate) mod pso;
-pub(crate) mod rpf;
+pub mod cipher;
+pub mod exe;
+pub mod pso;
+pub mod rpf;
 
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 
-pub(crate) use exe::Exe;
-pub(crate) use rpf::Archive;
+pub use exe::Exe;
+pub use rpf::Archive;
 
-pub(crate) const EXE_NAME: &str = "game_scarlett_master.exe";
+pub const EXE_NAME: &str = "game_scarlett_master.exe";
 
 /// The game executable inside a game folder.
-pub(crate) fn exe_path(game: &Path) -> PathBuf {
+pub fn exe_path(game: &Path) -> PathBuf {
     game.join(EXE_NAME)
 }
 
 /// Opens `archive` (a path under the game folder), then each nested archive in
 /// `chain` by name hash, and reads the file `file` from the innermost one.
-pub(crate) fn read_nested(game: &Path, archive: &str, chain: &[u64], file: u64) -> Result<Vec<u8>> {
+pub fn read_nested(game: &Path, archive: &str, chain: &[u64], file: u64) -> Result<Vec<u8>> {
     let exe = Exe::open(&exe_path(game))?;
     let ciphers = cipher::Ciphers::load(&exe)?;
     let mut a = Archive::open(&ciphers, &game.join(archive))

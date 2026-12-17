@@ -12,6 +12,7 @@ tauri-build = { version = "2", features = [] }
 aes = "0.8"
 anyhow = "1"
 flate2 = "1"
+moonshine-save = { path = "../save-engine" }
 quick-xml = "0.42"
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }

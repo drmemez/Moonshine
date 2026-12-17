@@ -12,7 +12,7 @@ use aes::cipher::{BlockEncrypt, KeyInit, generic_array::GenericArray};
 use anyhow::{Result, bail, ensure};
 use serde::Serialize;
 
-use super::keys::Keys;
+use crate::keys::Keys;
 
 pub const HDR: usize = 0x170;
 const TAG: usize = 32;
@@ -552,7 +552,7 @@ mod tests {
     #[ignore]
     fn real_save_round_trips() {
         let dir = std::path::PathBuf::from(std::env::var("MOONSHINE_SAVE_FIXTURE").unwrap());
-        let keys = super::super::keys::parse(&std::fs::read(dir.join("key.json")).unwrap()).unwrap();
+        let keys = crate::keys::parse(&std::fs::read(dir.join("key.json")).unwrap()).unwrap();
         let raw = std::fs::read(dir.join("0")).unwrap();
         let (jsav, h) = decode(&raw, &keys).unwrap();
         assert_eq!(save_game_header(&raw).unwrap(), std::fs::read(dir.join("1")).unwrap());

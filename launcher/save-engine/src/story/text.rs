@@ -15,7 +15,7 @@ const GROUP: usize = 16 + 16 * 16;
 /// A slot's low 24 bits say what kind of entry it is; 1 is a plain string.
 const PLAIN: u64 = 1;
 
-pub(crate) struct Text {
+pub struct Text {
     strings: HashMap<u32, String>,
 }
 
@@ -53,7 +53,7 @@ fn pages(b: &[u8]) -> Result<Vec<(u32, usize, usize)>> {
 }
 
 impl Text {
-    pub(crate) fn parse(b: &[u8]) -> Result<Self> {
+    pub fn parse(b: &[u8]) -> Result<Self> {
         let pages = pages(b)?;
         let (_, table_size, table_at) = pages[0];
         ensure!(table_size % GROUP == 0, "The game's text table has an odd size.");
@@ -88,7 +88,7 @@ impl Text {
         Ok(Self { strings })
     }
 
-    pub(crate) fn get(&self, key: u32) -> Option<&str> {
+    pub fn get(&self, key: u32) -> Option<&str> {
         self.strings.get(&key).map(String::as_str).filter(|s| !s.is_empty())
     }
 }

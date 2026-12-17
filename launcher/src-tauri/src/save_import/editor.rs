@@ -7,12 +7,11 @@
 use super::*;
 
 pub(crate) mod commands;
-mod container;
 mod engine;
-mod keys;
 mod points;
 mod values;
 
+use moonshine_save::{container, keys};
 use container::Header;
 
 const DATA_BLOB: &str = "Save Game Data";
@@ -380,7 +379,7 @@ pub(super) fn set_story(
 
 /// The save every new save starts from: a story save early in chapter one,
 /// stored as its plain header followed by the zlib-packed body.
-const STORY_BASE: &[u8] = include_bytes!("../story/base.bin");
+const STORY_BASE: &[u8] = include_bytes!("../../../save-engine/src/story/base.bin");
 
 fn story_base() -> Result<(Vec<u8>, Vec<u8>)> {
     use std::io::Read;

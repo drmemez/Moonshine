@@ -5,15 +5,15 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 pub const SOURCE_URL: &str = "https://raw.githubusercontent.com/alfizari/GTA-6-Save-decrypt/\
 ea3b8f4b83cd50c49c253016258994c5e912d7a9/gta6_save_tool.py";
-const SOURCE_SHA256: &str = "c3d68ab1112b276d2bb91ceab80ad757e29e5216860b111b9e23ed3574605be4";
+pub const SOURCE_SHA256: &str = "c3d68ab1112b276d2bb91ceab80ad757e29e5216860b111b9e23ed3574605be4";
 const FINGERPRINT: &str = "b988fa760a79070220eefecbf274a5fc549f49d4d983a1d54cb6ac878ec09ebb";
-const MAX_FILE: u64 = 256 * 1024;
+pub const MAX_FILE: u64 = 256 * 1024;
 const STORED: &str = "save-editor-key.json";
 
 #[derive(Clone, PartialEq, Eq)]
@@ -146,29 +146,6 @@ pub fn remove(data_dir: &Path) -> Result<()> {
     }
 }
 
-/// The one network request the save editor makes, and only on a click.
-pub fn fetch() -> Result<Keys> {
-    use std::io::Read;
-    let client = reqwest::blocking::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .user_agent("Moonshine")
-        .build()?;
-    let response = client
-        .get(SOURCE_URL)
-        .send()
-        .context("Could not reach GitHub. Check your connection, or load the file yourself.")?;
-    if !response.status().is_success() {
-        bail!("GitHub answered {}. Load the file yourself instead.", response.status());
-    }
-    let mut body = Vec::new();
-    response.take(MAX_FILE + 1).read_to_end(&mut body)?;
-    let digest = format!("{:x}", Sha256::digest(&body));
-    ensure!(
-        digest == SOURCE_SHA256,
-        "The downloaded file is not the expected one, so it was not used."
-    );
-    parse(&body)
-}
 
 #[cfg(test)]
 mod tests {

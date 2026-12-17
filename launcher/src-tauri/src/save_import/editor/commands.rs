@@ -1,6 +1,7 @@
 use super::*;
 use crate::Launcher;
 use crate::save_import::commands::{change, read};
+use sha2::{Digest, Sha256};
 use tauri::State;
 
 fn title(data_dir: &Path) -> Result<PathBuf> {
@@ -19,7 +20,7 @@ pub(crate) async fn save_editor_status(data_dir: PathBuf) -> crate::Reply<Status
 #[tauri::command]
 pub(crate) async fn save_editor_fetch_key(data_dir: PathBuf) -> crate::Reply<()> {
     read(move || {
-        let keys = keys::fetch()?;
+        let keys = fetch_key()?;
         keys::store(&root(&data_dir)?, &keys)
     })
     .await
@@ -210,3 +211,27 @@ pub(crate) async fn start_profile_from_point(
 }
 
 const EDIT_BUSY: &str = "Close the game before editing saves.";
+
+/// The one network request the save editor makes, and only on a click.
+fn fetch_key() -> Result<keys::Keys> {
+    use std::io::Read;
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .user_agent("Moonshine")
+        .build()?;
+    let response = client
+        .get(keys::SOURCE_URL)
+        .send()
+        .context("Could not reach GitHub. Check your connection, or load the file yourself.")?;
+    if !response.status().is_success() {
+        bail!("GitHub answered {}. Load the file yourself instead.", response.status());
+    }
+    let mut body = Vec::new();
+    response.take(keys::MAX_FILE + 1).read_to_end(&mut body)?;
+    let digest = format!("{:x}", Sha256::digest(&body));
+    ensure!(
+        digest == keys::SOURCE_SHA256,
+        "The downloaded file is not the expected one, so it was not used."
+    );
+    keys::parse(&body)
+}

@@ -35,7 +35,7 @@ struct Struct {
     members: Vec<Member>,
 }
 
-pub(crate) struct Doc<'d> {
+pub struct Doc<'d> {
     d: &'d [u8],
     structs: HashMap<u32, Struct>,
     blocks: Vec<(u32, usize, usize)>,
@@ -67,7 +67,7 @@ fn sections(d: &[u8]) -> HashMap<[u8; 4], (usize, usize)> {
 }
 
 impl<'d> Doc<'d> {
-    pub(crate) fn parse(d: &'d [u8]) -> Result<Self> {
+    pub fn parse(d: &'d [u8]) -> Result<Self> {
         let secs = sections(d);
         ensure!(secs.contains_key(b"PSIN"), "not a game metadata file");
         let &(so, sn) = secs.get(b"LSCH").context("metadata file has no schema")?;
@@ -126,7 +126,7 @@ impl<'d> Doc<'d> {
     }
 
     /// The first block of type `key`, decoded.
-    pub(crate) fn root(&self, key: u32) -> Result<Value> {
+    pub fn root(&self, key: u32) -> Result<Value> {
         let &(_, _, at) = self.blocks.iter().find(|b| b.0 == key).with_context(|| format!("no {key:08x} block"))?;
         self.decode_struct(key, at, 0)
     }
@@ -246,7 +246,7 @@ fn key_text(v: Value) -> String {
 }
 
 /// A GUID in the usual text form, with the first three groups little-endian.
-pub(crate) fn guid(b: &[u8]) -> String {
+pub fn guid(b: &[u8]) -> String {
     format!(
         "{:08x}-{:04x}-{:04x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
         u32_at(b, 0),

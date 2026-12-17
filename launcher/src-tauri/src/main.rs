@@ -9,7 +9,6 @@ mod cpu;
 mod diagnostics;
 mod first_run;
 #[allow(dead_code)]
-mod gamedata;
 mod hardware;
 mod instance;
 mod mods;
@@ -19,9 +18,9 @@ mod process;
 mod quick_play;
 mod runtimes;
 mod save_import;
+use moonshine_save::story;
 mod session;
 mod settings;
-mod story;
 mod shortcut;
 mod transfer;
 mod updater;

@@ -2,10 +2,10 @@
 //! out from the player's own game files (the story graph, the content
 //! database and the English text). Nothing read here is kept or shipped.
 
-pub(crate) mod flow;
+pub mod flow;
 mod graph;
-pub(crate) mod jsav;
-mod text;
+pub mod jsav;
+pub mod text;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -38,7 +38,7 @@ const MAIN: u32 = 809_201_189;
 /// rounded to two places. Checked against every save to hand.
 const MAIN_WEIGHT: f64 = 0.99;
 
-pub(crate) const fn joaat(s: &[u8]) -> u32 {
+pub const fn joaat(s: &[u8]) -> u32 {
     let mut h: u32 = 0;
     let mut i = 0;
     while i < s.len() {
@@ -73,7 +73,7 @@ const TITLE_KEYS: [(u32, u32); 14] = [
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct Mission {
+pub struct Mission {
     pub id: String,
     pub title: String,
     /// 0 is the prologue.
@@ -86,7 +86,7 @@ pub(crate) struct Mission {
     nodes: Vec<u32>,
 }
 
-pub(crate) struct Story {
+pub struct Story {
     graph: Graph,
     text: Text,
     missions: Vec<Mission>,
@@ -96,21 +96,21 @@ pub(crate) struct Story {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct Position {
+pub struct Position {
     pub chapter: u32,
     pub up_next: Vec<String>,
     pub done: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Move {
+pub enum Move {
     /// Make the mission the one up next.
     To,
     /// Pass the mission that is up next.
     Skip,
 }
 
-pub(crate) struct Moved {
+pub struct Moved {
     pub jsav: Vec<u8>,
     pub title: String,
     pub percent: f32,
@@ -125,7 +125,7 @@ fn cache() -> &'static Mutex<HashMap<PathBuf, Arc<Story>>> {
 }
 
 /// The story of the game in `game`, read once per run.
-pub(crate) fn load(game: &Path) -> Result<Arc<Story>> {
+pub fn load(game: &Path) -> Result<Arc<Story>> {
     ensure!(!game.as_os_str().is_empty(), "Set the game folder first.");
     if let Some(s) = cache().lock().unwrap().get(game) {
         return Ok(s.clone());
@@ -166,7 +166,7 @@ impl Story {
         Ok(story)
     }
 
-    pub(crate) fn missions(&self) -> &[Mission] {
+    pub fn missions(&self) -> &[Mission] {
         &self.missions
     }
 
@@ -281,7 +281,7 @@ impl Story {
         Ok(st)
     }
 
-    pub(crate) fn position(&self, jsav: &[u8]) -> Result<Position> {
+    pub fn position(&self, jsav: &[u8]) -> Result<Position> {
         let save = Jsav::parse(jsav.to_vec())?;
         let (st, _) = save.flow()?;
         let tags = save.tags()?;
@@ -320,7 +320,7 @@ impl Story {
 
     /// Moves the story in a decrypted save. `title` and `percent` are the
     /// save's own header values.
-    pub(crate) fn apply(&self, jsav: Vec<u8>, mission: &str, how: Move, sides: bool, title: &str, percent: Option<f32>) -> Result<Moved> {
+    pub fn apply(&self, jsav: Vec<u8>, mission: &str, how: Move, sides: bool, title: &str, percent: Option<f32>) -> Result<Moved> {
         let g = &self.graph;
         let m = self.mission(mission)?.clone();
         let mut save = Jsav::parse(jsav)?;

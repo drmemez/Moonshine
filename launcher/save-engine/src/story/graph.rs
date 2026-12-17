@@ -12,10 +12,10 @@ use std::collections::{HashMap, HashSet};
 use anyhow::{ensure, Context, Result};
 use serde_json::Value;
 
-pub(crate) const JOIN: u64 = 0x1868_b8dd_8cac_6a0d;
-pub(crate) const MERGE: u64 = 0xd65a_6753_fd8f_adc9;
+pub const JOIN: u64 = 0x1868_b8dd_8cac_6a0d;
+pub const MERGE: u64 = 0xd65a_6753_fd8f_adc9;
 /// The port a join or merge fires once it has its inputs.
-pub(crate) const DONE: u32 = 0x304d_4edd;
+pub const DONE: u32 = 0x304d_4edd;
 /// A step that adds its tag while it runs.
 const TAG_WHILE: (&str, &str) = ("16262cbf", "7bf6dc5f");
 /// A step that adds its tag for good.
@@ -28,7 +28,7 @@ const UNLOCK: u32 = 0x5877_65de;
 /// Mission steps, by the high half of their type. A mission ends through one
 /// of its result ports; the first one present is the normal pass.
 const CONTENT: [u32; 5] = [0x35d4_c724, 0x5ccd_7730, 0x16a2_ba4b, 0x3a48_571f, 0xb5da_cfe6];
-pub(crate) const RESULTS: [u32; 6] = [0x362e_5b2f, 0xbc3b_aa01, 0xce76_4e76, 0x3574_9c75, 0x46dd_3f46, 0xf9c1_a50c];
+pub const RESULTS: [u32; 6] = [0x362e_5b2f, 0xbc3b_aa01, 0xce76_4e76, 0x3574_9c75, 0x46dd_3f46, 0xf9c1_a50c];
 
 const WAITS: [u64; 34] = [
     0x16a2ba4ba3d0c830, 0x17ccc125edf2c9d2, 0x1868b8dd8cac6a0d, 0x23bc0e2067bbcb8d, 0x3110876715756af4,
@@ -42,25 +42,25 @@ const WAITS: [u64; 34] = [
 const WAITS_WHEN_GATED: [u64; 5] =
     [0x2f5a98ef235161ae, 0xa46faa0e1aff04c3, 0xb72f3453a67d7d8a, 0xcb62622b63524b29, 0xe9eb8af7845fcf13];
 
-pub(crate) struct Port {
+pub struct Port {
     pub id: u32,
     pub start: Vec<u32>,
     pub stop: Vec<u32>,
 }
 
-pub(crate) struct Node {
+pub struct Node {
     pub kind: u64,
     pub ports: Vec<Port>,
     pub gated: bool,
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Content {
+pub struct Content {
     pub name: u32,
     pub kind: u32,
 }
 
-pub(crate) struct Graph {
+pub struct Graph {
     pub nodes: HashMap<u32, Node>,
     /// target -> (source, port) for every start link.
     pub preds: HashMap<u32, Vec<(u32, u32)>>,
@@ -101,7 +101,7 @@ fn column<'a>(props: &'a Value, col: (&str, &str)) -> impl Iterator<Item = (u32,
 impl Graph {
     /// `root` is the flow graph document; `db` the content database, records
     /// of {GUID, name hash, kind}.
-    pub(crate) fn build(root: &Value, db: &[u8]) -> Result<Self> {
+    pub fn build(root: &Value, db: &[u8]) -> Result<Self> {
         let raw = root["e492ee45"].as_object().context("The story graph has no steps.")?;
         let mut nodes = HashMap::with_capacity(raw.len());
         let mut preds: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
@@ -179,33 +179,33 @@ impl Graph {
         })
     }
 
-    pub(crate) fn kind(&self, x: u32) -> u64 {
+    pub fn kind(&self, x: u32) -> u64 {
         self.nodes.get(&x).map_or(0, |n| n.kind)
     }
 
-    pub(crate) fn is_gate(&self, x: u32) -> bool {
+    pub fn is_gate(&self, x: u32) -> bool {
         matches!(self.kind(x), JOIN | MERGE)
     }
 
-    pub(crate) fn is_content(&self, x: u32) -> bool {
+    pub fn is_content(&self, x: u32) -> bool {
         CONTENT.contains(&((self.kind(x) >> 32) as u32))
     }
 
-    pub(crate) fn is_unlock(&self, x: u32) -> bool {
+    pub fn is_unlock(&self, x: u32) -> bool {
         (self.kind(x) >> 32) as u32 == UNLOCK
     }
 
-    pub(crate) fn waits(&self, x: u32) -> bool {
+    pub fn waits(&self, x: u32) -> bool {
         let Some(n) = self.nodes.get(&x) else { return false };
         self.waits.contains(&n.kind) || (n.gated && self.waits_gated.contains(&n.kind))
     }
 
-    pub(crate) fn indegree(&self, x: u32) -> u32 {
+    pub fn indegree(&self, x: u32) -> u32 {
         self.preds.get(&x).map_or(0, |p| p.len() as u32)
     }
 
     /// Inputs a join or merge needs before it fires.
-    pub(crate) fn needed(&self, x: u32) -> u32 {
+    pub fn needed(&self, x: u32) -> u32 {
         if self.kind(x) == JOIN {
             self.indegree(x)
         } else {
@@ -213,18 +213,18 @@ impl Graph {
         }
     }
 
-    pub(crate) fn port(&self, x: u32, port: u32) -> Option<&Port> {
+    pub fn port(&self, x: u32, port: u32) -> Option<&Port> {
         self.nodes.get(&x)?.ports.iter().find(|p| p.id == port)
     }
 
     /// The port a mission step ends through when it is passed normally.
-    pub(crate) fn pass_port(&self, x: u32) -> Option<u32> {
+    pub fn pass_port(&self, x: u32) -> Option<u32> {
         let n = self.nodes.get(&x)?;
         RESULTS.into_iter().find(|r| n.ports.iter().any(|p| p.id == *r))
     }
 
     /// Every tag any step can add, so a rebuilt story can clear the old ones.
-    pub(crate) fn all_tags(&self) -> HashSet<u32> {
+    pub fn all_tags(&self) -> HashSet<u32> {
         self.tag_while.values().chain(self.tag_set.values()).copied().collect()
     }
 }

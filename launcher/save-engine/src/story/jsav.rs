@@ -41,7 +41,7 @@ struct Section {
     range: Range<usize>,
 }
 
-pub(crate) struct Jsav {
+pub struct Jsav {
     bytes: Vec<u8>,
     sections: Vec<Section>,
 }
@@ -136,7 +136,7 @@ fn hex_data(v: &Value) -> Option<u32> {
 }
 
 /// The way the game prints a float: six decimals with trailing zeros cut.
-pub(crate) fn game_float(v: f32) -> String {
+pub fn game_float(v: f32) -> String {
     let s = format!("{v:.6}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s.is_empty() || s == "-" {
@@ -146,13 +146,13 @@ pub(crate) fn game_float(v: f32) -> String {
     }
 }
 
-pub(crate) struct Records {
+pub struct Records {
     /// id -> completion type (1 story, 2 optional, 3 both), sorted as the game keeps them.
     pub list: Vec<(u32, u32)>,
 }
 
 impl Jsav {
-    pub(crate) fn parse(bytes: Vec<u8>) -> Result<Self> {
+    pub fn parse(bytes: Vec<u8>) -> Result<Self> {
         ensure!(bytes.len() >= 16 && &bytes[..4] == b"JSAV", "The save content is not readable.");
         let n = u32_at(&bytes, 8) as usize + u32_at(&bytes, 12) as usize;
         ensure!(n > 0 && 16 + 20 * n <= bytes.len(), "The save index is damaged.");
@@ -168,7 +168,7 @@ impl Jsav {
         Ok(Self { bytes, sections })
     }
 
-    pub(crate) fn into_bytes(self) -> Vec<u8> {
+    pub fn into_bytes(self) -> Vec<u8> {
         self.bytes
     }
 
@@ -210,18 +210,18 @@ impl Jsav {
     }
 
     /// Each section's id and size, in file order.
-    pub(crate) fn section_ids(&self) -> Vec<(u32, usize)> {
+    pub fn section_ids(&self) -> Vec<(u32, usize)> {
         self.sections.iter().map(|s| (s.hash, s.range.len())).collect()
     }
 
-    pub(crate) fn section_at(&self, index: usize) -> Result<Value> {
+    pub fn section_at(&self, index: usize) -> Result<Value> {
         let s = self.sections.get(index).context("The save section is gone.")?;
         serde_json::from_slice(&self.bytes[s.range.clone()]).context("A save section is not readable.")
     }
 
     /// Replaces the value at `path` in section `index` with `text`, a JSON
     /// value, leaving every other byte as it was.
-    pub(crate) fn replace_at(&mut self, index: usize, path: &[Step], text: &str) -> Result<()> {
+    pub fn replace_at(&mut self, index: usize, path: &[Step], text: &str) -> Result<()> {
         ensure!(!path.is_empty(), "A whole section cannot be replaced.");
         let s = self.sections.get(index).context("The save section is gone.")?;
         let range = locate(&self.bytes[s.range.clone()], path)?;
@@ -240,14 +240,14 @@ impl Jsav {
 
     /// The zero bytes after the JSON: a NUL, then up to the next 16-byte
     /// boundary, as the game writes them.
-    pub(crate) fn repad(&mut self) {
+    pub fn repad(&mut self) {
         let end = self.bytes.iter().rposition(|&c| c != 0).map_or(0, |e| e + 1);
         self.bytes.truncate(end);
         let pad = 2 + (16 - (end + 2) % 16) % 16;
         self.bytes.resize(end + pad, 0);
     }
 
-    pub(crate) fn flow(&self) -> Result<(State, Vec<String>)> {
+    pub fn flow(&self) -> Result<(State, Vec<String>)> {
         let v = self.json(FLOW)?;
         let f = find(&v, K_ACTIVE).context("This save has no story state.")?;
         let mut st = State::default();
@@ -270,7 +270,7 @@ impl Jsav {
         Ok((st, guids))
     }
 
-    pub(crate) fn set_flow(
+    pub fn set_flow(
         &mut self,
         active: &BTreeMap<u32, (u32, u32)>,
         finished: &std::collections::BTreeSet<u32>,
@@ -290,7 +290,7 @@ impl Jsav {
         self.set(FLOW, K_UNLOCKED, format!("[{}]", text.join(",")))
     }
 
-    pub(crate) fn tags(&self) -> Result<Vec<u32>> {
+    pub fn tags(&self) -> Result<Vec<u32>> {
         let v = self.json(TAGS)?;
         let list = find(&v, K_TAG_LIST).context("This save has no content tags.")?;
         Ok(list[K_TAG_LIST].as_array().into_iter().flatten().filter_map(|e| hex_data(&e[K_TAG])).collect())
@@ -298,7 +298,7 @@ impl Jsav {
 
     /// Keeps the entries of tags still in `tags` as the game wrote them and
     /// adds the rest after them.
-    pub(crate) fn set_tags(&mut self, tags: &[u32]) -> Result<()> {
+    pub fn set_tags(&mut self, tags: &[u32]) -> Result<()> {
         let section = self.section(TAGS)?;
         let range = span(section, K_TAG_LIST)?;
         let mut kept: Vec<(u32, String)> = Vec::new();
@@ -318,7 +318,7 @@ impl Jsav {
         self.set(TAGS, K_TAG_LIST, format!("[{}]", out.join(",")))
     }
 
-    pub(crate) fn records(&self) -> Result<Records> {
+    pub fn records(&self) -> Result<Records> {
         let v = self.json(COMPLETION)?;
         let list = find(&v, K_RECORDS).context("This save has no completion records.")?;
         let mut out = Vec::new();
@@ -329,7 +329,7 @@ impl Jsav {
         Ok(Records { list: out })
     }
 
-    pub(crate) fn set_records(&mut self, records: &Records) -> Result<()> {
+    pub fn set_records(&mut self, records: &Records) -> Result<()> {
         let mut list = records.list.clone();
         list.sort_by_key(|(id, _)| signed(*id));
         let text: Vec<String> = list
@@ -341,7 +341,7 @@ impl Jsav {
 
     /// Sets the overall completion stat when it holds `old` (the save's own
     /// header value), so a stat that means something else is never touched.
-    pub(crate) fn set_progress(&mut self, old: f32, new: f32) -> Result<bool> {
+    pub fn set_progress(&mut self, old: f32, new: f32) -> Result<bool> {
         let section = self.section(STATS)?;
         let group = span(section, K_FLOATS_GROUP)?;
         let inner = &section[group.clone()];
@@ -366,7 +366,7 @@ impl Jsav {
 /// One step into a JSON value: an object key or a list position.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
-pub(crate) enum Step {
+pub enum Step {
     Index(usize),
     Key(String),
 }

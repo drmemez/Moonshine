@@ -22,13 +22,13 @@ const MAX_ROUNDS: usize = 200;
 const MAX_DELIVERIES: usize = 2_000_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Tag {
+pub enum Tag {
     Add(u32),
     Remove(u32),
 }
 
 #[derive(Clone, Default)]
-pub(crate) struct State {
+pub struct State {
     /// step -> (times started, result bits)
     pub active: BTreeMap<u32, (u32, u32)>,
     pub finished: BTreeSet<u32>,
@@ -41,7 +41,7 @@ pub(crate) struct State {
 type Plan = HashMap<u32, BTreeSet<u32>>;
 
 impl State {
-    pub(crate) fn new_game(g: &Graph) -> Result<Self> {
+    pub fn new_game(g: &Graph) -> Result<Self> {
         let mut st = Self::default();
         st.run(g, &HashSet::new(), &Plan::new(), &[g.start])?;
         Ok(st)
@@ -206,7 +206,7 @@ impl State {
 
     /// Plays the story forward until one of `targets` is running. False when
     /// no target can be reached from here.
-    pub(crate) fn jump(&mut self, g: &Graph, targets: &HashSet<u32>) -> Result<bool> {
+    pub fn jump(&mut self, g: &Graph, targets: &HashSet<u32>) -> Result<bool> {
         for _ in 0..MAX_ROUNDS {
             if targets.iter().any(|t| self.active.contains_key(t)) {
                 return Ok(true);
@@ -218,7 +218,7 @@ impl State {
     }
 
     /// Passes a running mission through `port` (its normal pass by default).
-    pub(crate) fn pass(&mut self, g: &Graph, x: u32, port: Option<u32>) -> Result<bool> {
+    pub fn pass(&mut self, g: &Graph, x: u32, port: Option<u32>) -> Result<bool> {
         if !self.active.contains_key(&x) || !g.is_content(x) {
             return Ok(false);
         }
@@ -231,13 +231,13 @@ impl State {
     }
 
     /// Missions running right now, in id order.
-    pub(crate) fn running_missions(&self, g: &Graph) -> Vec<u32> {
+    pub fn running_missions(&self, g: &Graph) -> Vec<u32> {
         self.active.keys().copied().filter(|&x| g.is_content(x)).collect()
     }
 
     /// The tags this state's events leave on top of `base`, in the order the
     /// game would have added them.
-    pub(crate) fn apply_tags(&self, base: &[u32]) -> Vec<u32> {
+    pub fn apply_tags(&self, base: &[u32]) -> Vec<u32> {
         let mut out = base.to_vec();
         for t in &self.tags {
             match *t {
