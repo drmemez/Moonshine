@@ -1,0 +1,466 @@
+//! The story: where a save stands and moving it to another mission, worked
+//! out from the player's own game files (the story graph, the content
+//! database and the English text). Nothing read here is kept or shipped.
+
+pub(crate) mod flow;
+mod graph;
+mod jsav;
+mod text;
+
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use anyhow::{ensure, Context, Result};
+use serde::Serialize;
+
+use crate::gamedata::{self, cipher::Ciphers, pso, Archive, Exe};
+use flow::State;
+use graph::Graph;
+use jsav::Jsav;
+use text::Text;
+
+const STORY: &str = "pack/story000/story000.rpf";
+const SCRIPT: &str = "pack/story000/story000_script.rpf";
+const DATA: &str = "data.rpf";
+const FLOW_ARCHIVE: u64 = 0x98b2_64c8_80a6_3667;
+const FLOW_GRAPH: u64 = 0xa47f_f4c9_87bc_8103;
+const FLOW_ROOT: u32 = 0xbddc_5950;
+const CONTENT_ARCHIVE: u64 = 0x7f57_d08a_a7bc_5701;
+const CONTENT_DB: u64 = 0x2df2_f920_4443_fc32;
+const TEXT_ARCHIVE: u64 = 0x8410_e9bb_60b9_8d7e;
+const TEXT_FILE: u64 = 0x0691_1816_43ba_ce08;
+
+/// Content of this kind is a main story mission; the rest are side stories,
+/// odd jobs and activities that the story also runs.
+const MAIN: u32 = 809_201_189;
+/// The game counts a main mission as 0.99% and anything else as half that,
+/// rounded to two places. Checked against every save to hand.
+const MAIN_WEIGHT: f64 = 0.99;
+
+pub(crate) const fn joaat(s: &[u8]) -> u32 {
+    let mut h: u32 = 0;
+    let mut i = 0;
+    while i < s.len() {
+        h = h.wrapping_add(s[i].to_ascii_lowercase() as u32);
+        h = h.wrapping_add(h << 10);
+        h ^= h >> 6;
+        i += 1;
+    }
+    h = h.wrapping_add(h << 3);
+    h ^= h >> 11;
+    h.wrapping_add(h << 15)
+}
+
+/// Missions whose content name is not also their title key: the title key
+/// each one uses instead. 0 hides a step that has no title of its own.
+const TITLE_KEYS: [(u32, u32); 14] = [
+    (0x2b2c_a2c9, 0x1e1c_a283),
+    (0xbbbb_ebf6, 0xc943_252b),
+    (0xfe5b_fe97, 0xedab_fe9d),
+    (0x0044_803f, 0x2454_805a),
+    (0x5184_743f, 0xe5dc_741b),
+    (0xb68c_cbec, 0x1ca4_cbb3),
+    (0x4344_9fd5, 0xd5c3_9cb8),
+    (0x641c_4974, 0x814c_492f),
+    (0x5f04_e6e1, 0x3a44_e6c8),
+    (0x6934_2474, 0xab74_2478),
+    (0xd244_cb70, joaat(b"prog_ft_kmodshp")),
+    (0x145c_5b23, joaat(b"prog_ft_motel_shop")),
+    (0x5cb7_db5c, joaat(b"prog_ft_amuco")),
+    (0xd1e3_e73e, 0),
+];
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Mission {
+    pub id: String,
+    pub title: String,
+    /// 0 is the prologue.
+    pub chapter: u32,
+    /// Place in its chapter, from 1.
+    pub order: u32,
+    /// A side story the main story runs, rather than a main mission.
+    pub optional: bool,
+    #[serde(skip)]
+    nodes: Vec<u32>,
+}
+
+pub(crate) struct Story {
+    graph: Graph,
+    text: Text,
+    missions: Vec<Mission>,
+    chapter_tags: Vec<(u32, u32)>,
+    chapter_done: Vec<(u32, u32)>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Position {
+    pub chapter: u32,
+    pub up_next: Vec<String>,
+    pub done: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Move {
+    /// Make the mission the one up next.
+    To,
+    /// Pass the mission that is up next.
+    Skip,
+}
+
+pub(crate) struct Moved {
+    pub jsav: Vec<u8>,
+    pub title: String,
+    pub percent: f32,
+    pub passed: Vec<String>,
+    pub rebuilt: bool,
+    pub position: Position,
+}
+
+fn cache() -> &'static Mutex<HashMap<PathBuf, Arc<Story>>> {
+    static CACHE: OnceLock<Mutex<HashMap<PathBuf, Arc<Story>>>> = OnceLock::new();
+    CACHE.get_or_init(Default::default)
+}
+
+/// The story of the game in `game`, read once per run.
+pub(crate) fn load(game: &Path) -> Result<Arc<Story>> {
+    ensure!(!game.as_os_str().is_empty(), "Set the game folder first.");
+    if let Some(s) = cache().lock().unwrap().get(game) {
+        return Ok(s.clone());
+    }
+    let story = Arc::new(Story::read(game)?);
+    cache().lock().unwrap().insert(game.to_path_buf(), story.clone());
+    Ok(story)
+}
+
+fn nested(c: &Ciphers, game: &Path, archive: &str, chain: u64, file: u64) -> Result<Vec<u8>> {
+    let a = Archive::open(c, &game.join(archive)).with_context(|| format!("Opening {archive}"))?;
+    a.nested(chain)
+        .and_then(|n| n.read(file))
+        .with_context(|| format!("Reading the story data in {archive}"))
+}
+
+impl Story {
+    fn read(game: &Path) -> Result<Self> {
+        let exe = Exe::open(&gamedata::exe_path(game)).context("Reading the game executable")?;
+        exe.require_supported()?;
+        let ciphers = Ciphers::load(&exe)?;
+        let raw = nested(&ciphers, game, STORY, FLOW_ARCHIVE, FLOW_GRAPH)?;
+        let root = pso::Doc::parse(&raw)?.root(FLOW_ROOT)?;
+        let db = nested(&ciphers, game, SCRIPT, CONTENT_ARCHIVE, CONTENT_DB)?;
+        let graph = Graph::build(&root, &db)?;
+        let text = Text::parse(&nested(&ciphers, game, DATA, TEXT_ARCHIVE, TEXT_FILE)?)?;
+        Self::from_parts(graph, text)
+    }
+
+    fn from_parts(graph: Graph, text: Text) -> Result<Self> {
+        let chapter_tags: Vec<(u32, u32)> =
+            (1..=9).map(|n| (joaat(format!("flowchapter{n}").as_bytes()), n)).collect();
+        let chapter_done: Vec<(u32, u32)> =
+            (1..=9).map(|n| (joaat(format!("flowchapter{n}complete").as_bytes()), n)).collect();
+        let mut story = Self { graph, text, missions: Vec::new(), chapter_tags, chapter_done };
+        story.missions = story.catalog()?;
+        ensure!(!story.missions.is_empty(), "No story missions were found in the game files.");
+        Ok(story)
+    }
+
+    pub(crate) fn missions(&self) -> &[Mission] {
+        &self.missions
+    }
+
+    fn title_of(&self, x: u32) -> Option<String> {
+        let c = self.graph.content.get(&x)?;
+        let key = TITLE_KEYS.iter().find(|(n, _)| *n == c.name).map_or(c.name, |&(_, k)| k);
+        if key == 0 {
+            return None;
+        }
+        self.text.get(key).map(str::to_owned)
+    }
+
+    /// The chapter running, or the one after the last finished chapter when
+    /// the story is between two.
+    fn chapter(&self, tags: &[u32]) -> u32 {
+        let running = self.chapter_tags.iter().filter(|(t, _)| tags.contains(t)).map(|&(_, n)| n).max();
+        let finished = self.chapter_done.iter().filter(|(t, _)| tags.contains(t)).map(|&(_, n)| n).max();
+        running.unwrap_or(0).max(finished.map_or(0, |n| n + 1))
+    }
+
+    /// The last step the main story finishes on: the one that marks the
+    /// highest chapter complete.
+    fn finale(&self) -> Option<u32> {
+        self.chapter_done.iter().rev().find_map(|&(tag, _)| {
+            self.graph.tag_set.iter().filter(|(_, t)| **t == tag).map(|(x, _)| *x).min()
+        })
+    }
+
+    /// Every mission in play order: each main mission and each mission the
+    /// main story passes through, placed by how many missions it takes to
+    /// get there from a new game and the chapter running when it starts.
+    fn catalog(&self) -> Result<Vec<Mission>> {
+        let g = &self.graph;
+        let fresh = State::new_game(g)?;
+        let mut candidates: BTreeSet<u32> =
+            g.content.iter().filter(|(_, c)| c.kind == MAIN).map(|(&x, _)| x).collect();
+        if let Some(end) = self.finale() {
+            let mut walk = fresh.clone();
+            if walk.jump(g, &HashSet::from([end]))? {
+                candidates.extend(walk.passed.iter().map(|(x, _)| *x));
+            }
+        }
+        let mut placed = Vec::new();
+        for x in candidates {
+            let Some(title) = self.title_of(x) else { continue };
+            let mut st = fresh.clone();
+            if !st.jump(g, &HashSet::from([x]))? {
+                continue;
+            }
+            let chapter = self.chapter(&st.apply_tags(&[]));
+            let main = g.content.get(&x).is_some_and(|c| c.kind == MAIN);
+            placed.push((chapter, st.passed.len(), x, title, main));
+        }
+        placed.sort_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)));
+        let mut out: Vec<Mission> = Vec::new();
+        for (chapter, _, x, title, main) in placed {
+            if let Some(m) = out.iter_mut().find(|m| m.chapter == chapter && m.title == title) {
+                m.nodes.push(x);
+                m.optional &= !main;
+                continue;
+            }
+            let order = out.iter().filter(|m| m.chapter == chapter).count() as u32 + 1;
+            out.push(Mission { id: format!("m{x}"), title, chapter, order, optional: !main, nodes: vec![x] });
+        }
+        Ok(out)
+    }
+
+    fn mission(&self, id: &str) -> Result<&Mission> {
+        self.missions.iter().find(|m| m.id == id).context("That mission is not in this game's story.")
+    }
+
+    fn mission_of(&self, x: u32) -> Option<&Mission> {
+        self.missions.iter().find(|m| m.nodes.contains(&x))
+    }
+
+    fn names(&self, m: &Mission) -> Vec<u32> {
+        m.nodes.iter().filter_map(|x| self.graph.content.get(x).map(|c| c.name)).collect()
+    }
+
+    pub(crate) fn position(&self, jsav: &[u8]) -> Result<Position> {
+        let save = Jsav::parse(jsav.to_vec())?;
+        let (st, _) = save.flow()?;
+        let tags = save.tags()?;
+        let records: HashSet<u32> = save.records()?.list.iter().map(|(id, _)| *id).collect();
+        Ok(self.describe(&st, &tags, &records))
+    }
+
+    fn describe(&self, st: &State, tags: &[u32], records: &HashSet<u32>) -> Position {
+        let mut up_next = Vec::new();
+        for x in st.running_missions(&self.graph) {
+            if let Some(m) = self.mission_of(x) {
+                if !up_next.contains(&m.id) {
+                    up_next.push(m.id.clone());
+                }
+            }
+        }
+        up_next.sort_by_key(|id| self.missions.iter().position(|m| &m.id == id));
+        let done = self
+            .missions
+            .iter()
+            .filter(|m| !up_next.contains(&m.id))
+            .filter(|m| {
+                self.names(m).iter().any(|n| records.contains(n)) || m.nodes.iter().any(|x| st.finished.contains(x))
+            })
+            .map(|m| m.id.clone())
+            .collect();
+        Position { chapter: self.chapter(tags), up_next, done }
+    }
+
+    fn percent(&self, records: &[(u32, u32)]) -> f32 {
+        let main: HashSet<u32> = self.graph.content.values().filter(|c| c.kind == MAIN).map(|c| c.name).collect();
+        let points: f64 = records.iter().map(|(id, _)| if main.contains(id) { 2.0 } else { 1.0 }).sum();
+        let value = points * MAIN_WEIGHT / 2.0;
+        ((value * 100.0).round() / 100.0).min(100.0) as f32
+    }
+
+    /// Moves the story in a decrypted save. `title` and `percent` are the
+    /// save's own header values.
+    pub(crate) fn apply(&self, jsav: Vec<u8>, mission: &str, how: Move, title: &str, percent: Option<f32>) -> Result<Moved> {
+        let g = &self.graph;
+        let m = self.mission(mission)?.clone();
+        let mut save = Jsav::parse(jsav)?;
+        let (start, guids) = save.flow()?;
+        let tags = save.tags()?;
+        let records = save.records()?;
+        let targets: HashSet<u32> = m.nodes.iter().copied().collect();
+        let mut st = start.clone();
+        st.tags.clear();
+        st.passed.clear();
+        st.unlocked.clear();
+        let mut rebuilt = false;
+        match how {
+            Move::Skip => {
+                let running: Vec<u32> = m.nodes.iter().copied().filter(|x| st.active.contains_key(x)).collect();
+                ensure!(!running.is_empty(), "{} is not up next in this save, so it cannot be skipped.", m.title);
+                for x in running {
+                    st.pass(g, x, None)?;
+                }
+            }
+            Move::To => {
+                ensure!(
+                    !m.nodes.iter().any(|x| st.active.contains_key(x)),
+                    "{} is already up next in this save.",
+                    m.title
+                );
+                let names = self.names(&m);
+                let behind = names.iter().any(|n| records.list.iter().any(|(id, _)| id == n))
+                    || m.nodes.iter().any(|x| st.finished.contains(x));
+                if behind || !st.jump(g, &targets)? {
+                    st = State::new_game(g)?;
+                    ensure!(st.jump(g, &targets)?, "The story cannot reach {} from a new game.", m.title);
+                    rebuilt = true;
+                }
+            }
+        }
+
+        let guid = |x: &u32| g.guid.get(x).cloned();
+        let mut new_guids = if rebuilt { Vec::new() } else { guids };
+        for g in st.unlocked.iter().filter_map(guid) {
+            if !new_guids.contains(&g) {
+                new_guids.push(g);
+            }
+        }
+        save.set_flow(&st.active, &st.finished, &new_guids)?;
+
+        let base: Vec<u32> = if rebuilt {
+            let flow_tags = g.all_tags();
+            tags.iter().copied().filter(|t| !flow_tags.contains(t)).collect()
+        } else {
+            tags
+        };
+        let new_tags = st.apply_tags(&base);
+        save.set_tags(&new_tags)?;
+
+        let passed_names: Vec<u32> = st.passed.iter().filter_map(|(x, _)| g.content.get(x).map(|c| c.name)).collect();
+        let mut list = records.list.clone();
+        if rebuilt {
+            let all: HashSet<u32> = g.content.values().map(|c| c.name).collect();
+            list.retain(|(id, _)| !all.contains(id) || passed_names.contains(id));
+        }
+        for n in &passed_names {
+            match list.iter_mut().find(|(id, _)| id == n) {
+                Some(r) => r.1 |= 1,
+                None => list.push((*n, 1)),
+            }
+        }
+        let new_percent = self.percent(&list);
+        save.set_records(&jsav::Records { list: list.clone() })?;
+        if let Some(old) = percent {
+            save.set_progress(old, new_percent)?;
+        }
+        save.repad();
+
+        let passed: Vec<String> = st.passed.iter().filter_map(|(x, _)| self.title_of(*x)).fold(Vec::new(), |mut v, t| {
+            if v.last() != Some(&t) {
+                v.push(t);
+            }
+            v
+        });
+        let name = passed.last().cloned().unwrap_or_else(|| m.title.clone());
+        let prefix = title.find(") ").filter(|_| title.starts_with('(')).map(|i| &title[..i + 2]).unwrap_or("");
+        let records_set: HashSet<u32> = list.iter().map(|(id, _)| *id).collect();
+        let position = self.describe(&st, &new_tags, &records_set);
+        if how == Move::To {
+            ensure!(position.up_next.contains(&m.id), "The story stopped before {}.", m.title);
+        }
+        Ok(Moved {
+            jsav: save.into_bytes(),
+            title: format!("{prefix}{name}"),
+            percent: new_percent,
+            passed,
+            rebuilt,
+            position,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn joaat_matches_the_game() {
+        assert_eq!(joaat(b"int_chase"), 0x03da_4607);
+        assert_eq!(joaat(b"INT_CHASE"), 0x03da_4607);
+    }
+
+    fn game() -> Option<PathBuf> {
+        std::env::var_os("MOONSHINE_GAME_DIR").map(PathBuf::from)
+    }
+
+    fn readable(b: &[u8]) {
+        let body = b.windows(19).position(|w| w == b"{\"CodeSaveBlocks\":[").unwrap();
+        let end = b.iter().rposition(|&c| c != 0).unwrap() + 1;
+        serde_json::from_slice::<serde_json::Value>(&b[body..end]).unwrap();
+        let pad = b.len() - end;
+        assert!((2..=17).contains(&pad) && b.len() % 16 == 0, "padding {pad}, length {}", b.len());
+    }
+
+    fn jsav(var: &str) -> Option<Vec<u8>> {
+        std::fs::read(std::env::var_os(var)?).ok()
+    }
+
+    /// MOONSHINE_GAME_DIR, and MOONSHINE_JSAV_EARLY / MOONSHINE_JSAV_LATER:
+    /// decrypted saves at Gear Up and at Afternoon Delight.
+    #[test]
+    #[ignore = "needs the game files and decrypted saves"]
+    fn moves_real_saves() {
+        let Some(game) = game() else { return };
+        let t = std::time::Instant::now();
+        let story = load(&game).unwrap();
+        eprintln!("loaded in {:?}: {} missions", t.elapsed(), story.missions.len());
+        for m in &story.missions {
+            eprintln!("  {} {:>2} {}{} {:?}", m.chapter, m.order, m.title, if m.optional { " (side)" } else { "" }, m.nodes);
+        }
+        let titles: Vec<&str> = story.missions.iter().map(|m| m.title.as_str()).collect();
+        for t in ["Prologue", "Gone Fishing", "Gear Up", "Coffee Break", "The Cartel Heist", "The End of the Road"] {
+            assert!(titles.contains(&t), "{t} missing");
+        }
+        let Some(early) = jsav("MOONSHINE_JSAV_EARLY") else { return };
+        let pos = story.position(&early).unwrap();
+        eprintln!("early save: {pos:?}");
+        let gear = story.missions.iter().find(|m| m.title == "Gear Up").unwrap();
+        assert!(pos.up_next.contains(&gear.id), "{pos:?}");
+        assert_eq!(pos.chapter, 1);
+        assert_eq!(story.percent(&Jsav::parse(early.clone()).unwrap().records().unwrap().list), 2.97);
+
+        let coffee = story.missions.iter().find(|m| m.title == "Coffee Break").unwrap();
+        let moved = story.apply(early.clone(), &coffee.id, Move::To, "Gone Fishing", Some(2.97)).unwrap();
+        eprintln!("to Coffee Break: {} {}% passed {:?}", moved.title, moved.percent, moved.passed);
+        assert!(!moved.rebuilt);
+        assert!(moved.position.up_next.contains(&coffee.id));
+        assert_eq!(moved.position.chapter, 2);
+        readable(&moved.jsav);
+        let again = story.position(&moved.jsav).unwrap();
+        assert!(again.up_next.contains(&coffee.id));
+
+        let skipped = story.apply(moved.jsav.clone(), &coffee.id, Move::Skip, &moved.title, Some(moved.percent)).unwrap();
+        eprintln!("skip Coffee Break: {} {}% up next {:?}", skipped.title, skipped.percent, skipped.position.up_next);
+        assert_eq!(skipped.title, "Coffee Break");
+        assert!(skipped.position.done.contains(&coffee.id));
+
+        let back = story.apply(skipped.jsav, &gear.id, Move::To, &skipped.title, Some(skipped.percent)).unwrap();
+        eprintln!("back to Gear Up: {} {}% up next {:?}", back.title, back.percent, back.position.up_next);
+        assert!(back.rebuilt);
+        assert!(back.position.up_next.contains(&gear.id));
+        assert_eq!(back.percent, 2.97);
+
+        if let Some(later) = jsav("MOONSHINE_JSAV_LATER") {
+            let pos = story.position(&later).unwrap();
+            eprintln!("later save: {pos:?}");
+            assert_eq!(pos.chapter, 2);
+            assert_eq!(story.percent(&Jsav::parse(later).unwrap().records().unwrap().list), 34.65);
+        }
+    }
+}
+

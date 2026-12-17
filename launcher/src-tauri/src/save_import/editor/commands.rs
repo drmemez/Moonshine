@@ -92,8 +92,28 @@ pub(crate) async fn copy_save_to_slot(
 }
 
 #[tauri::command]
-pub(crate) async fn list_story_points(data_dir: PathBuf) -> crate::Reply<points::Timeline> {
-    read(move || points::timeline(&data_dir, &title(&data_dir)?)).await
+pub(crate) async fn read_save_story(data_dir: PathBuf, game_dir: PathBuf, id: String) -> crate::Reply<StoryView> {
+    read(move || story_view(&root(&data_dir)?, &title(&data_dir)?, &game_dir, &id)).await
+}
+
+/// `skip`: pass the mission up next instead of making `mission` up next.
+#[tauri::command]
+pub(crate) async fn set_save_story(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    game_dir: PathBuf,
+    id: String,
+    mission: String,
+    skip: bool,
+) -> crate::Reply<StoryMoved> {
+    let how = if skip { crate::story::Move::Skip } else { crate::story::Move::To };
+    change(state, EDIT_BUSY, move || set_story(&root(&data_dir)?, &title(&data_dir)?, &game_dir, &id, &mission, how))
+        .await
+}
+
+#[tauri::command]
+pub(crate) async fn list_story_points(data_dir: PathBuf, game_dir: PathBuf) -> crate::Reply<points::Timeline> {
+    read(move || points::timeline(&root(&data_dir)?, &title(&data_dir)?, &game_dir)).await
 }
 
 #[tauri::command]

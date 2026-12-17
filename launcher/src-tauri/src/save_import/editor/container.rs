@@ -372,6 +372,22 @@ pub fn retitle(raw: &[u8], keys: &Keys, slot: Option<&str>, index: Option<u32>) 
     encode(&jsav, &template, keys)
 }
 
+/// An edited save sealed with the old one's header, showing `title` and
+/// `percent` on the load screen.
+pub fn reseal(jsav: &[u8], raw: &[u8], keys: &Keys, title: &str, percent: f32) -> Result<Vec<u8>> {
+    parse_header(raw)?;
+    let mut template = raw[..HDR].to_vec();
+    let units: Vec<u16> = title.encode_utf16().take((OFF_SLOT - OFF_TITLE) / 2 - 1).collect();
+    template[OFF_TITLE..OFF_SLOT].fill(0);
+    for (i, u) in units.iter().enumerate() {
+        template[OFF_TITLE + 2 * i..OFF_TITLE + 2 * i + 2].copy_from_slice(&u.to_le_bytes());
+    }
+    template[OFF_PERCENT..OFF_PERCENT + 4].copy_from_slice(&percent.to_le_bytes());
+    let sum = header_checksum(&template);
+    put_u32(&mut template, OFF_CHECKSUM, sum);
+    encode(jsav, &template, keys)
+}
+
 fn sgh_chain(b: &[u8]) -> u32 {
     let mut x = 0;
     for (lo, hi) in [(0x10, 0x18), (0x24, 0x124), (0x18, 0x1C), (0x1C, 0x20), (0x20, 0x24), (0x08, 0x0C)] {

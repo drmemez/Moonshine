@@ -122,13 +122,47 @@ export interface StoryTimeline {
   points: StoryPoint[]
   missions: StoryMission[]
   needsKey: boolean
+  /** Why the game's story could not be read from the game files. */
+  storyError: string | null
   /** Points that are the active profile's own saves. */
   active: string[]
 }
 
 /** Records any story save not seen before, reads where each stands, and lists them. */
-export const listStoryPoints = (dataDir: string) =>
-  invoke<StoryTimeline>('list_story_points', { dataDir })
+export const listStoryPoints = (dataDir: string, gameDir: string) =>
+  invoke<StoryTimeline>('list_story_points', { dataDir, gameDir })
+
+export interface StoryPosition {
+  /** 0 is the prologue. */
+  chapter: number
+  upNext: string[]
+  done: string[]
+}
+
+export interface StoryView {
+  missions: StoryMission[]
+  position: StoryPosition
+  title: string
+  percent: number | null
+}
+
+export interface StoryMoved {
+  save: StorySave | null
+  backup: string
+  passed: string[]
+  rebuilt: boolean
+  position: StoryPosition
+  title: string
+  percent: number
+}
+
+/** Where one save is in the story, with every mission of the game in play order. */
+export const readSaveStory = (dataDir: string, gameDir: string, id: string) =>
+  invoke<StoryView>('read_save_story', { dataDir, gameDir, id })
+
+/** Makes `mission` the one up next in a save, or passes it when `skip`. */
+export const setSaveStory = (dataDir: string, gameDir: string, id: string, mission: string, skip: boolean) =>
+  invoke<StoryMoved>('set_save_story', { dataDir, gameDir, id, mission, skip })
 
 export const removeStoryPoint = (dataDir: string, id: string) =>
   invoke<StoryPoint[]>('remove_story_point', { dataDir, id })

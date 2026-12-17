@@ -303,6 +303,69 @@ pub(super) fn copy_to_slot(data_dir: &Path, title: &Path, id: &str, target: &str
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct StoryView {
+    missions: Vec<crate::story::Mission>,
+    position: crate::story::Position,
+    title: String,
+    percent: Option<f32>,
+}
+
+pub(super) fn story_view(data_dir: &Path, title: &Path, game: &Path, id: &str) -> Result<StoryView> {
+    let story = crate::story::load(game)?;
+    let (raw, jsav, _) = open_jsav(data_dir, title, id)?;
+    let header = container::parse_header(&raw)?;
+    Ok(StoryView {
+        missions: story.missions().to_vec(),
+        position: story.position(&jsav)?,
+        title: header.title,
+        percent: header.percent,
+    })
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoryMoved {
+    save: Option<EditableSave>,
+    backup: String,
+    passed: Vec<String>,
+    rebuilt: bool,
+    position: crate::story::Position,
+    title: String,
+    percent: f32,
+}
+
+/// Moves a save's story to a mission, or past the one up next, as a new
+/// version of the slot after a backup.
+pub(super) fn set_story(
+    data_dir: &Path,
+    title: &Path,
+    game: &Path,
+    id: &str,
+    mission: &str,
+    how: crate::story::Move,
+) -> Result<StoryMoved> {
+    let story = crate::story::load(game)?;
+    let (raw, jsav, keys) = open_jsav(data_dir, title, id)?;
+    let header = container::parse_header(&raw)?;
+    let moved = story.apply(jsav, mission, how, &header.title, header.percent)?;
+    let asav = container::reseal(&moved.jsav, &raw, &keys, &moved.title, moved.percent)?;
+    let slot = id.rsplit('/').next().unwrap_or(id).to_owned();
+    let backup = backup::snapshot(title, Reason::Edit(slot))?;
+    commit(&container_of(title, id)?, &asav, &keys)?;
+    let save = list(title)?.into_iter().find(|s| s.id == id);
+    Ok(StoryMoved {
+        save,
+        backup: backup.id,
+        passed: moved.passed,
+        rebuilt: moved.rebuilt,
+        position: moved.position,
+        title: moved.title,
+        percent: moved.percent,
+    })
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Status {
     key_ready: bool,
     key_source: &'static str,
@@ -322,6 +385,53 @@ pub(super) fn status(data_dir: &Path) -> Result<Status> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// MOONSHINE_SAVE_TREE, MOONSHINE_SAVE_KEY and MOONSHINE_GAME_DIR: moves
+    /// the story of a temporary copy forward, past a mission and back again.
+    #[test]
+    #[ignore]
+    fn moves_the_story_on_a_real_save_tree() {
+        let src = PathBuf::from(std::env::var("MOONSHINE_SAVE_TREE").unwrap());
+        let game = PathBuf::from(std::env::var("MOONSHINE_GAME_DIR").unwrap());
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path();
+        fs::create_dir_all(data.join(TITLE)).unwrap();
+        copy_tree(&src.join(TITLE).join("saves"), &data.join(TITLE).join("saves")).unwrap();
+        let k = keys::parse(&fs::read(std::env::var("MOONSHINE_SAVE_KEY").unwrap()).unwrap()).unwrap();
+        keys::store(data, &k).unwrap();
+        let title = data.join(TITLE);
+        let first = list(&title).unwrap().into_iter().find(|s| s.header.autosave).unwrap();
+        let view = story_view(data, &title, &game, &first.id).unwrap();
+        let by = |t: &str| view.missions.iter().find(|m| m.title == t).unwrap().id.clone();
+        eprintln!("{} {:?}% at {:?}", view.title, view.percent, view.position);
+
+        let to = set_story(data, &title, &game, &first.id, &by("Coffee Break"), crate::story::Move::To).unwrap();
+        let after = to.save.clone().unwrap();
+        eprintln!("-> {} {}% v{} passed {}", after.header.title, to.percent, after.version, to.passed.len());
+        assert_eq!(after.version, first.version + 1);
+        assert_eq!(after.header.title, to.title);
+        assert_eq!(after.header.percent, Some(to.percent));
+        let again = story_view(data, &title, &game, &first.id).unwrap();
+        assert!(again.position.up_next.contains(&by("Coffee Break")), "{:?}", again.position);
+        assert_eq!(again.position.chapter, 2);
+
+        let skip = set_story(data, &title, &game, &first.id, &by("Coffee Break"), crate::story::Move::Skip).unwrap();
+        eprintln!("skip -> {} {}% up next {:?}", skip.title, skip.percent, skip.position.up_next);
+        assert!(skip.title.ends_with("Coffee Break"), "{}", skip.title);
+
+        let back = set_story(data, &title, &game, &first.id, &by("Gear Up"), crate::story::Move::To).unwrap();
+        eprintln!("back -> {} {}%", back.title, back.percent);
+        assert!(back.rebuilt);
+        assert_eq!(back.percent, view.percent.unwrap());
+        let end = story_view(data, &title, &game, &first.id).unwrap();
+        assert_eq!(end.position.up_next, view.position.up_next);
+        assert_eq!(end.position.done, view.position.done);
+        assert!(backup::list(&title).unwrap().iter().filter(|b| b.reason.starts_with(EDIT_PREFIX)).count() >= 3);
+        let line = points::timeline(data, &title, &game).unwrap();
+        assert!(line.story_error.is_none() && line.missions.len() > 90);
+        assert!(line.points.iter().all(|p| p.chapter.is_some() || p.unreadable.is_some()));
+        eprintln!("{:?}", line.points.iter().map(|p| (&p.title, p.chapter, &p.up_next)).collect::<Vec<_>>());
+    }
 
     /// MOONSHINE_SAVE_TREE: a copy of a data folder (with 7952987A/saves);
     /// MOONSHINE_SAVE_KEY: the key file. Works on a temporary copy of both.
@@ -365,8 +475,9 @@ mod tests {
         let profile = serde_json::to_value(&made).unwrap();
         let profile = profile.as_array().unwrap().iter().find(|p| p["name"] == "From a point").unwrap().clone();
         assert_eq!(profile["slots"], 1);
-        let line = points::timeline(data, &title).unwrap();
-        assert!(!line.needs_key && line.missions.len() > 90, "{}", line.missions.len());
+        let game = PathBuf::from(std::env::var("MOONSHINE_GAME_DIR").unwrap());
+        let line = points::timeline(data, &title, &game).unwrap();
+        assert!(!line.needs_key && line.missions.len() > 90, "{} {:?}", line.missions.len(), line.story_error);
         assert!(line.points.iter().all(|p| p.chapter.is_some() || p.unreadable.is_some()));
         eprintln!("{:?}", line.points.iter().map(|p| (&p.title, p.chapter, &p.up_next, p.done.as_ref().map(Vec::len), &p.unreadable)).collect::<Vec<_>>());
         assert!(line.points.iter().any(|p| p.up_next.is_some()));

@@ -637,10 +637,10 @@ function sectionStory(s: SaveSummary, ed: EditorState): string {
   const chapters: any[] = story.chapters ?? []
   const missions: any[] = story.missions ?? []
   const held: any[] = story.heldBack ?? []
-  return `<p class="se-lead">${tx('Where this save is in the story. Missions decide what the game unlocks next, so they cannot be ticked off by hand without breaking the save.')}</p>
+  return `<p class="se-lead">${tx('Where this save is in the story.')}</p>
     <div class="se-card">
-      <h3>${tx('Start somewhere else in the story')}</h3>
-      <p>${tx('Every story save you reach is kept under Start from any mission on the Saves page. Pick a chapter and mission there to start a new profile just before it or skip the one you are on, or copy a save into another slot from the save list.')}</p>
+      <h3>${tx('Change the mission')}</h3>
+      <p>${tx('Open Story and missions on the Saves page to play from any mission in any chapter, or to skip the one you are on.')}</p>
     </div>
     ${chapters.map(ch => `<details class="se-group"${ch.done < ch.of ? ' open' : ''}><summary>${tx('Chapter {0}', ch.n)} <span class="runtime-tag">${tx('{0} of {1}', ch.done, ch.of)}</span></summary>
       <ul class="se-list">${missions.filter(m => m.chapter === ch.n).map(m => `<li class="${m.done ? 'done' : ''}"><span>${esc(m.title)}</span><small>${m.done ? tx('Done') : m.optional ? tx('Optional') : ''}</small></li>`).join('')}</ul>

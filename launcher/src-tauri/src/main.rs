@@ -21,6 +21,7 @@ mod runtimes;
 mod save_import;
 mod session;
 mod settings;
+mod story;
 mod shortcut;
 mod transfer;
 mod updater;
@@ -835,6 +836,8 @@ fn main() {
             save_import::editor::commands::apply_save_edits,
             save_import::editor::commands::copy_save_to_slot,
             save_import::editor::commands::list_story_points,
+            save_import::editor::commands::read_save_story,
+            save_import::editor::commands::set_save_story,
             save_import::editor::commands::remove_story_point,
             save_import::editor::commands::import_story_points,
             save_import::editor::commands::start_profile_from_point,

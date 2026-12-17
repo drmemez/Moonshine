@@ -15,7 +15,6 @@ use super::*;
 
 const DIR: &str = "story-points-v1";
 const RECORD: &str = "point.json";
-const MISSIONS: &str = "missions.json";
 const KEEP: usize = 300;
 const IMPORT_DEPTH: usize = 8;
 const MAX_ZIP_BYTES: u64 = 2 << 30;
@@ -41,6 +40,10 @@ pub struct Point {
     /// Why the story position could not be read; it is not tried again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unreadable: Option<String>,
+    /// Which reading of the story the fields above come from; older ones
+    /// are read again.
+    #[serde(default)]
+    read_with: u32,
     #[serde(default)]
     pub imported: bool,
 }
@@ -53,6 +56,8 @@ pub struct Timeline {
     pub missions: Vec<serde_json::Value>,
     /// Story positions are only read once the save key is there.
     pub needs_key: bool,
+    /// Why the game's story could not be read, when it could not.
+    pub story_error: Option<String>,
     /// Points that are the active profile's own saves right now.
     pub active: Vec<String>,
 }
@@ -123,6 +128,7 @@ fn add_point(
         up_next: None,
         done: None,
         unreadable: None,
+        read_with: 0,
         imported,
     };
     fs::write(staging.path().join(RECORD), serde_json::to_vec_pretty(&point)?)?;
@@ -237,63 +243,44 @@ pub(super) fn import(title: &Path, from: &Path) -> Result<usize> {
 const USER_FOLDER: &str = "0009000000000001";
 const GAME_FOLDER: &str = "00000000-0000-0000-0000-00007952987a";
 
-/// Reads where in the story every point not read yet stands, in one engine
-/// call, and keeps it beside the point. Without the save key nothing is read.
-fn describe(data_dir: &Path, title: &Path, points: &mut [Point]) -> Result<(Vec<serde_json::Value>, bool)> {
-    let cached: Vec<serde_json::Value> = fs::read(root(title).join(MISSIONS))
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default();
-    let todo: Vec<usize> = (0..points.len())
-        .filter(|&i| points[i].chapter.is_none() && points[i].unreadable.is_none())
-        .collect();
-    if todo.is_empty() && !cached.is_empty() {
-        return Ok((cached, false));
+const READ_WITH: u32 = 2;
+
+/// Reads where in the story every point not read yet stands and keeps it
+/// beside the point. Without the save key nothing is read.
+fn describe(data_dir: &Path, title: &Path, story: &crate::story::Story, points: &mut [Point]) -> Result<bool> {
+    let todo: Vec<usize> = (0..points.len()).filter(|&i| points[i].read_with != READ_WITH).collect();
+    if todo.is_empty() {
+        return Ok(false);
     }
     let Some(keys) = keys::load(data_dir)? else {
-        return Ok((cached, true));
+        return Ok(true);
     };
-    let engine = engine::Engine::locate(data_dir)?;
-    let scratch = engine.scratch()?;
-    let mut saves = serde_json::Map::new();
+    let main: std::collections::HashSet<&str> =
+        story.missions().iter().filter(|m| !m.optional).map(|m| m.id.as_str()).collect();
     for &i in &todo {
         let point = &mut points[i];
-        let decoded = Current::open(&kept_slot(title, point))
+        let read = Current::open(&kept_slot(title, point))
             .and_then(|c| c.blob(DATA_BLOB))
-            .and_then(|raw| container::decode(&raw, &keys));
-        match decoded {
-            Ok((jsav, _)) => {
-                let file = scratch.path().join(format!("{}.jsav", point.id));
-                fs::write(&file, jsav)?;
-                saves.insert(point.id.clone(), file.to_string_lossy().into_owned().into());
+            .and_then(|raw| container::decode(&raw, &keys))
+            .and_then(|(jsav, _)| story.position(&jsav));
+        point.read_with = READ_WITH;
+        match read {
+            Ok(at) => {
+                point.chapter = Some(at.chapter);
+                point.up_next = at.up_next.iter().find(|m| main.contains(m.as_str())).or(at.up_next.first()).cloned();
+                point.done = Some(at.done);
+                point.unreadable = None;
             }
             Err(error) => {
+                point.chapter = None;
+                point.up_next = None;
+                point.done = None;
                 point.unreadable = Some(format!("{error:#}"));
-                save_point(title, point)?;
             }
-        }
-    }
-    let reply = engine.call(serde_json::json!({"op": "story", "saves": saves}))?;
-    for &i in &todo {
-        let point = &mut points[i];
-        let Some(found) = reply["saves"].get(&point.id) else { continue };
-        if let Some(error) = found["error"].as_str() {
-            point.unreadable = Some(error.to_owned());
-        } else {
-            point.chapter = Some(found["chapter"].as_u64().unwrap_or(0) as u32);
-            point.up_next = found["upNext"].as_str().map(str::to_owned);
-            point.done = Some(
-                found["done"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
-                    .unwrap_or_default(),
-            );
         }
         save_point(title, point)?;
     }
-    let missions = reply["missions"].as_array().cloned().unwrap_or_default();
-    if !missions.is_empty() {
-        fs::write(root(title).join(MISSIONS), serde_json::to_vec(&missions)?)?;
-    }
-    Ok((if missions.is_empty() { cached } else { missions }, false))
+    Ok(false)
 }
 
 fn kept_slot(title: &Path, point: &Point) -> PathBuf {
@@ -309,13 +296,20 @@ fn save_point(title: &Path, point: &Point) -> Result<()> {
 }
 
 /// Records new points, reads where each stands, and marks the active saves.
-pub(super) fn timeline(data_dir: &Path, title: &Path) -> Result<Timeline> {
+pub(super) fn timeline(data_dir: &Path, title: &Path, game: &Path) -> Result<Timeline> {
     record(title)?;
     let mut points = list(title)?;
-    // The engine is optional for the timeline: points still start profiles.
-    let (missions, needs_key) = describe(data_dir, title, &mut points).unwrap_or_default();
+    // Without the story, points still start profiles; they just have no chapter.
+    let (missions, needs_key, story_error) = match crate::story::load(game) {
+        Ok(story) => {
+            let needs_key = describe(data_dir, title, &story, &mut points)?;
+            let missions = story.missions().iter().map(serde_json::to_value).collect::<Result<_, _>>()?;
+            (missions, needs_key, None)
+        }
+        Err(error) => (Vec::new(), false, Some(format!("{error:#}"))),
+    };
     let active: Vec<String> = scan(&saves_dir(title)).iter().map(|(.., header)| point_id(header)).collect();
-    Ok(Timeline { points, missions, needs_key, active })
+    Ok(Timeline { points, missions, needs_key, story_error, active })
 }
 
 pub(super) fn list(title: &Path) -> Result<Vec<Point>> {
