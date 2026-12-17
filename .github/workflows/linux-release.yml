@@ -6,6 +6,9 @@ on:
       build_id:
         description: Build ID of the Windows release build (<commit12>-<yyyyMMddHHmmss>)
         required: true
+      ref:
+        description: Commit the build ID names
+        required: true
 
 permissions:
   contents: read
@@ -17,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -29,14 +33,15 @@ jobs:
           npm install --global pnpm@11.21.0
           echo "CARGO_TARGET_DIR=$RUNNER_TEMP/native-target" >> "$GITHUB_ENV"
       - name: Build the launcher
+        shell: bash
         env:
           MOONSHINE_BUILD_ID: ${{ inputs.build_id }}
-        run: bash linux/build-native.sh | tee build.txt
+        run: bash linux/build-native.sh | tee "$RUNNER_TEMP/build.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: moonshine-linux-launcher
           path: |
             ${{ env.CARGO_TARGET_DIR }}/release/larp-launcher
-            build.txt
+            ${{ runner.temp }}/build.txt
           if-no-files-found: error
           retention-days: 7
