@@ -136,8 +136,10 @@ pub(crate) async fn new_story_save(
     name: String,
     mission: String,
     sides: bool,
+    full_world: Option<bool>,
 ) -> crate::Reply<Vec<crate::save_import::profiles::Profile>> {
-    change(state, EDIT_BUSY, move || new_save(&root(&data_dir)?, &title(&data_dir)?, &game_dir, &name, &mission, sides)).await
+    let full = full_world.unwrap_or(false);
+    change(state, EDIT_BUSY, move || new_save(&root(&data_dir)?, &title(&data_dir)?, &game_dir, &name, &mission, sides, full)).await
 }
 
 #[tauri::command]

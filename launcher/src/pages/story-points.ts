@@ -31,6 +31,7 @@ interface StoryState {
   showAll?: boolean
   target?: Target
   sides?: boolean
+  full?: boolean
   /** A move picked on the mission list, written only once Apply to save is pressed. */
   pending?: { mission: string; skip: boolean }
   /** What the last applied move did, kept on screen until the next pick. */
@@ -204,8 +205,13 @@ function renderOptions(disabled: string): string {
     </div>
     <label class="se-check inline"><input type="checkbox" data-story-sides${story?.sides ? ' checked' : ''}${disabled}>
       <span>${tx('Also pass the side missions before it')}</span></label>
+    ${mode === 'new' ? `<label class="se-check inline"><input type="checkbox" data-story-full${story?.full && hasFullWorld() ? ' checked' : ''}${hasFullWorld() ? disabled : ' disabled'}>
+      <span>${tx('Start in the 100% world (beta)')}</span></label>` : ''}
   </div>
-  ${mode === 'new' ? `<p class="runtime-detail sp-muted">${tx('A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu.')}</p>` : ''}`
+  ${mode === 'new' ? `<p class="runtime-detail sp-muted">${tx('A new save is made from nothing in its own profile, with the story set to the mission you pick. Moonshine switches to that profile, so the save is ready to edit under Story saves or to load from the game menu.')}</p>
+  <p class="runtime-detail sp-muted">${hasFullWorld()
+    ? tx('100% world: the save starts from your finished-story save with the story set back to your mission. Safehouses, phone apps, contacts, the map, money, guns and cars stay the way they are at 100%.')
+    : tx('100% world needs a finished-story save in your story points. Add one with Add a save pack below.')}</p>` : ''}`
 }
 
 function renderJump(disabled: string): string {
@@ -345,12 +351,16 @@ async function change<T>(work: (dataDir: string) => Promise<T>): Promise<T | und
   }
 }
 
+/** A kept save at the end of the story, which the 100% world starts from. */
+const FULL_WORLD_DONE = 85
+const hasFullWorld = () => !!story?.line?.points.some(p => (p.done?.length ?? 0) >= FULL_WORLD_DONE)
+
 async function newSaveAt(mission: StoryMission, name = mission.title): Promise<void> {
   const answer = await askProfileName(t('New save at {0}', mission.title), name, t('Create'), false)
   if (!answer) return
   const sides = !!story?.sides
   const made = await change(async dataDir => {
-    const profiles = await newStorySave(dataDir, state.config.paths.gameDir, answer.name, mission.id, sides)
+    const profiles = await newStorySave(dataDir, state.config.paths.gameDir, answer.name, mission.id, sides, !!story?.full && hasFullWorld())
     const id = profiles.find(p => p.name === answer.name && !p.active)?.id
     if (id) await switchSaveProfile(dataDir, id)
     markProfileOpened()
@@ -485,6 +495,10 @@ document.addEventListener('change', event => {
   const input = event.target
   if (input instanceof HTMLInputElement && input.hasAttribute('data-story-sides') && story) {
     story.sides = input.checked
+    return
+  }
+  if (input instanceof HTMLInputElement && input.hasAttribute('data-story-full') && story) {
+    story.full = input.checked
     return
   }
   if (!(input instanceof HTMLSelectElement) || input.id !== 'story-save-select' || !story) return

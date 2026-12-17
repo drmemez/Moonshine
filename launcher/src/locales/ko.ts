@@ -2230,4 +2230,7 @@ export default {
   "Story repairs": "스토리 복구",
   "Add a save pack (.zip, .rar or .7z)…": "세이브 팩 추가(.zip, .rar 또는 .7z)…",
   "Save pack": "세이브 팩",
+  "Start in the 100% world (beta)": "100% 월드에서 시작(베타)",
+  "100% world: the save starts from your finished-story save with the story set back to your mission. Safehouses, phone apps, contacts, the map, money, guns and cars stay the way they are at 100%.": "100% 월드: 스토리를 끝낸 세이브에서 시작하고 스토리만 고른 미션으로 되돌립니다. 은신처, 휴대폰 앱, 연락처, 지도, 돈, 무기, 차량은 100% 상태 그대로입니다.",
+  "100% world needs a finished-story save in your story points. Add one with Add a save pack below.": "100% 월드를 쓰려면 스토리 지점에 스토리를 끝낸 세이브가 있어야 합니다. 아래의 세이브 팩 추가로 넣으세요.",
 } satisfies Record<string, string>

@@ -2098,4 +2098,7 @@ export default {
   "Story repairs": "Riparazioni della storia",
   "Add a save pack (.zip, .rar or .7z)…": "Aggiungi un pacchetto di salvataggi (.zip, .rar o .7z)…",
   "Save pack": "Pacchetto di salvataggi",
+  "Start in the 100% world (beta)": "Inizia nel mondo al 100% (beta)",
+  "100% world: the save starts from your finished-story save with the story set back to your mission. Safehouses, phone apps, contacts, the map, money, guns and cars stay the way they are at 100%.": "Mondo al 100%: il salvataggio parte dal tuo salvataggio a storia finita, con la storia riportata alla tua missione. Rifugi, app del telefono, contatti, mappa, soldi, armi e auto restano come al 100%.",
+  "100% world needs a finished-story save in your story points. Add one with Add a save pack below.": "Il mondo al 100% richiede un salvataggio a storia finita tra i tuoi punti della storia. Aggiungilo qui sotto con Aggiungi un pacchetto di salvataggi.",
 } satisfies Record<string, string>

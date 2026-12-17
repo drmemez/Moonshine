@@ -2098,4 +2098,7 @@ export default {
   "Story repairs": "إصلاحات القصة",
   "Add a save pack (.zip, .rar or .7z)…": "إضافة حزمة حفظ (‎.zip أو ‎.rar أو ‎.7z)…",
   "Save pack": "حزمة حفظ",
+  "Start in the 100% world (beta)": "البدء في عالم 100% (تجريبي)",
+  "100% world: the save starts from your finished-story save with the story set back to your mission. Safehouses, phone apps, contacts, the map, money, guns and cars stay the way they are at 100%.": "عالم 100%: يبدأ الحفظ من حفظ القصة المكتملة مع إعادة القصة إلى مهمتك. تبقى المنازل الآمنة وتطبيقات الهاتف وجهات الاتصال والخريطة والمال والأسلحة والسيارات كما هي عند 100%.",
+  "100% world needs a finished-story save in your story points. Add one with Add a save pack below.": "يحتاج عالم 100% إلى حفظ قصة مكتملة ضمن نقاط القصة. أضف واحدًا عبر «إضافة حزمة حفظ» أدناه.",
 } satisfies Record<string, string>

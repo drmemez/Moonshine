@@ -2214,4 +2214,7 @@ export default {
   "Story repairs": "剧情修复",
   "Add a save pack (.zip, .rar or .7z)…": "添加存档包（.zip、.rar 或 .7z）…",
   "Save pack": "存档包",
+  "Start in the 100% world (beta)": "在 100% 世界中开始（测试版）",
+  "100% world: the save starts from your finished-story save with the story set back to your mission. Safehouses, phone apps, contacts, the map, money, guns and cars stay the way they are at 100%.": "100% 世界：存档从你通关后的存档开始，只把剧情退回到你选的任务。安全屋、手机应用、联系人、地图、金钱、武器和车辆都保持 100% 时的样子。",
+  "100% world needs a finished-story save in your story points. Add one with Add a save pack below.": "100% 世界需要在剧情点中有一个通关存档。请用下方的“添加存档包”添加。",
 } satisfies Record<string, string>

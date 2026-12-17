@@ -2098,4 +2098,7 @@ export default {
   "Story repairs": "Reparos da história",
   "Add a save pack (.zip, .rar or .7z)…": "Adicionar um pacote de saves (.zip, .rar ou .7z)…",
   "Save pack": "Pacote de saves",
+  "Start in the 100% world (beta)": "Começar no mundo 100% (beta)",
+  "100% world: the save starts from your finished-story save with the story set back to your mission. Safehouses, phone apps, contacts, the map, money, guns and cars stay the way they are at 100%.": "Mundo 100%: o save começa do seu save com a história concluída, com a história voltando para a sua missão. Esconderijos, apps do celular, contatos, o mapa, dinheiro, armas e carros ficam como em 100%.",
+  "100% world needs a finished-story save in your story points. Add one with Add a save pack below.": "O mundo 100% precisa de um save com a história concluída nos seus pontos da história. Adicione um abaixo com Adicionar um pacote de saves.",
 } satisfies Record<string, string>

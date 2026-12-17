@@ -2098,4 +2098,7 @@ export default {
   "Story repairs": "Hikâye onarımları",
   "Add a save pack (.zip, .rar or .7z)…": "Kayıt paketi ekle (.zip, .rar veya .7z)…",
   "Save pack": "Kayıt paketi",
+  "Start in the 100% world (beta)": "%100 dünyada başla (beta)",
+  "100% world: the save starts from your finished-story save with the story set back to your mission. Safehouses, phone apps, contacts, the map, money, guns and cars stay the way they are at 100%.": "%100 dünya: kayıt, hikâyesi bitmiş kaydından başlar ve hikâye seçtiğin göreve geri alınır. Sığınaklar, telefon uygulamaları, kişiler, harita, para, silahlar ve arabalar %100'deki gibi kalır.",
+  "100% world needs a finished-story save in your story points. Add one with Add a save pack below.": "%100 dünya için hikâye noktalarında hikâyesi bitmiş bir kayıt gerekir. Aşağıdan Kayıt paketi ekle ile ekle.",
 } satisfies Record<string, string>

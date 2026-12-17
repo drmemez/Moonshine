@@ -401,10 +401,17 @@ pub(super) fn new_save(
     name: &str,
     mission: &str,
     sides: bool,
+    full_world: bool,
 ) -> Result<Vec<super::profiles::Profile>> {
     let keys = keys::load(data_dir)?.context("Get the save key first (Saves → Edit a save).")?;
     let story = crate::story::load(game)?;
-    let (head, jsav) = story_base()?;
+    let (head, jsav) = if full_world {
+        let raw = points::furthest(title, &keys, &story)?;
+        let (jsav, _) = container::decode(&raw, &keys)?;
+        (raw[..container::HDR].to_vec(), jsav)
+    } else {
+        story_base()?
+    };
     let header = container::parse_header(&head)?;
     let at = story.position(&jsav)?;
     let (jsav, save_title, percent) = if !sides && at.up_next.iter().any(|id| id == mission) {
@@ -580,7 +587,7 @@ mod tests {
         eprintln!("{:?}", line.points.iter().map(|p| (&p.title, p.chapter, &p.up_next)).collect::<Vec<_>>());
 
         let start = view.missions.iter().find(|m| m.chapter == 3 && !m.optional).unwrap().id.clone();
-        let made = new_save(data, &title, &game, "Chapter 3 run", &start, true).unwrap();
+        let made = new_save(data, &title, &game, "Chapter 3 run", &start, true, false).unwrap();
         let made = serde_json::to_value(&made).unwrap();
         let profile = made.as_array().unwrap().iter().find(|p| p["name"] == "Chapter 3 run").unwrap().clone();
         assert_eq!(profile["slots"], 1);
@@ -596,6 +603,40 @@ mod tests {
         read(data, &title, &saves[0].id).unwrap();
         super::super::profiles::switch(&title, "main").unwrap();
         assert_eq!(list(&title).unwrap().len(), before.len());
+    }
+
+    /// MOONSHINE_SAVE_KEY, MOONSHINE_GAME_DIR and MOONSHINE_PACK (a finished-story
+    /// save pack): a 100% world save at every main mission.
+    #[test]
+    #[ignore]
+    fn new_saves_in_the_full_world() {
+        let game = PathBuf::from(std::env::var("MOONSHINE_GAME_DIR").unwrap());
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path();
+        let title = data.join(TITLE);
+        fs::create_dir_all(&title).unwrap();
+        let k = keys::parse(&fs::read(std::env::var("MOONSHINE_SAVE_KEY").unwrap()).unwrap()).unwrap();
+        keys::store(data, &k).unwrap();
+        assert!(new_save(data, &title, &game, "Too early", "nothing", false, true).is_err());
+        points::import(&title, Path::new(&std::env::var("MOONSHINE_PACK").unwrap())).unwrap();
+        let story = crate::story::load(&game).unwrap();
+        let mut seen = std::collections::HashSet::new();
+        for (i, m) in story.missions().iter().filter(|m| !m.optional).enumerate() {
+            let name = format!("Full {i}");
+            let made = serde_json::to_value(new_save(data, &title, &game, &name, &m.id, false, true).unwrap()).unwrap();
+            let id = made.as_array().unwrap().iter().find(|p| p["name"] == name.as_str()).unwrap()["id"].as_str().unwrap().to_owned();
+            super::super::profiles::switch(&title, &id).unwrap();
+            let saves = list(&title).unwrap();
+            assert_eq!(saves.len(), 1);
+            let at = story_view(data, &title, &game, &saves[0].id).unwrap();
+            assert!(at.position.up_next.contains(&m.id), "{}: {:?}", m.title, at.position.up_next);
+            assert_eq!(at.position.chapter, m.chapter, "{}", m.title);
+            assert!(saves[0].header.percent.unwrap_or(0.0) <= 100.0);
+            if seen.insert(m.chapter) {
+                read(data, &title, &saves[0].id).unwrap();
+                eprintln!("{}: {} {:?}% chapter {}", m.title, saves[0].header.title, saves[0].header.percent, at.position.chapter);
+            }
+        }
     }
 
     /// MOONSHINE_SAVE_KEY and MOONSHINE_GAME_DIR: new saves in a data folder
@@ -617,7 +658,7 @@ mod tests {
             let first = story.missions().iter().find(|m| m.chapter == chapter && !m.optional).unwrap();
             for sides in [false, true] {
                 let name = format!("Chapter {chapter} {sides}");
-                let made = serde_json::to_value(new_save(data, &title, &game, &name, &first.id, sides).unwrap()).unwrap();
+                let made = serde_json::to_value(new_save(data, &title, &game, &name, &first.id, sides, false).unwrap()).unwrap();
                 let id = made.as_array().unwrap().iter().find(|p| p["name"] == name.as_str()).unwrap()["id"].as_str().unwrap().to_owned();
                 super::super::profiles::switch(&title, &id).unwrap();
                 let saves = list(&title).unwrap();
