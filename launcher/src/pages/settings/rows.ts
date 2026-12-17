@@ -188,6 +188,16 @@ function fields(keys: string[]): string {
   return `<div class="flat-rows">${keys.map(renderFieldByKey).join('')}</div>`
 }
 
+// Splits a tab into titled groups; keys left out of every group still show, last.
+function groups(keys: string[], parts: [string, string[]][]): string {
+  const placed = new Set(parts.flatMap(([, list]) => list))
+  const rest = keys.filter(key => !placed.has(key))
+  return parts.map(([label, list]) => {
+    const shown = list.filter(key => keys.includes(key))
+    return shown.length ? group(label, fields(shown)) : ''
+  }).join('') + (rest.length ? group('More', fields(rest)) : '')
+}
+
 function group(label: string, contents: string): string {
   return `<div class="adv-section"><h3 class="adv-section-title">${tx(label)}</h3>${contents}</div>`
 }
@@ -196,8 +206,31 @@ export function renderSection(section: Section, filtering: boolean): string {
   switch (section.id) {
     case 'performance':
       return performanceGroups.map(({ label, keys }) => group(label, fields(keys))).join('')
+    case 'graphics':
+      return groups(section.keys, [
+        ['Screen', ['console', 'display_mode', 'resolution', 'ultrawide', 'gamma']],
+        ['HDR', ['hdr', 'hdr_peak_brightness', 'hdr_black_level', 'hdr_brightness', 'hdr_paper_white']],
+      ])
     case 'upscaling':
-      return (filtering ? '' : renderUpscalingPreset() + renderLabPreset() + renderDlssRuntimeCallouts()) + fields(section.keys)
+      return (filtering ? '' : renderDlssRuntimeCallouts() + group('One-click setups',
+        `<p class="setting-desc group-desc">${tx('Each button sets several rows below at once. Nothing else changes, and you can adjust any row afterwards.')}</p>` +
+        renderUpscalingPreset() + renderLabPreset())) +
+        groups(section.keys, [
+          ['Upscaling', ['upscaler', 'upscaler_mode', 'upscaler_sharpening']],
+          ['NVIDIA extras', ['ray_reconstruction', 'neural_rendering', 'neural_rendering_scale']],
+          ['Frame generation', ['frame_generation', 'frame_generator', 'useMfgUnlocker']],
+          ['Frame warp', ['frame_warp', 'frame_warp_reach']],
+        ])
+    case 'quality':
+      return groups(section.keys, [
+        ['Detail', ['texture_detail', 'anisotropy', 'draw_scale']],
+        ['City population', ['crowd_density', 'traffic_density']],
+      ])
+    case 'effects':
+      return groups(section.keys, [
+        ['Screen effects', ['motion_blur', 'depth_of_field', 'vignette', 'aim_vignette', 'dark_edges', 'heat_haze']],
+        ['Camera', ['first_person', 'first_person_fov']],
+      ])
     case 'controller':
       return (filtering ? '' : renderControllers()) + fields(section.keys)
     case 'keybinds':

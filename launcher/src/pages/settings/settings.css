@@ -177,3 +177,35 @@ html[dir="rtl"] #pane .settings-tools .search-wrap kbd { direction: inherit; }
   .settings-layout { grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
   .settings-sections button { padding-inline: 5px; }
 }
+
+/* Titled groups read as separate cards so long tabs scan in chunks. */
+.settings-group .adv-section {
+  padding: 2px 16px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+}
+.settings-group .adv-section + .adv-section { margin-block-start: 14px; }
+.settings-group .adv-section-title {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13.5px;
+  color: var(--fg);
+  padding: 12px 0 10px;
+}
+.settings-group .group-desc { margin: 10px 0 4px; }
+.settings-group .adv-section .upscaling-preset { padding-block: 10px; border-block-start: 1px solid var(--line); }
+.settings-group .adv-section .upscaling-preset:first-of-type { border-block-start: 0; }
+
+.kb-prompt-note { margin-block: 4px 2px; }
+.kb-list-dialog { max-inline-size: min(720px, 92vw); }
+.kb-list { display: grid; gap: 14px; max-block-size: 62vh; overflow: auto; padding-inline-end: 6px; }
+.kb-list h3 { margin: 0 0 6px; font-size: 13px; }
+.kb-list table { inline-size: 100%; border-collapse: collapse; font-size: 13px; }
+.kb-list tr { border-block-end: 1px solid var(--line); }
+.kb-list th { text-align: start; font-weight: 500; padding: 6px 10px 6px 0; }
+.kb-list th small { display: block; font-weight: 400; font-size: 11px; color: var(--fg-muted); }
+.kb-list td { padding: 6px 0; text-align: end; }
+.kb-list kbd { font: 600 12px/1 var(--font-sans); padding: 3px 6px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); }
+.kb-list .kb-unbound, .kb-list .kb-clash { font-size: 12px; color: var(--fg-muted); }
+.kb-list tr.clash .kb-clash { color: var(--warn, #e8b14b); }
