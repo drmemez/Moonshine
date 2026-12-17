@@ -8,6 +8,26 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-17
+
+### Changed
+
+- While a save editor change or a story move is waiting, the Apply bar floats over the
+  bottom-left of the window, so Apply to save is in reach wherever the page is scrolled.
+
+### Fixed
+
+- A new install now starts with motion blur, depth of field and both vignettes off even when
+  Play or a graphics mode writes the game's settings first. Before, only reading them did.
+
+### Notes
+
+- Story moves set the story's own progress, the tasks, who is playable and the load-in spot.
+  What the game's mission scripts set as they play (phone apps and contacts, which safehouse
+  is yours, some mission set-up) is not rebuilt, so a moved save can differ from a real save at
+  that point and a mission can fail to start. Saves the game wrote itself, such as autosaves
+  kept in Backups, are the reliable way to start at a mission.
+
 ## [2.0.0] - 2026-12-17
 
 ### Changed
