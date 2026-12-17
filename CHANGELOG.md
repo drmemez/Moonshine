@@ -8,6 +8,42 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-17
+
+### Added
+
+- New saves from nothing: A new save on Saves works on a fresh install where the game has never
+  saved. Moonshine builds the save from a story save it carries, sets the story to the mission
+  or chapter you pick, puts it in its own profile and switches to that profile, so it can be
+  edited or loaded right away. It needs the save key.
+- All values in the save editor: every value in a story save, by section, with search by name
+  or by a number you can see in the game. Change any of them and save; each value keeps its
+  kind and the game's number format, the rest of the save is left byte for byte, and the save
+  is backed up first.
+
+### Changed
+
+- Options, runtimes and checks no longer carry Experimental or Untested tags, and the save
+  editor's stats lose their console test notes.
+
+### Fixed
+
+- Skipping a mission passes every part of it; skipping the prologue left its second part
+  running.
+- A save at the very start of the story shows 0% instead of -0%.
+
+### Notes
+
+- A new save made from nothing starts with the money, weapons, clothes and spawn point of the
+  save Moonshine carries, from early in chapter one. Only the story is set to the mission you
+  pick; use the save editor for the rest.
+- Moving or skipping the story does not hand out the rewards of the missions it passes.
+- All values shows keys as the game stores them, mostly as hashes; only the stats, story flow,
+  story tags and completion sections have names. Values the game does not expect can stop a
+  save from loading, so restore from Backups if one does.
+- Saves made from nothing, moved stories, skips and edits from All values have been checked on
+  copies of saves by reading them back; they have not yet been loaded in the game.
+
 ## [1.0.4] - 2026-12-17
 
 ### Added
@@ -322,7 +358,8 @@ First Moonshine release, forked from VODKA 0.7.6.
 
 - Upstream's donation, chat and mirror links, and its update checks.
 
-[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.4...HEAD
+[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.5...HEAD
+[1.0.5]: https://github.com/drmemez/Moonshine/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/drmemez/Moonshine/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/drmemez/Moonshine/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/drmemez/Moonshine/compare/v1.0.1...v1.0.2
