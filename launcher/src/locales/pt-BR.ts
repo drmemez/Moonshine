@@ -2062,4 +2062,6 @@ export default {
   "Nothing changes in {0} until you press Apply to save.": "Nada muda em {0} até você clicar em Aplicar ao save.",
   "{0} changes not saved yet": "{0} alterações ainda não salvas",
   "Everything is ready to unlock. Press Apply to save to write it to the save.": "Tudo pronto para desbloquear. Clique em Aplicar ao save para gravar no save.",
+  "You load in where {0} starts.": "Você aparece onde {0} começa.",
+  "You load in where that part of the story starts.": "Você aparece onde essa parte da história começa.",
 } satisfies Record<string, string>

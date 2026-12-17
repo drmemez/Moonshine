@@ -2141,4 +2141,6 @@ export default {
   "Nothing changes in {0} until you press Apply to save.": "「セーブに適用」を押すまで {0} は変更されません。",
   "{0} changes not saved yet": "未保存の変更 {0} 件",
   "Everything is ready to unlock. Press Apply to save to write it to the save.": "すべてアンロックする準備ができました。「セーブに適用」を押すとセーブに書き込まれます。",
+  "You load in where {0} starts.": "{0} の開始地点から始まります。",
+  "You load in where that part of the story starts.": "ストーリーのその部分が始まる場所から始まります。",
 } satisfies Record<string, string>

@@ -2232,4 +2232,6 @@ export default {
   "Nothing changes in {0} until you press Apply to save.": "{0} не изменится, пока вы не нажмёте «Применить к сохранению».",
   "{0} changes not saved yet": "Не сохранено изменений: {0}",
   "Everything is ready to unlock. Press Apply to save to write it to the save.": "Всё готово к разблокировке. Нажмите «Применить к сохранению», чтобы записать это в сохранение.",
+  "You load in where {0} starts.": "Вы появитесь там, где начинается «{0}».",
+  "You load in where that part of the story starts.": "Вы появитесь там, где начинается эта часть сюжета.",
 } satisfies Record<string, string>

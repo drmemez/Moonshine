@@ -23,6 +23,9 @@ use text::Text;
 const STORY: &str = "pack/story000/story000.rpf";
 const SCRIPT: &str = "pack/story000/story000_script.rpf";
 const DATA: &str = "data.rpf";
+/// The table of where each mission and activity starts in the world.
+const STARTS_ARCHIVE: u64 = 0x2d62_fc3c_0ed1_c8f0;
+const STARTS: u64 = 0x24d8_a811_d6e1_dab7;
 const FLOW_ARCHIVE: u64 = 0x98b2_64c8_80a6_3667;
 const FLOW_GRAPH: u64 = 0xa47f_f4c9_87bc_8103;
 const FLOW_ROOT: u32 = 0xbddc_5950;
@@ -96,6 +99,8 @@ pub struct Story {
     missions: Vec<Mission>,
     chapter_tags: Vec<(u32, u32)>,
     chapter_done: Vec<(u32, u32)>,
+    /// Content name -> where it starts in the world.
+    starts: HashMap<u32, [f32; 3]>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -116,6 +121,8 @@ pub enum Move {
 
 pub struct Moved {
     pub jsav: Vec<u8>,
+    /// The mission whose start the player now loads in at.
+    pub placed_at: Option<String>,
     pub title: String,
     pub percent: f32,
     pub passed: Vec<String>,
@@ -146,6 +153,32 @@ fn nested(c: &Ciphers, game: &Path, archive: &str, chain: u64, file: u64) -> Res
         .with_context(|| format!("Reading the story data in {archive}"))
 }
 
+/// Where each mission and activity starts in the world, from the game's table
+/// of them: 16-byte aligned records holding the content's name twice, its
+/// kind, and its start as three floats 32 bytes in.
+fn read_starts(raw: &[u8], g: &Graph) -> HashMap<u32, [f32; 3]> {
+    let kinds: HashMap<u32, u32> = g.content.values().map(|c| (c.name, c.kind)).collect();
+    let word = |at: usize| u32::from_le_bytes(raw[at..at + 4].try_into().unwrap());
+    let float = |at: usize| f32::from_le_bytes(raw[at..at + 4].try_into().unwrap());
+    let mut out = HashMap::new();
+    for at in (0..raw.len().saturating_sub(48)).step_by(16) {
+        let name = word(at);
+        if word(at + 8) != name || kinds.get(&name) != Some(&word(at + 12)) {
+            continue;
+        }
+        let p = [float(at + 32), float(at + 36), float(at + 40)];
+        let on_map = p.iter().all(|v| v.is_finite())
+            && p[0].abs() < 20_000.0
+            && p[1].abs() < 20_000.0
+            && (-200.0..2_000.0).contains(&p[2])
+            && (p[0], p[1]) != (0.0, 0.0);
+        if on_map {
+            out.entry(name).or_insert(p);
+        }
+    }
+    out
+}
+
 impl Story {
     fn read(game: &Path) -> Result<Self> {
         let exe = Exe::open(&gamedata::exe_path(game)).context("Reading the game executable")?;
@@ -156,7 +189,10 @@ impl Story {
         let db = nested(&ciphers, game, SCRIPT, CONTENT_ARCHIVE, CONTENT_DB)?;
         let graph = Graph::build(&root, &db)?;
         let text = Text::parse(&nested(&ciphers, game, DATA, TEXT_ARCHIVE, TEXT_FILE)?)?;
-        Self::from_parts(graph, text)
+        let starts = nested(&ciphers, game, STORY, STARTS_ARCHIVE, STARTS).map(|raw| read_starts(&raw, &graph)).unwrap_or_default();
+        let mut story = Self::from_parts(graph, text)?;
+        story.starts = starts;
+        Ok(story)
     }
 
     fn from_parts(graph: Graph, text: Text) -> Result<Self> {
@@ -164,7 +200,7 @@ impl Story {
             (1..=9).map(|n| (joaat(format!("flowchapter{n}").as_bytes()), n)).collect();
         let chapter_done: Vec<(u32, u32)> =
             (1..=9).map(|n| (joaat(format!("flowchapter{n}complete").as_bytes()), n)).collect();
-        let mut story = Self { graph, text, missions: Vec::new(), chapter_tags, chapter_done };
+        let mut story = Self { graph, text, missions: Vec::new(), chapter_tags, chapter_done, starts: HashMap::new() };
         story.missions = story.catalog()?;
         ensure!(!story.missions.is_empty(), "No story missions were found in the game files.");
         Ok(story)
@@ -244,6 +280,27 @@ impl Story {
 
     fn mission_of(&self, x: u32) -> Option<&Mission> {
         self.missions.iter().find(|m| m.nodes.contains(&x))
+    }
+
+    fn start_of(&self, m: &Mission) -> Option<[f32; 3]> {
+        self.names(m).iter().find_map(|n| self.starts.get(n).copied())
+    }
+
+    /// Where to load the player in for `m`: its own start, else the nearest
+    /// mission of its chapter that has one, earlier ones first. The prologue
+    /// is left alone: it starts from a new game, which places the player.
+    fn place_for(&self, m: &Mission) -> Option<(String, [f32; 3])> {
+        if m.chapter == 0 {
+            return None;
+        }
+        let at = self.index(&m.id);
+        let chapter: Vec<&Mission> = self.missions.iter().filter(|x| x.chapter == m.chapter).collect();
+        let here = chapter.iter().position(|x| x.id == m.id)?;
+        std::iter::once(chapter[here])
+            .chain(chapter[..here].iter().rev().copied())
+            .chain(chapter[here + 1..].iter().copied())
+            .filter(|x| self.index(&x.id) == at || !x.optional)
+            .find_map(|x| Some((x.title.clone(), self.start_of(x)?)))
     }
 
     fn names(&self, m: &Mission) -> Vec<u32> {
@@ -464,8 +521,28 @@ impl Story {
         if how == Move::To {
             ensure!(position.up_next.contains(&m.id), "The story stopped before {}.", m.title);
         }
+        let place = match how {
+            Move::To => self.place_for(&m),
+            Move::Skip => {
+                let next = position
+                    .up_next
+                    .iter()
+                    .filter_map(|id| self.missions.iter().find(|x| &x.id == id))
+                    .filter(|x| !x.optional)
+                    .chain(self.missions[(self.index(&m.id) + 1).min(self.missions.len())..].iter().filter(|x| !x.optional));
+                next.filter_map(|x| self.place_for(x)).next()
+            }
+        };
+        let mut placed_at = None;
+        if let Some((at, p)) = place {
+            if save.set_position(p)? {
+                save.repad();
+                placed_at = Some(at);
+            }
+        }
         Ok(Moved {
             jsav: save.into_bytes(),
+            placed_at,
             title: format!("{prefix}{name}"),
             percent: new_percent,
             passed,
@@ -534,6 +611,10 @@ mod tests {
         readable(&moved.jsav);
         let again = story.position(&moved.jsav).unwrap();
         assert!(again.up_next.contains(&coffee.id));
+        assert_eq!(moved.placed_at.as_deref(), Some("Coffee Break"));
+        let at = Jsav::parse(moved.jsav.clone()).unwrap().position().unwrap().unwrap();
+        let want = story.start_of(coffee).unwrap();
+        assert!((0..3).all(|i| (at[i] - want[i]).abs() < 0.001), "{at:?} vs {want:?}");
         let (flow, _) = Jsav::parse(moved.jsav.clone()).unwrap().flow().unwrap();
         let open: Vec<u32> = flow
             .active
@@ -584,4 +665,3 @@ mod tests {
         }
     }
 }
-

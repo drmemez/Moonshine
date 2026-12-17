@@ -2062,4 +2062,6 @@ export default {
   "Nothing changes in {0} until you press Apply to save.": "لن يتغير شيء في {0} حتى تضغط تطبيق على الحفظ.",
   "{0} changes not saved yet": "{0} تغييرات لم تُحفظ بعد",
   "Everything is ready to unlock. Press Apply to save to write it to the save.": "كل شيء جاهز للفتح. اضغط تطبيق على الحفظ لكتابته في الحفظ.",
+  "You load in where {0} starts.": "ستظهر حيث تبدأ {0}.",
+  "You load in where that part of the story starts.": "ستظهر حيث يبدأ هذا الجزء من القصة.",
 } satisfies Record<string, string>

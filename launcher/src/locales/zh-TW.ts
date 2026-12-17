@@ -2218,4 +2218,6 @@ export default {
   "Nothing changes in {0} until you press Apply to save.": "在你按「套用到存檔」之前，{0} 不會有任何變更。",
   "{0} changes not saved yet": "{0} 項變更尚未儲存",
   "Everything is ready to unlock. Press Apply to save to write it to the save.": "已準備好全部解鎖。按「套用到存檔」將其寫入存檔。",
+  "You load in where {0} starts.": "你會在 {0} 的起點出現。",
+  "You load in where that part of the story starts.": "你會在這段劇情開始的地方出現。",
 } satisfies Record<string, string>

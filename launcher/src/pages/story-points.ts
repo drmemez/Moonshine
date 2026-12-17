@@ -385,6 +385,7 @@ async function moveStory(missionId: string, skip: boolean): Promise<void> {
       ? tx('{0} comes before where this save ({1}) is, so the story is played again from a new game up to it. Missions after it are no longer done.', mission.title, slot)
       : tx('The missions between where this save ({1}) is and {0} count as passed, and {0} becomes the next mission.', mission.title, slot)}</p>
     ${sides ? `<p>${tx('Side missions before it are passed too, where the story allows it.')}</p>` : ''}
+    <p>${tx('You load in where that part of the story starts.')}</p>
     <p>${tx('Money, weapons and other rewards from passed missions are not added. Your saves are backed up first, so you can undo this from Backups.')}</p>
     <p>${tx('Load the save from the game menu after this.')}</p>`
   if (!await confirmAction(heading, body, t('Apply to save'))) return
@@ -394,8 +395,9 @@ async function moveStory(missionId: string, skip: boolean): Promise<void> {
   const said = next.length
     ? t('{0} is now at {1} ({2}). Up next: {3}.', slot, chapterName(moved.position.chapter), percentText(moved.percent), next.join(', '))
     : t('{0} is now at {1} ({2}).', slot, chapterName(moved.position.chapter), percentText(moved.percent))
-  setNotice(said)
-  if (story) { story.chapter = moved.position.chapter; story.pending = undefined; story.done = said }
+  const where = moved.placedAt ? ` ${t('You load in where {0} starts.', moved.placedAt)}` : ''
+  setNotice(said + where)
+  if (story) { story.chapter = moved.position.chapter; story.pending = undefined; story.done = said + where }
   await import('./save-editor').then(m => m.refreshStorySaves())
   await refreshStoryPoints()
 }

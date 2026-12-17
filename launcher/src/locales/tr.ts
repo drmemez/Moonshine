@@ -2062,4 +2062,6 @@ export default {
   "Nothing changes in {0} until you press Apply to save.": "Kayda uygula'ya basana kadar {0} değişmez.",
   "{0} changes not saved yet": "Henüz kaydedilmemiş {0} değişiklik",
   "Everything is ready to unlock. Press Apply to save to write it to the save.": "Her şey kilit açmaya hazır. Kayda yazmak için Kayda uygula'ya bas.",
+  "You load in where {0} starts.": "{0} görevinin başladığı yerde başlarsın.",
+  "You load in where that part of the story starts.": "Hikâyenin o bölümünün başladığı yerde başlarsın.",
 } satisfies Record<string, string>

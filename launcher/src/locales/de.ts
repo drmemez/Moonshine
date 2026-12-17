@@ -2062,4 +2062,6 @@ export default {
   "Nothing changes in {0} until you press Apply to save.": "An {0} ändert sich nichts, bis du auf „Im Spielstand übernehmen“ drückst.",
   "{0} changes not saved yet": "{0} Änderungen noch nicht gespeichert",
   "Everything is ready to unlock. Press Apply to save to write it to the save.": "Alles ist zum Freischalten bereit. Drücke „Im Spielstand übernehmen“, um es zu speichern.",
+  "You load in where {0} starts.": "Du startest dort, wo {0} beginnt.",
+  "You load in where that part of the story starts.": "Du startest dort, wo dieser Teil der Geschichte beginnt.",
 } satisfies Record<string, string>

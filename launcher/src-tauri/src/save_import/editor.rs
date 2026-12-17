@@ -345,6 +345,7 @@ pub struct StoryMoved {
     position: crate::story::Position,
     title: String,
     percent: f32,
+    placed_at: Option<String>,
 }
 
 /// Moves a save's story to a mission, or past the one up next, as a new
@@ -375,6 +376,7 @@ pub(super) fn set_story(
         position: moved.position,
         title: moved.title,
         percent: moved.percent,
+        placed_at: moved.placed_at,
     })
 }
 

@@ -2178,4 +2178,6 @@ export default {
   "Nothing changes in {0} until you press Apply to save.": "在你按“应用到存档”之前，{0} 不会有任何改变。",
   "{0} changes not saved yet": "{0} 项更改尚未保存",
   "Everything is ready to unlock. Press Apply to save to write it to the save.": "已准备好全部解锁。按“应用到存档”将其写入存档。",
+  "You load in where {0} starts.": "你会在 {0} 的起点出现。",
+  "You load in where that part of the story starts.": "你会在这段剧情开始的地方出现。",
 } satisfies Record<string, string>

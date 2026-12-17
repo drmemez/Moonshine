@@ -2194,4 +2194,6 @@ export default {
   "Nothing changes in {0} until you press Apply to save.": "저장에 적용을 누르기 전까지 {0}은(는) 바뀌지 않습니다.",
   "{0} changes not saved yet": "아직 저장되지 않은 변경 {0}개",
   "Everything is ready to unlock. Press Apply to save to write it to the save.": "모두 잠금 해제할 준비가 되었습니다. 저장에 적용을 눌러 저장에 기록하세요.",
+  "You load in where {0} starts.": "{0}이(가) 시작되는 곳에서 시작합니다.",
+  "You load in where that part of the story starts.": "스토리의 그 부분이 시작되는 곳에서 시작합니다.",
 } satisfies Record<string, string>

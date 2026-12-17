@@ -33,6 +33,10 @@ const K_FLOATS_GROUP: &str = "$0x0d49085d";
 const K_FLOATS: &str = "$0x450ce2f0";
 /// The stat the game shows as overall completion.
 const PROGRESS_STAT: usize = 1330;
+const PLAYER: u32 = 0xe528_fe31;
+const SPAWN: u32 = 0xec2a_7ce9;
+const K_PED_POS: &str = "$0x0c928991";
+const K_SPAWN_POS: &str = "$0x2118c848";
 const NO_GUID: &str = "00000000-0000-0000-0000-000000000000";
 
 struct Section {
@@ -337,6 +341,36 @@ impl Jsav {
             .map(|(id, t)| format!("{{\"{K_RECORD_ID}\":{{\"$data\":\"0x{id:08x}\"}},\"{K_RECORD_TYPE}\":{t}}}"))
             .collect();
         self.set(COMPLETION, K_RECORDS, format!("[{}]", text.join(",")))
+    }
+
+    /// Where the player loads in: the player's own position and the spawn
+    /// script's last one, which the game keeps within a couple of metres.
+    pub fn position(&self) -> Result<Option<[f32; 3]>> {
+        if !self.sections.iter().any(|s| s.hash == PLAYER) {
+            return Ok(None);
+        }
+        let ped = self.json(PLAYER)?;
+        let Some(p) = find(&ped, K_PED_POS).map(|o| &o[K_PED_POS]) else { return Ok(None) };
+        let axis = |k: &str| p[k].as_f64().map(|v| v as f32);
+        Ok(match (axis("$x"), axis("$y"), axis("$z")) {
+            (Some(x), Some(y), Some(z)) if (x, y, z) != (0.0, 0.0, 0.0) => Some([x, y, z]),
+            _ => None,
+        })
+    }
+
+    /// Moves where the player loads in. False, with nothing written, for a
+    /// save that has no player yet (both copies are needed).
+    pub fn set_position(&mut self, at: [f32; 3]) -> Result<bool> {
+        if self.position()?.is_none() || !self.sections.iter().any(|s| s.hash == SPAWN) {
+            return Ok(false);
+        }
+        if span(self.section(PLAYER)?, K_PED_POS).is_err() || span(self.section(SPAWN)?, K_SPAWN_POS).is_err() {
+            return Ok(false);
+        }
+        let text = format!("{{\"$x\":{:.6},\"$y\":{:.6},\"$z\":{:.6}}}", at[0], at[1], at[2]);
+        self.set(PLAYER, K_PED_POS, text.clone())?;
+        self.set(SPAWN, K_SPAWN_POS, text)?;
+        Ok(true)
     }
 
     /// Sets the overall completion stat when it holds `old` (the save's own

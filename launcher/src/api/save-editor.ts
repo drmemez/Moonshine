@@ -155,6 +155,8 @@ export interface StoryMoved {
   position: StoryPosition
   title: string
   percent: number
+  /** The mission whose start the player now loads in at. */
+  placedAt: string | null
 }
 
 /** Where one save is in the story, with every mission of the game in play order. */
