@@ -128,14 +128,8 @@ def _map(b):
     import radio
     import newsapp
     import phonecontacts
-    import teleport
     out = {'fog': _safe(fog.read, b), 'radio': _safe(radio.read, b), 'news': _safe(newsapp.read, b),
            'contacts': _safe(phonecontacts.read, b)}
-    t = _safe(teleport.read, b)
-    if isinstance(t, dict) and 'spots' in t:
-        t = {'spots': [{k: s.get(k) for k in ('id', 'area', 'label', 'what')} for s in t['spots']],
-             'area': t.get('area'), 'nearest': (t.get('nearest') or {}).get('label'), 'problem': t.get('problem')}
-    out['teleport'] = t
     f = out['fog']
     if isinstance(f, dict):
         out['fog'] = {k: f.get(k) for k in ('revealed', 'known', 'total', 'namedRegions', 'problem', 'regions', 'visited')

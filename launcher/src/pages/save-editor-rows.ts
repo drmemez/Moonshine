@@ -26,12 +26,10 @@ export type RowCategory = {
   key: string
   group: string
   help?: string
-  /** Picking a row drops the category's other picks (one teleport spot, one profile). */
+  /** Picking a row drops the category's other picks (one hairstyle, one profile). */
   single?: boolean
   /** Each row saves as its own change, so one the game refuses doesn't hold back the rest. */
   separate?: boolean
-  /** At most this many picks (free outfit slots). */
-  limit?: number
   rows: RowItem[]
 }
 
@@ -67,7 +65,6 @@ const CAT_NAMES: Record<string, () => string> = {
   'look-grillz': () => t('Looks: grillz'),
   'look-tattoo': () => t('Looks: tattoos'),
   outfits: () => t('Saved outfits'),
-  looks: () => t('Custom outfits'),
   profile: () => t('Criminal profile'),
   'standout-guns': () => t('Standout weapons'),
   'wardrobe-tools': () => t('Wardrobe tools'),
@@ -84,7 +81,6 @@ const CAT_NAMES: Record<string, () => string> = {
   finish: () => t('Paint finish for every car'),
   world: () => t('World & map'),
   contacts: () => t('Phone contacts'),
-  teleport: () => t('Teleport'),
   collectibles: () => t('Collectibles & 100%'),
   challenges: () => t('Challenges'),
   activities: () => t('Activities'),
@@ -181,10 +177,10 @@ function matches(cat: RowCategory, row: RowItem, q: string): boolean {
   return !q || row.label.toLowerCase().includes(q) || !!row.help?.toLowerCase().includes(q) || catName(cat, true).toLowerCase().includes(q)
 }
 
-function rowHtml(cat: RowCategory, row: RowItem, pick: number | true | undefined, blocked: string, full: boolean): string {
+function rowHtml(cat: RowCategory, row: RowItem, pick: number | true | undefined, blocked: string): string {
   const id = `${esc(cat.key)}" data-row="${esc(row.id)}`
   const picked = pick !== undefined
-  const disabled = row.locked || (full && !picked) ? ' disabled' : blocked
+  const disabled = row.locked ? ' disabled' : blocked
   const toggle = row.kind === 'toggle'
     ? `<button type="button" class="btn sm ${picked ? 'primary' : 'ghost'} se-pick" data-se="row-pick" data-cat="${id}" aria-pressed="${picked}"${row.done && !picked ? ' title="' + tx('Already done in this save') + '"' : ''}${disabled}>${picked ? tx('Selected') : row.done ? tx('Done') : tx('Select')}</button>`
     : `<button type="button" class="btn sm ${picked ? 'primary' : 'ghost'} se-pick" data-se="row-pick" data-cat="${id}" aria-pressed="${picked}"${disabled}>${picked ? tx('Selected') : tx('Select')}</button>`
@@ -208,16 +204,14 @@ function catHtml(cat: RowCategory, rows: RowItem[], st: RowsState, disabled: str
   const picks = st.picks.get(cat.key)
   const open = all || st.open.has(cat.key) || !!st.search
   const list = open ? rows : rows.slice(0, SHOWN)
-  const every = cat.single || cat.limit != null ? [] : cat.rows.filter(r => r.kind === 'toggle' && !r.done && !r.locked)
-  const full = cat.limit != null && (picks?.size ?? 0) >= cat.limit
+  const every = cat.single ? [] : cat.rows.filter(r => r.kind === 'toggle' && !r.done && !r.locked)
   return `<section class="se-rowcat" aria-labelledby="se-rowcat-${esc(cat.key)}">
     <header>
       <h3 id="se-rowcat-${esc(cat.key)}">${esc(catName(cat, true))} <span class="se-count">${cat.rows.length}</span></h3>
       ${every.length > 1 ? `<button type="button" class="btn sm ghost" data-se="row-all" data-cat="${esc(cat.key)}"${disabled}>${every.every(r => picks?.has(r.id)) ? tx('Clear') : tx('Select all')}</button>` : ''}
     </header>
     ${cat.help ? `<p class="se-note">${esc(cat.help)}</p>` : ''}
-    ${full ? `<p class="se-note se-row-locked">${cat.limit ? tx('All {0} free slots are picked.', cat.limit) : tx('No free outfit slots. Clear one under Saved outfits or in the game first.')}</p>` : ''}
-    ${list.map(r => rowHtml(cat, r, picks?.get(r.id), disabled, full)).join('')}
+    ${list.map(r => rowHtml(cat, r, picks?.get(r.id), disabled)).join('')}
     ${rows.length > list.length ? `<button type="button" class="se-more" data-se="row-more" data-cat="${esc(cat.key)}">${tx('Show all {0}', rows.length)}</button>` : ''}
   </section>`
 }
@@ -257,7 +251,6 @@ export function pickRow(cats: RowCategory[], st: RowsState, catKey: string, rowI
   if (!cat || !row || row.locked) return undefined
   const picks = st.picks.get(cat.key) ?? new Map<string, number | true>()
   if (cat.single && !picks.has(row.id)) picks.clear()
-  if (cat.limit != null && !picks.has(row.id) && picks.size >= cat.limit && value !== null) return undefined
   if (value === undefined) {
     if (picks.has(row.id)) picks.delete(row.id)
     else picks.set(row.id, row.kind === 'value' ? clamp(row, row.max ?? row.value ?? 0) : true)
@@ -272,7 +265,7 @@ export function pickRow(cats: RowCategory[], st: RowsState, catKey: string, rowI
 
 export function pickAll(cats: RowCategory[], st: RowsState, catKey: string): RowCategory | undefined {
   const cat = cats.find(c => c.key === catKey)
-  if (!cat || cat.single || cat.limit != null) return undefined
+  if (!cat || cat.single) return undefined
   const every = cat.rows.filter(r => r.kind === 'toggle' && !r.done && !r.locked)
   const picks = st.picks.get(cat.key) ?? new Map<string, number | true>()
   const all = every.every(r => picks.has(r.id))

@@ -19,12 +19,10 @@ in the VODKA builds it is forked from, are kept in
   Select all, and the review lists every pick before anything is written.
 - Per item: money and BuckMe balances; ammo and supplies by type; every weapon, edition,
   finish and standout weapon; skills, levels, bars and armour; every clothing piece, make-up,
-  nail, piercing, grillz and tattoo choice and saved outfit for both characters, plus ready-made
-  custom outfits; hairstyle, hair colour, beard, beard colour, brows and lashes, worn at once as
+  nail, piercing, grillz and tattoo choice and saved outfit for both characters; hairstyle, hair colour, beard, beard colour, brows and lashes, worn at once as
   the barber does it; the criminal profile; every car, bike, standout car, police car, armed vehicle and edition car; every garage and
   home; tracker, bulletproof, upgrades, condition and paint finish for parked cars; time of
-  day, relationship and lock, fog, radio, news and phone contacts; teleport to any save spot
-  or business; map places and regions; each collectible group, stunt group, challenge,
+  day, relationship and lock, fog, radio, news and phone contacts; map places and regions; each collectible group, stunt group, challenge,
   activity, shooting range, robbery line and location, gym, hoop and compendium entry; cheats,
   trophies and awards; and every labelled stat, by combat, crime, wellbeing, money and progress.
 - Items already done in the save show as done. Items the game does not allow yet show why and
@@ -47,6 +45,10 @@ in the VODKA builds it is forked from, are kept in
 - Error messages name the reason for refused changes (full outfit slots, full garage list,
   story not finished, Kenton's missions not played, and so on).
 
+### Removed
+
+- Teleport (where the save loads in) from the save editor's map tab.
+
 ### Notes
 
 - Body paint colour can't be set: where the game keeps it in a save is not known. Paint finish
@@ -55,13 +57,13 @@ in the VODKA builds it is forked from, are kept in
   own. Buying a garage or home in the same review frees spots.
 - WAiNK, underwater finds and playlist posters open once the story is finished; Kenton's
   treasures open after his missions Rivals and Maritime Disputes.
-- Each character has 10 outfit slots, so at most 10 saved or custom outfits fit at once; saved
-  outfits picked in the same review take their slots first.
+- Each character has 10 outfit slots; two saved outfits that use the same slot can't both be
+  kept.
 - A gun keeps at most three editions or finishes; past that the rest are left off.
 - On a full garage list (the game keeps 40 vehicles) the vehicles that don't fit are listed as
   refused; the ones before them are added.
-- Standout weapons and teleport need a save with a character in the world; a free-roam save
-  made right after a mission may not have one.
+- Standout weapons need a save with a character in the world; a free-roam save made right after
+  a mission may not have one.
 - Every category was applied in full to copies of two story saves and read back. None of the
   edited saves have been loaded in the game yet.
 

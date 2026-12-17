@@ -234,7 +234,6 @@ function errorText(code: string): string {
     case 'model_held_back': return t('That vehicle is held back because it breaks saves.')
     case 'standout_character': return t('This save has no character in the world, so standout weapons can\'t be added to it.')
     case 'no_vest': return t('Add body armour under Tools first.')
-    case 'teleport_no_player': return t('This save has no character in the world to move.')
     default: return code
   }
 }
@@ -574,23 +573,10 @@ function sectionGarage(s: SaveSummary, ed: EditorState): string {
 function sectionMap(s: SaveSummary, ed: EditorState): string {
   const map = s.map ?? {}
   const world = s.world ?? {}
-  const tp = map.teleport ?? {}
-  const spots: any[] = tp.spots ?? []
-  const areas = [...new Set(spots.map(x => x.area))]
   const contacts = map.contacts ?? {}
   const clock = world.clock ?? {}
-  const queuedSpot = (ed.pending.get('teleport')?.edits.world as any)?.teleport?.spot
-  return `<p class="se-lead">${tx('Reveal the map, unlock the radio, add phone contacts, set the time of day, or move where you load in.')}</p>
+  return `<p class="se-lead">${tx('Reveal the map, unlock the radio, add phone contacts or set the time of day.')}</p>
     ${planButtons(ed, 'map')}
-    <div class="se-card">
-      <h3>${tx('Where you load in')}</h3>
-      ${tp.problem ? `<p class="se-note warn">${esc(tp.problem)}</p>` : `<p class="se-note">${tx('Now near {0}, {1}.', tp.nearest ?? '—', tp.area ?? '—')}</p>`}
-      <label class="se-field"><span class="se-field-label">${tx('Load in at')}</span>
-        <select data-se-select="teleport">
-          <option value="">${tx('Keep where I am')}</option>
-          ${areas.map(a => `<optgroup label="${esc(a)}">${spots.filter(x => x.area === a).map(x => `<option value="${esc(x.id)}"${x.id === queuedSpot ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</optgroup>`).join('')}
-        </select></label>
-    </div>
     <div class="se-card">
       <h3>${tx('Time of day')}</h3>
       <div class="se-fields">
@@ -1252,9 +1238,6 @@ export function onSaveEditorInput(target: HTMLInputElement | HTMLSelectElement, 
     ed[data.seOption] = input.checked
     void replan()
     return
-  } else if (data.seSelect === 'teleport') {
-    if (target.value) ed.pending.set('teleport', { label: t('Load in at {0}', (target as HTMLSelectElement).selectedOptions[0]?.textContent ?? ''), edits: { world: { teleport: { spot: target.value } } } })
-    else ed.pending.delete('teleport')
   } else if (data.seSelect?.startsWith('profile:')) {
     const who = data.who!
     const profile = (ed.summary?.player?.profiles ?? []).find((p: any) => p.key === target.value)

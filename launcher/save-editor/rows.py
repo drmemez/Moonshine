@@ -24,15 +24,12 @@ def _value(id, label, edits, value, lo, hi, presets=None, decimals=False, help=N
                 help=help)
 
 
-def _cat(key, group, rows, help=None, single=False, separate=False, limit=None):
+def _cat(key, group, rows, help=None, single=False, separate=False):
     """single: picking a row drops the category's other picks. separate: its rows don't merge into one edit (their
-    options differ, or one refused must not hold back the rest), so the bridge applies them one after another.
-    limit: at most this many picks (free outfit slots)."""
+    options differ, or one refused must not hold back the rest), so the bridge applies them one after another."""
     if not rows:
         return None
     c = {'key': key, 'group': group, 'rows': rows}
-    if limit is not None:
-        c['limit'] = limit
     if help:
         c['help'] = help
     if single:
@@ -282,7 +279,6 @@ def barber_cats(b):
 
 def outfit_cats(b):
     import outfits
-    import looks
     o = outfits.read(b)
     out = []
     for c in o['characters']:
@@ -294,11 +290,6 @@ def outfit_cats(b):
         out.append(_cat('outfits-' + who, NAMES[who], rows,
                         'Ready-made outfits saved to %s\'s wardrobe. Each one has its own place among the 10 outfit '
                         'slots, so two that share a place can\'t both be kept (%s free now).' % (NAMES[who], c.get('free'))))
-        rows = [_row(x['id'], x['title'], {'outfitEditor': {who: {'slots': {'free:' + x['id']: x['target']}}}})
-                for x in looks.LOOKS.get(who, [])]
-        out.append(_cat('looks-' + who, NAMES[who], rows,
-                        'Outfits put together from the game\'s own pieces, each saved into a free outfit slot. '
-                        '%s has %s free now.' % (NAMES[who], c.get('free') or 0), limit=c.get('free') or 0))
     return [c for c in out if c]
 
 
@@ -702,7 +693,6 @@ def world_cats(b):
     import radio
     import newsapp
     import phonecontacts
-    import teleport
     out = []
     rows = []
     wd = world.read(b)
@@ -741,13 +731,6 @@ def world_cats(b):
                     + [_row('back-' + x['id'], '%s (restore)' % x.get('name', x['id']), {'world': {'contacts': {'restore': [x['id']]}}})
                        for x in c.get('restore') or []],
                     'Contacts the phones are missing.'))
-
-    t = teleport.read(b)
-    if not t.get('problem') and t.get('spots'):
-        out.append(_cat('teleport', 'Map & world', [
-            _row(s['id'], s['label'], {'world': {'teleport': {'spot': s['id']}}}, help=s.get('area'))
-            for s in t['spots']],
-            'Moves %s to this spot when the save loads. Pick one.' % NAMES.get(t.get('character'), 'the player'), single=True))
     return [c for c in out if c]
 
 
