@@ -1,5 +1,6 @@
 import { renderRunnerSetup, requiredSetupFailure, runnerBlocked } from '../runner-settings'
 import type { ImportResult } from '../api/saves'
+import type { SetupCheck } from '../types'
 import { backendText } from '../backend-text'
 import { applyAutoSetup } from '../graphics-presets'
 import { icons } from '../controls'
@@ -80,9 +81,16 @@ function takeStepError(before: typeof state.notice): string | undefined {
   return notice.text
 }
 
+// The checks mark the card Bad only when it cannot run the game at all: no
+// Direct3D 12, no hardware ray tracing or no Shader Model 6.6.
+export function unsupportedCard(): SetupCheck | undefined {
+  return state.setupChecks.find(check => check.id === 'gpu' && check.status === 'bad')
+}
+
 function setupBlocked(action: string): boolean {
   if (!state.firstRunPending || state.updateInstalling || state.setupBusy || finishing) return true
   if (action === 'finish' || action === 'skip') return false
+  if ((action === 'runtimes' || action === 'prepare') && unsupportedCard()) return true
   if ((action === 'gameDir' || action === 'larpExe') && state.pathStates[action].detail === 'Checking…') return true
   return isBusyProcess() || state.runtimeBusy || (action === 'prepare' && state.modsBusy)
 }
@@ -240,7 +248,18 @@ function shaderStep(): string {
   return step(5, prepared && !issue ? 'done' : status, t('Prepare shaders'), issue || detail, actions)
 }
 
+function cardNote(): string {
+  const card = unsupportedCard()
+  if (!card) return ''
+  return `<div class="setup-pc-note setup-card-blocked" role="alert">
+    ${icons.setup}
+    <span><strong>${tx('This graphics card cannot run GTA VI')}</strong><br>${esc(card.detail)}</span>
+    <button type="button" class="btn sm" id="review-card" data-tab="System">${tx('Review')}</button>
+  </div>`
+}
+
 function pcNote(): string {
+  if (unsupportedCard()) return ''
   const optional = state.setupChecks.filter(check => !state.boot?.platform?.requiredChecks?.includes(check.id))
   const issue = optional.find(check => check.status === 'bad') ?? optional.find(check => check.status === 'warn')
   return `<div class="setup-pc-note" role="note">
@@ -252,6 +271,7 @@ function pcNote(): string {
 
 export function renderFirstRunSetup(): string {
   return `<section class="onboarding-card guided-setup" aria-label="${tx('Set up Moonshine')}">
+    ${cardNote()}
     <ol class="setup-steps">
       ${pathStep('gameDir', true)}
       ${pathStep('larpExe', state.pathStates.gameDir.state === 'ok')}

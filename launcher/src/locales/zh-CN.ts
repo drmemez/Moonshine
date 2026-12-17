@@ -1814,4 +1814,5 @@ export default {
   "Automatic updates": "自动更新",
   "Checks GitHub when Moonshine opens and installs a newer version before you play. Your saves are backed up first. When off, nothing is checked until you ask.": "打开 Moonshine 时检查 GitHub，并在你开始游戏前安装新版本。会先备份你的存档。关闭后，只有在你要求时才会检查。",
   "Could not check for updates: Moonshine's releases are not public yet": "无法检查更新：Moonshine 的发行版尚未公开",
+  "This graphics card cannot run GTA VI": "此显卡无法运行 GTA VI",
 } satisfies Record<string, string>

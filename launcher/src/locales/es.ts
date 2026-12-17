@@ -1698,4 +1698,5 @@ export default {
   "Automatic updates": "Actualizaciones automáticas",
   "Checks GitHub when Moonshine opens and installs a newer version before you play. Your saves are backed up first. When off, nothing is checked until you ask.": "Consulta GitHub al abrir Moonshine e instala una versión más reciente antes de jugar. Primero se hace una copia de tus partidas. Si está desactivado, no se comprueba nada hasta que lo pidas.",
   "Could not check for updates: Moonshine's releases are not public yet": "No se pudieron buscar actualizaciones: las versiones de Moonshine aún no son públicas",
+  "This graphics card cannot run GTA VI": "Esta tarjeta gráfica no puede ejecutar GTA VI",
 } satisfies Record<string, string>

@@ -106,3 +106,9 @@ html[dir="rtl"] .guided-setup .setup-step.done .step-copy small {
 
 .setup-tuning > .step-copy { flex: 1 1 220px; display: grid; gap: 2px; min-width: 0; }
 .setup-tuning small { color: var(--fg-muted); overflow-wrap: anywhere; }
+
+.setup-card-blocked {
+  margin-bottom: 12px;
+  color: var(--fg);
+  border-color: var(--danger);
+}

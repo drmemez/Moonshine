@@ -1830,4 +1830,5 @@ export default {
   "Automatic updates": "자동 업데이트",
   "Checks GitHub when Moonshine opens and installs a newer version before you play. Your saves are backed up first. When off, nothing is checked until you ask.": "Moonshine을 열 때 GitHub를 확인하고 플레이하기 전에 새 버전을 설치합니다. 먼저 세이브를 백업합니다. 끄면 직접 요청할 때까지 아무것도 확인하지 않습니다.",
   "Could not check for updates: Moonshine's releases are not public yet": "업데이트를 확인할 수 없습니다: Moonshine 릴리스가 아직 공개되지 않았습니다",
+  "This graphics card cannot run GTA VI": "이 그래픽 카드로는 GTA VI를 실행할 수 없습니다",
 } satisfies Record<string, string>
