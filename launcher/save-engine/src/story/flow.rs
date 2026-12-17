@@ -119,7 +119,8 @@ impl State {
         Some(plan)
     }
 
-    fn stop(&mut self, g: &Graph, t: u32) {
+    /// Ends a running step the way another step's stop link does.
+    pub fn stop(&mut self, g: &Graph, t: u32) {
         if self.active.remove(&t).is_some() {
             if let Some(&tag) = g.tag_while.get(&t) {
                 self.tags.push(Tag::Remove(tag));

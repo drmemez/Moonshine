@@ -71,6 +71,10 @@ const TITLE_KEYS: [(u32, u32); 14] = [
     (0xd1e3_e73e, 0),
 ];
 
+/// Content kinds of the small tasks between missions, as opposed to the
+/// missions, races and activities that stay open.
+const TASK_KINDS: [u32; 3] = [0x0357_4a55, 0xcbde_051f, 0xaef8_ab2c];
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Mission {
@@ -281,6 +285,46 @@ impl Story {
         Ok(st)
     }
 
+    /// Ends the open tasks the missions before `target` handed out (go see
+    /// someone, earn some cash, pick up a gun), as the game does once the
+    /// story moves past them. A task that leads on to a mission from the
+    /// target onwards stays open, since that mission may need it.
+    fn close_tasks(&self, mut st: State, target: &Mission) -> State {
+        let g = &self.graph;
+        let at = self.index(&target.id);
+        let open: Vec<u32> = st
+            .active
+            .keys()
+            .copied()
+            .filter(|&x| g.content.get(&x).is_some_and(|c| TASK_KINDS.contains(&c.kind)) && self.mission_of(x).is_none())
+            .collect();
+        for x in open {
+            if !self.leads_to_mission_from(x, at) {
+                st.stop(g, x);
+            }
+        }
+        st
+    }
+
+    fn leads_to_mission_from(&self, x: u32, at: usize) -> bool {
+        let g = &self.graph;
+        let mut seen = HashSet::from([x]);
+        let mut queue: Vec<u32> = g.succs.get(&x).cloned().unwrap_or_default();
+        while let Some(n) = queue.pop() {
+            if !seen.insert(n) {
+                continue;
+            }
+            if let Some(m) = self.mission_of(n) {
+                if self.index(&m.id) >= at {
+                    return true;
+                }
+                continue;
+            }
+            queue.extend(g.succs.get(&n).into_iter().flatten().copied());
+        }
+        false
+    }
+
     pub fn position(&self, jsav: &[u8]) -> Result<Position> {
         let save = Jsav::parse(jsav.to_vec())?;
         let (st, _) = save.flow()?;
@@ -366,6 +410,7 @@ impl Story {
                     let known: HashSet<u32> = if rebuilt { HashSet::new() } else { records.list.iter().map(|(id, _)| *id).collect() };
                     st = self.pass_sides(st, &m, &known)?;
                 }
+                st = self.close_tasks(st, &m);
             }
         }
 
@@ -489,6 +534,14 @@ mod tests {
         readable(&moved.jsav);
         let again = story.position(&moved.jsav).unwrap();
         assert!(again.up_next.contains(&coffee.id));
+        let (flow, _) = Jsav::parse(moved.jsav.clone()).unwrap().flow().unwrap();
+        let open: Vec<u32> = flow
+            .active
+            .keys()
+            .copied()
+            .filter(|x| story.graph.content.get(x).is_some_and(|c| TASK_KINDS.contains(&c.kind)) && story.mission_of(*x).is_none())
+            .collect();
+        assert!(open.is_empty(), "tasks from before Coffee Break still open: {open:08x?}");
 
         let full = story.apply(early.clone(), &coffee.id, Move::To, true, "Gone Fishing", Some(2.97)).unwrap();
         let before: Vec<&Mission> = story.missions.iter().take_while(|m| m.id != coffee.id).filter(|m| m.optional).collect();
