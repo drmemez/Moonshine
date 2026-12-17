@@ -92,13 +92,17 @@ pub(crate) async fn copy_save_to_slot(
 }
 
 #[tauri::command]
-pub(crate) async fn list_story_points(data_dir: PathBuf) -> crate::Reply<Vec<points::Point>> {
-    read(move || {
-        let title = title(&data_dir)?;
-        points::record(&title)?;
-        points::list(&title)
-    })
-    .await
+pub(crate) async fn list_story_points(data_dir: PathBuf) -> crate::Reply<points::Timeline> {
+    read(move || points::timeline(&data_dir, &title(&data_dir)?)).await
+}
+
+#[tauri::command]
+pub(crate) async fn import_story_points(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    path: PathBuf,
+) -> crate::Reply<usize> {
+    change(state, EDIT_BUSY, move || points::import(&title(&data_dir)?, &path)).await
 }
 
 #[tauri::command]

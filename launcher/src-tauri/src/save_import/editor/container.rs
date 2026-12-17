@@ -128,7 +128,7 @@ pub fn parse_header(raw: &[u8]) -> Result<Header> {
 
 fn check_sizes(h: &Header, len: usize) -> Result<()> {
     ensure!(
-        h.end >= HDR + 16 + TAG && (h.end - HDR - TAG) % 16 == 0 && h.end <= len,
+        h.end >= HDR + 16 + TAG && (h.end - HDR - TAG).is_multiple_of(16) && h.end <= len,
         "The save is cut short or damaged."
     );
     ensure!(

@@ -101,14 +101,40 @@ export interface StoryPoint {
   savedAt: number
   slot: string
   created: number
+  /** Where the save stands in the story, once read with the save key. */
+  chapter?: number
+  upNext?: string
+  done?: string[]
+  unreadable?: string
+  /** Added from a folder or zip rather than seen in this install. */
+  imported: boolean
 }
 
-/** Records any story save not seen before, then lists every point by progress. */
+export interface StoryMission {
+  id: string
+  title: string
+  chapter: number
+  order: number
+  optional: boolean
+}
+
+export interface StoryTimeline {
+  points: StoryPoint[]
+  missions: StoryMission[]
+  needsKey: boolean
+  /** Points that are the active profile's own saves. */
+  active: string[]
+}
+
+/** Records any story save not seen before, reads where each stands, and lists them. */
 export const listStoryPoints = (dataDir: string) =>
-  invoke<StoryPoint[]>('list_story_points', { dataDir })
+  invoke<StoryTimeline>('list_story_points', { dataDir })
 
 export const removeStoryPoint = (dataDir: string, id: string) =>
   invoke<StoryPoint[]>('remove_story_point', { dataDir, id })
+
+export const importStoryPoints = (dataDir: string, path: string) =>
+  invoke<number>('import_story_points', { dataDir, path })
 
 export const startProfileFromPoint = (dataDir: string, id: string, name: string) =>
   invoke<import('./saves').SaveProfile[]>('start_profile_from_point', { dataDir, id, name })

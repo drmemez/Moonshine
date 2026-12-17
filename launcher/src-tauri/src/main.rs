@@ -834,6 +834,7 @@ fn main() {
             save_import::editor::commands::copy_save_to_slot,
             save_import::editor::commands::list_story_points,
             save_import::editor::commands::remove_story_point,
+            save_import::editor::commands::import_story_points,
             save_import::editor::commands::start_profile_from_point,
             save_import::commands::current_saves,
             save_import::commands::list_save_backups,

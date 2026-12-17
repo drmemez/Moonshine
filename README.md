@@ -482,9 +482,13 @@ properties, the map, collectibles and 100% completion, trophies and cheats. **Un
 queues all of it at once. Nothing is written until you review the list of changes, a backup is
 taken first, and the new version is read back before it counts. Close the game before saving.
 
-Story progress itself (which missions are done) cannot be set. Instead the **Story timeline** keeps
-a copy of every story save Moonshine sees, and **New profile from here** starts a separate
-playthrough from any of them; **Skip the prologue** starts one from the first save past it.
+Story progress itself (which missions are done) cannot be written by hand: it is the game's own
+record of hundreds of script steps, and changing only the % or chapter leaves the save disagreeing
+with itself. Instead **Start from any mission** keeps a copy of every story save Moonshine sees and
+reads each one's chapter, next mission and %. Pick a chapter, then **Start here** on a mission to
+begin a new profile just before it, or **Skip to** to move past the mission you are on. **Skip the
+prologue** and **New game** start fresh playthroughs. Missions without a save yet fill in as you
+play, or with **Add saves…** / **Add a save pack (.zip)…** from another install or a save pack.
 
 Saves are encrypted. The editor needs the save key once: **Download the save key** fetches it from
 its published source, or **Load key file…** reads a copy you already have. Editing is based on

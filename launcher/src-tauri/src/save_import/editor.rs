@@ -365,6 +365,19 @@ mod tests {
         let profile = serde_json::to_value(&made).unwrap();
         let profile = profile.as_array().unwrap().iter().find(|p| p["name"] == "From a point").unwrap().clone();
         assert_eq!(profile["slots"], 1);
-        eprintln!("{} -> v{}, copy in {}, {} points", first.id, after.version, seven.id, all.len());
+        let line = points::timeline(data, &title).unwrap();
+        assert!(!line.needs_key && line.missions.len() > 90, "{}", line.missions.len());
+        assert!(line.points.iter().all(|p| p.chapter.is_some() || p.unreadable.is_some()));
+        eprintln!("{:?}", line.points.iter().map(|p| (&p.title, p.chapter, &p.up_next, p.done.as_ref().map(Vec::len), &p.unreadable)).collect::<Vec<_>>());
+        assert!(line.points.iter().any(|p| p.up_next.is_some()));
+        assert!(!line.active.is_empty());
+        // A copied install's data folder imports as points, none new here.
+        let other = tempfile::tempdir().unwrap();
+        fs::create_dir_all(other.path().join("data").join(TITLE)).unwrap();
+        copy_tree(&src.join(TITLE).join("saves"), &other.path().join("data").join(TITLE).join("saves")).unwrap();
+        points::import(&title, other.path()).unwrap();
+        assert!(points::import(&title, temp.path().join("nothing-here").as_path()).is_err());
+        eprintln!("{} -> v{}, copy in {}, {} points, up next {:?}", first.id, after.version, seven.id, all.len(),
+            line.points.iter().filter_map(|p| p.up_next.clone()).collect::<Vec<_>>());
     }
 }

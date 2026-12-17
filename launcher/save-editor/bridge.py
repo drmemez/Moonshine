@@ -176,6 +176,27 @@ def _story(b):
             'chapters': m.get('chapters'), 'heldBack': left}
 
 
+def story_points(saves):
+    """Where each save stands in the story, for the timeline: {id: {chapter, upNext, done, percent}} plus the
+    mission list once. A save that can't be read gets {'error': ...} and the others still come back."""
+    import missions
+    out = {}
+    for key, path in saves.items():
+        try:
+            m = missions.read(_load(path))
+            out[key] = {'chapter': m.get('chapter'), 'upNext': m.get('upNext'), 'percent': m.get('percent'),
+                        'done': [x['id'] for x in m['missions'] if x.get('done')]}
+        except Exception as e:  # one bad save must not hide the rest
+            out[key] = {'error': '%s: %s' % (type(e).__name__, e)}
+    order = {}
+    listing = []
+    for m in missions.MISSIONS:
+        order[m['chapter']] = order.get(m['chapter'], 0) + 1
+        listing.append({'id': m['id'], 'title': m['title'], 'chapter': m['chapter'], 'order': order[m['chapter']],
+                        'optional': m['optional']})
+    return {'saves': out, 'missions': listing}
+
+
 def read(b):
     import player
     import levels
@@ -382,6 +403,8 @@ def main():
         return {'python': '%d.%d.%d' % sys.version_info[:3], 'engine': ENGINE is not None}
     if op == 'catalog':
         return catalog()
+    if op == 'story':
+        return story_points(req.get('saves') or {})
     b = _load(req['jsav'])
     if op == 'read':
         return read(b)

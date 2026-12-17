@@ -711,6 +711,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'point-remove':
     case 'point-new-game':
     case 'point-show-all':
+    case 'point-chapter':
+    case 'point-import-folder':
+    case 'point-import-zip':
       await runStoryPointAction(name, triggerBtn)
       break
     case 'profile-new':
