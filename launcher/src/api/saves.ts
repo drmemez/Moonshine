@@ -67,3 +67,28 @@ export const restoreSaves = (dataDir: string, backupId: string) =>
 
 export const openSavesFolder = (dataDir: string, backupId: string | null = null) =>
   invoke<void>('open_saves_folder', { dataDir, backupId })
+
+export interface SaveProfile {
+  id: string
+  name: string
+  created: number
+  active: boolean
+  slots: number
+  newest: number | null
+  label: string | null
+}
+
+export const listSaveProfiles = (dataDir: string) =>
+  invoke<SaveProfile[]>('list_save_profiles', { dataDir })
+
+export const createSaveProfile = (dataDir: string, name: string, copyCurrent: boolean) =>
+  invoke<SaveProfile[]>('create_save_profile', { dataDir, name, copyCurrent })
+
+export const renameSaveProfile = (dataDir: string, id: string, name: string) =>
+  invoke<SaveProfile[]>('rename_save_profile', { dataDir, id, name })
+
+export const switchSaveProfile = (dataDir: string, id: string) =>
+  invoke<SaveProfile[]>('switch_save_profile', { dataDir, id })
+
+export const removeSaveProfile = (dataDir: string, id: string) =>
+  invoke<SaveProfile[]>('remove_save_profile', { dataDir, id })

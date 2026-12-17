@@ -116,3 +116,58 @@ pub(crate) async fn open_saves_folder(data_dir: PathBuf, backup_id: Option<Strin
     })
     .await
 }
+
+#[tauri::command]
+pub(crate) async fn list_save_profiles(data_dir: PathBuf) -> Reply<Vec<profiles::Profile>> {
+    read(move || profiles::list(&title(&data_dir)?)).await
+}
+
+#[tauri::command]
+pub(crate) async fn create_save_profile(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    name: String,
+    copy_current: bool,
+) -> Reply<Vec<profiles::Profile>> {
+    change(state, SAVE_BUSY, move || {
+        profiles::create(&title(&data_dir)?, &name, copy_current)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn rename_save_profile(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    id: String,
+    name: String,
+) -> Reply<Vec<profiles::Profile>> {
+    change(state, SAVE_BUSY, move || {
+        profiles::rename(&title(&data_dir)?, &id, &name)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn switch_save_profile(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    id: String,
+) -> Reply<Vec<profiles::Profile>> {
+    change(state, SAVE_BUSY, move || {
+        profiles::switch(&title(&data_dir)?, &id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn remove_save_profile(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    id: String,
+) -> Reply<Vec<profiles::Profile>> {
+    change(state, SAVE_BUSY, move || {
+        profiles::remove(&title(&data_dir)?, &id)
+    })
+    .await
+}

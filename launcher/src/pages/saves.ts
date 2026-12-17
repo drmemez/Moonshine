@@ -13,6 +13,7 @@ import { esc } from '../ui'
 import { type Page, views } from '../views'
 import { open } from '@tauri-apps/plugin-dialog'
 import { confirmSaveImport, confirmSaveRestore, saveDate, slotCount } from './saves/confirm'
+import { renderProfilesSection } from './save-profiles'
 import './saves.css'
 
 export { confirmSaveImport } from './saves/confirm'
@@ -83,6 +84,8 @@ function saveReason(reason: string): string {
   if (reason === 'Before import') return t('Before import')
   const from = /^Before import from (.+)$/.exec(reason)
   if (from) return t('Before import from {0}', from[1])
+  const removed = /^Removed profile (.+)$/.exec(reason)
+  if (removed) return t('Removed profile {0}', removed[1])
   const version = /^Before update to (.+)$/.exec(reason)
   return version ? t('Before update to {0}', version[1]) : reason
 }
@@ -172,6 +175,7 @@ function renderSaves(): string {
         ${backups?.some(b => b.id === undo) ? `<button type="button" class="btn sm" data-action="saves-restore" data-backup="${esc(undo)}" ${destination}${disabled}>${tx('Restore backup')}</button>` : ''}
       </div>` : ''}
     </section>
+    ${renderProfilesSection()}
     <section aria-labelledby="save-source-heading">
       <div class="card-head">
         <h2 class="card-title" id="save-source-heading">${tx('Import from another install')}</h2>

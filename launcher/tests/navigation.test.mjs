@@ -54,7 +54,7 @@ function fixture() {
     selectedRuntimes: () => ({ pending: [] }), syncFrameRateCheck() {}, setupChecks: [], t: (text, ...args) => text.replace(/\{(\d+)\}/g, (_, i) => args[i]),
     refreshSettings() {}, refreshGameArt() {},
     refreshRuntimes: () => calls.push('runtimes'),
-    refreshSaveSources: () => calls.push('saves'),
+    refreshSaveSources: () => calls.push('saves'), refreshSaveProfiles: () => {},
   }
   const ids = runInNewContext(script, state)
   const original = state.el

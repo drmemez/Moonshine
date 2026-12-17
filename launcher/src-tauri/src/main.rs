@@ -828,6 +828,11 @@ fn main() {
             save_import::commands::preview_save_import,
             save_import::commands::import_save_slots,
             save_import::commands::open_saves_folder,
+            save_import::commands::list_save_profiles,
+            save_import::commands::create_save_profile,
+            save_import::commands::rename_save_profile,
+            save_import::commands::switch_save_profile,
+            save_import::commands::remove_save_profile,
         ])
         .run(tauri::generate_context!())
         .expect("Moonshine failed to start");

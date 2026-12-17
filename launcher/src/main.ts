@@ -26,6 +26,7 @@ import {
   updateShaderDrawer,
 } from './pages/play'
 import { refreshSaveSources } from './pages/saves'
+import { refreshSaveProfiles } from './pages/save-profiles'
 import {
   selectSettingsSection,
   drawSettingsTabContent,
@@ -488,7 +489,7 @@ async function refreshSetup(): Promise<void> {
     if (state.firstRunPending) redraw()
     else if (state.tab === 'Play') updateFactsBar()
   })
-  await Promise.all([checks, refreshSaveSources().then(redraw)])
+  await Promise.all([checks, refreshSaveSources().then(redraw), refreshSaveProfiles()])
 }
 
 function handleProcessStatus(payload: DiagnosticStatus): void {
@@ -513,6 +514,7 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
     if (state.process.kind === 'play') {
       if (wasActive) noteSessionEnd(state.process)
       if (state.tab === 'Saves') void refreshSaveSources()
+      void refreshSaveProfiles()
       void refreshBindings()
       void Promise.all([refreshSettings(), refreshSession()]).then(reviewLastSession)
     }

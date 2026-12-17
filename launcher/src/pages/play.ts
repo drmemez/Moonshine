@@ -35,6 +35,7 @@ import { renderFitHint } from '../vram-fit'
 import { playSummary, renderSessionSummary } from './play-hero'
 import { firstRunSubtitle, renderFirstRunSetup, showFirstRun, updateFirstRunActions } from './first-run'
 import { refreshSetupTuning, renderTuningRow } from './tuning'
+import { renderProfilePicker } from './save-profiles'
 
 function resetLiveMetrics(kind: ProcessKind): void {
   state.telemetry = { startedAt: Date.now(), fps: null, frameMs: null }
@@ -324,6 +325,7 @@ function renderPlay(): string {
         </dl>
       </div>
 
+      ${!setup ? renderProfilePicker() : ''}
       ${!setup ? `<section class="quick-card" aria-label="${tx('Quick graphics settings')}">
         <div class="section-head">
           <h2 class="section-title">${tx('Graphics')}</h2>

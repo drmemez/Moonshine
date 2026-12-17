@@ -63,3 +63,20 @@
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--warn) 10%, transparent);
 }
+
+.profile-select {
+  width: 100%;
+  margin-block: 4px 6px;
+}
+
+.profile-form {
+  display: grid;
+  gap: 8px;
+  min-width: min(360px, 80vw);
+}
+
+.profile-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

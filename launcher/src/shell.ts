@@ -20,6 +20,7 @@ import { playHeading, playPage, updateFactsBar, updateQuickGraphics, updateShade
 import { showFirstRun } from './pages/first-run'
 import { renderSessionSummary, showRow, updatePlayHero } from './pages/play-hero'
 import { refreshSaveSources, runSaveAction, savesPage } from './pages/saves'
+import { refreshSaveProfiles, runProfileAction } from './pages/save-profiles'
 import {
   applyBestPreset,
   applyLabPreset,
@@ -460,7 +461,7 @@ function selectTab(destination: string, focus = false): void {
       void refreshPcChecks().then(updateSystemBadge)
       if (!state.runtimeBusy) void refreshRuntimes()
     }
-    if (state.tab === 'Saves') void refreshSaveSources()
+    if (state.tab === 'Saves') void Promise.all([refreshSaveSources(), refreshSaveProfiles()])
     if (state.tab === 'Mods') void refreshMods()
   }
   if (focus) el('tab-' + next)?.focus()
@@ -700,6 +701,16 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'setup-apply-all':
       await runSetupAction(name, triggerBtn)
       updateSystemBadge()
+      break
+    case 'profiles-manage':
+      selectTab('Saves')
+      el('save-profiles-heading')?.focus()
+      break
+    case 'profile-new':
+    case 'profile-switch':
+    case 'profile-rename':
+    case 'profile-remove':
+      await runProfileAction(name, triggerBtn)
       break
     case 'show-saves':
       if (state.pathStates.dataDir.state !== 'ok') {

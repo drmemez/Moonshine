@@ -228,6 +228,16 @@ pub(super) fn install(staged: &Path, title: &Path, reason: Reason) -> Result<Opt
     Ok(backup)
 }
 
+/// Moves a saves tree into a new backup instead of copying it.
+pub(super) fn keep(title: &Path, saves: &Path, reason: Reason) -> Result<Backup> {
+    let backup = prepare(title, reason, story_slots(saves).0, None)?;
+    if let Err(error) = fs::rename(saves, &backup.path) {
+        discard_empty(title, &backup);
+        return Err(error).with_context(|| format!("Backing up {}", saves.display()));
+    }
+    Ok(backup)
+}
+
 pub(super) fn restore(title: &Path, id: &str) -> Result<Option<String>> {
     let backup = lookup(title, id)?;
     let staging = tempfile::tempdir_in(title)?;

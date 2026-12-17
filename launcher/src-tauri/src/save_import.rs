@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 
 mod backup;
 pub(crate) mod commands;
+mod profiles;
 pub(crate) use backup::before_update;
 
 const IMPORT_BUSY: &str = "Stop the current operation before importing saves.";
@@ -31,6 +32,7 @@ enum Reason {
     Import(String),
     Restore,
     Update(String),
+    Removed(String),
 }
 
 impl Reason {
@@ -40,6 +42,7 @@ impl Reason {
             Self::Import(source) => format!("Before import from {source}"),
             Self::Restore => "Before restore".into(),
             Self::Update(version) => format!("Before update to v{version}"),
+            Self::Removed(profile) => format!("Removed profile {profile}"),
         }
     }
 
