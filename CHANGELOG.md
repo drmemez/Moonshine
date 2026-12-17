@@ -8,6 +8,45 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-17
+
+### Added
+
+- A save editor on Saves: money, stats and skills, the relationship meter with a lock, weapons
+  and ammo, outfits for both characters, cars and properties, the map, collectibles and 100%
+  completion, trophies and cheats, and Unlock everything. Changes are listed for review before
+  anything is written, a backup is taken first and the save is read back after. Based on Save
+  Garage by NotHGM; the save key is downloaded on request or loaded from a file.
+- Start from any mission on Saves: every story save Moonshine sees is kept with its chapter,
+  next mission and %, listed by chapter and mission. Start here begins a new profile just before
+  that mission, Skip to moves past the one you are on, and New game and Skip the prologue start
+  a fresh playthrough. Saves from another install or a save pack (folder or .zip) can be added
+  to fill in more missions.
+- Performance modes on Play: Max FPS, Balanced, Max graphics, Quiet, Low input lag, Cinematic
+  and, on laptops, Battery. Each says what it sets on this PC, and Apply recommended picks the
+  best fit.
+- First start shows the scanned graphics card, video memory, CPU and display, says what they
+  suit, and explains each mode before you pick one.
+- One-click fixes in System: repair a changed shader pack by reinstalling this version, switch
+  to the Balanced power plan, and open Windows display settings for a low refresh rate.
+- Controller: left and right change number fields, the triggers switch save editor sections,
+  Menu starts the game, and a button legend shows while a pad is in use (Y hides it).
+- Keybinds: a full key list that can be copied, and a note on how the game's prompts follow
+  the keys you bind.
+
+### Changed
+
+- The Display, Upscaling, World and Effects settings are split into titled groups, with the
+  one-click upscaling setups in their own group.
+- Quick graphics on Play keeps the preset, resolution, upscaler, frame generation and FPS cap
+  under Fine-tune.
+
+### Fixed
+
+- The cursor could stay on screen with mouse look stuck, the keyboard still working, after
+  F6 freed the mouse or the game lost focus. Switching back to the game or a left click in it
+  now takes the mouse back; that click does not fire.
+
 ## [1.0.2] - 2026-12-17
 
 ### Added
