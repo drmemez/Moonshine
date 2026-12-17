@@ -309,7 +309,7 @@ evening setup and a competitive one in one click.
 | F10 | Live settings and controls |
 | F11 | Hide or show the performance alert bar |
 | F7 | First-person camera, on supported game builds |
-| F6 | Release or capture the mouse |
+| F6 | Free the mouse (click the game, or press F6 again, to look around again) |
 | F12 | Keyboard driving on or off (off gives vehicles the on-foot keys) |
 | F8 | Vehicle camera auto-center: cycle its modes |
 | `[` and `]` | Aim sensitivity down and up |
@@ -520,7 +520,7 @@ import on another PC. Folders stay as they are on each PC.
 | "No hardware ray tracing" | The card is older than GeForce RTX 20 or Radeon RX 6000; the game needs ray tracing hardware. |
 | Stutter in the first minutes | Pipelines are finishing. Let shader preparation complete before playing; it settles after the first session. |
 | The frame rate drops to 30 when I look at another screen | Update: since 1.0.0-beta.1 the background cap applies only when the game is minimized or covered on its own display. Or set the background cap to Off in F10. |
-| The mouse pointer stays visible with a controller | Press F6 to capture the mouse. |
+| The pointer shows and the mouse will not look around | F6 freed the mouse. Click in the game or press F6 again. |
 | A PlayStation controller does nothing | Check **Settings › Controller**: it lists the controllers Windows sees. If yours is listed and still does nothing, close Steam Input and DS4Windows, or install SDL3 under Runtimes and choose SDL as PlayStation input. |
 | Numpad flight keys open the phone | Turn Num Lock on. |
 | Clicking a menu tab does nothing | Use Q and E. To help fix it, start the game with `LARP_MENU_DUMP` set to a folder: each click on a menu writes its layout there. `LARP_MENU_TAB_CLICK=0` turns tab clicks off. |

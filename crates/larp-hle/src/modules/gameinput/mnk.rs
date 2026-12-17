@@ -331,6 +331,11 @@ pub(crate) fn user_unlocked() -> bool {
     USER_UNLOCKED.load(Relaxed)
 }
 
+/// After F6 lets the mouse go, a left click in the game takes it back.
+fn relocks(message: u32, unlocked: bool, menu: bool, ui: UiMode) -> bool {
+    unlocked && !menu && ui == UiMode::None && message == wm::WM_LBUTTONDOWN
+}
+
 pub(crate) fn menu_open() -> bool {
     MENU_OPEN.load(Acquire)
 }
@@ -3075,6 +3080,8 @@ pub(super) fn update_pad_cursor(pad: bool, keyboard: bool) {
 pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: usize, lparam: isize) -> Option<isize> {
     if message == wm::WM_KILLFOCUS {
         PAD_CURSOR_HIDDEN.store(false, Relaxed);
+        // Coming back to the game always looks around again, F6 or not.
+        USER_UNLOCKED.store(false, Relaxed);
         super::menumouse::cancel();
     } else if message == wm::WM_SETCURSOR && PAD_CURSOR_HIDDEN.load(Relaxed) {
         // Mouse-generated WM_SETCURSOR has a mouse message in the high word.
@@ -3103,6 +3110,13 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
     if message == wm::WM_MOUSEWHEEL && MENU_OPEN.load(Relaxed) {
         MENU_WHEEL.fetch_add(i32::from((wparam >> 16) as u16 as i16), Relaxed);
         return Some(0);
+    }
+    if relocks(message, USER_UNLOCKED.load(Relaxed), MENU_OPEN.load(Relaxed), crate::mouselook::ui_mode()) {
+        USER_UNLOCKED.store(false, Relaxed);
+        // That click only takes the mouse back; it does not fire.
+        SWALLOWED.fetch_or(1 << 1, Relaxed);
+        tracing::info!("mouse and keyboard: mouse captured again by a click");
+        return None;
     }
     crate::mouselook::window_message(hwnd, message, lparam);
     if !MENU_OPEN.load(Relaxed)
@@ -3190,6 +3204,16 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_click_in_the_game_takes_a_freed_mouse_back() {
+        let click = wm::WM_LBUTTONDOWN;
+        assert!(relocks(click, true, false, UiMode::None));
+        assert!(!relocks(click, false, false, UiMode::None));
+        assert!(!relocks(click, true, true, UiMode::None));
+        assert!(!relocks(click, true, false, UiMode::Menu));
+        assert!(!relocks(wm::WM_RBUTTONDOWN, true, false, UiMode::None));
+    }
 
     #[test]
     fn old_single_key_lists_keep_the_rest_of_the_map_active() {
