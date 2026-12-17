@@ -405,9 +405,15 @@ function renderKeybindsTab(): string {
         <span id="kb-toolbar-path" class="kb-toolbar-path" title="${esc(state.bindingsSource?.path ?? '')}">${esc(state.bindingsSource?.path || 'bindings.ini')}${state.bindingsSource?.digest ? '' : tx(' (will be created on edit)')}</span>
         <span class="kb-toolbar-hint">${tx('Click any binding to rebind with keyboard, mouse buttons (LMB–MB5), or scroll wheel. Esc cancels capture.')}</span>
       </div>
+      <button type="button" class="btn sm" data-kb-list="1">${tx('Key list')}</button>
       <button type="button" class="btn sm ghost" data-action="reload-bindings" title="${tx('Reload bindings.ini from disk')}">
         ${icons.refresh}<span>${tx('Reload')}</span>
       </button>
+    </div>
+    <div class="callout kb-prompt-note" role="note">
+      <p class="callout-text">${b.prompts === 'xbox' || b.prompts === 'playstation'
+        ? tx('The game shows controller buttons in its hints because On-Screen Button Prompts below is set to a controller. Set it to Auto or PC Keys to see the keys you bind here.')
+        : tx('The game’s hints show the keys you bind here. A changed key works as soon as it saves, even while you play; the hints show it from the next start of the game. Actions bound only to the mouse wheel keep their controller picture.')}</p>
     </div>
 
     <div class="adv-section">
@@ -503,7 +509,49 @@ function renderKeybindsTab(): string {
     ${groupsHtml}`
 }
 
+// Every action and its keys on one page, the way a printed controls card reads.
+function showKeyList(): void {
+  const b = state.bindingsState
+  if (!b) return
+  const conflicts = bindingConflicts(b.keys, state.boot.singleKeyActions)
+  const groups = keybindGroups.map(group => {
+    const rows = group.actions.map(action => {
+      const keys = (b.keys[action.key] ?? []).map(formatKeyLabel)
+      const clash = conflicts.has(action.key)
+      return { label: t(action.label), pad: t(action.pad), keys, clash }
+    })
+    return { title: t(group.title), rows }
+  })
+  const text = groups.map(g => [g.title, ...g.rows.map(r => `  ${r.label}: ${r.keys.join(' / ') || t('Not bound')}`)].join('\n')).join('\n\n')
+  const dialog = document.createElement('dialog')
+  dialog.className = 'save-confirm kb-list-dialog'
+  dialog.setAttribute('aria-labelledby', 'kb-list-heading')
+  dialog.innerHTML = `
+    <h2 id="kb-list-heading">${tx('Keyboard and mouse controls')}</h2>
+    <div class="kb-list">${groups.map(g => `<section>
+      <h3>${esc(g.title)}</h3>
+      <table><tbody>${g.rows.map(r => `<tr${r.clash ? ' class="clash"' : ''}>
+        <th scope="row">${esc(r.label)}<small>${esc(r.pad)}</small></th>
+        <td>${r.keys.length ? r.keys.map(k => `<kbd>${esc(k)}</kbd>`).join(' ') : `<span class="kb-unbound">${tx('Not bound')}</span>`}${r.clash ? ` <span class="kb-clash">${tx('Shared with another action')}</span>` : ''}</td>
+      </tr>`).join('')}</tbody></table>
+    </section>`).join('')}</div>
+    <form method="dialog" class="version-actions">
+      <button type="button" class="btn sm" id="kb-list-copy">${tx('Copy as text')}</button>
+      <button class="btn sm primary" value="close" autofocus>${tx('Close')}</button>
+    </form>`
+  document.body.append(dialog)
+  dialog.querySelector('#kb-list-copy')?.addEventListener('click', () => {
+    void navigator.clipboard.writeText(text).then(() => flashSaved(t('Copied')), () => setNotice(t('Could not copy.'), true))
+  })
+  dialog.addEventListener('close', () => dialog.remove(), { once: true })
+  dialog.showModal()
+}
+
 function handleBindingClick(button: HTMLButtonElement): boolean {
+  if (button.dataset.kbList) {
+    showKeyList()
+    return true
+  }
   if (button.dataset.kbCancel) {
     state.capturingBind = null
     views.drawSettingsTabContent()

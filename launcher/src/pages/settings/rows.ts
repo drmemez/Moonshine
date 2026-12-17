@@ -134,7 +134,7 @@ function appRows(): string {
           <div class="setting-label-row">
             <span class="setting-label">${esc(t('Controller navigation'))}</span>
           </div>
-          <p class="setting-desc">${esc(t('The d-pad or left stick moves, A selects, B goes back, LB and RB switch views, LT and RT switch Settings sections.'))}</p>
+          <p class="setting-desc">${esc(t('The d-pad or left stick moves, A selects, B goes back, LB and RB switch pages, LT and RT switch sections in Settings and the save editor. Left and right change sliders, lists and numbers. Menu starts the game, Y hides the button help.'))}</p>
         </div>
         <div class="setting-control-cell">${renderPadNavControl()}</div>
       </div>

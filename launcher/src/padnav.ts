@@ -1,4 +1,5 @@
 import { held, nearest, Repeat, type Command, type Direction } from './padinput'
+import { t } from './i18n'
 import { state } from './state'
 import { renderChoices } from './ui'
 
@@ -37,6 +38,7 @@ function writePadNav(value: string): void {
   enabled = value === 'on'
   if (enabled) wake()
   else document.documentElement.classList.remove('pad-nav')
+  drawLegend()
 }
 
 function renderPadNavControl(): string {
@@ -126,7 +128,27 @@ function within(el: HTMLElement, direction: Direction): boolean {
     step(el, forward ? 1 : -1)
     return true
   }
+  if (el instanceof HTMLInputElement && el.type === 'number' && !el.disabled && !el.readOnly) {
+    nudge(el, forward ? 1 : -1)
+    return true
+  }
   return false
+}
+
+// A held direction repeats, so a number climbs a twentieth of its range a
+// step: from nothing to the most the field allows in about two seconds.
+function nudge(input: HTMLInputElement, by: number): void {
+  const min = input.min === '' ? 0 : Number(input.min)
+  const max = input.max === '' ? NaN : Number(input.max)
+  const value = input.value === '' ? min : Number(input.value)
+  const step = Number.isFinite(max) && max > min ? Math.max(1, Math.round((max - min) / 20)) : Math.max(1, Number(input.step) || 1)
+  let next = value + by * step
+  if (Number.isFinite(max)) next = Math.min(max, next)
+  next = Math.max(min, next)
+  if (next === value) return
+  input.value = String(next)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  input.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
 function move(direction: Direction): void {
@@ -148,7 +170,8 @@ function press(): void {
   const el = current(scope())
   if (!el) return move('down')
   if (el instanceof HTMLSelectElement) return step(el, 1, true)
-  // Typing needs a keyboard; A leaves the caret where it is.
+  // Typing needs a keyboard; A leaves the caret where it is. Number fields
+  // take left and right instead.
   if (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range'].includes(el.type)) return
   if (el instanceof HTMLTextAreaElement) return
   el.click()
@@ -199,10 +222,54 @@ function run(command: Command): void {
     case 'back': return back()
     case 'prevView': return cycle('.rail-nav [role="tab"]', -1)
     case 'nextView': return cycle('.rail-nav [role="tab"]', 1)
-    case 'prevSection': if (state.tab === 'Settings') cycle('.settings-sections [role="tab"]', -1); return
-    case 'nextSection': if (state.tab === 'Settings') cycle('.settings-sections [role="tab"]', 1); return
+    case 'prevSection': return cycle(sectionTabs(), -1)
+    case 'nextSection': return cycle(sectionTabs(), 1)
+    case 'play': {
+      const launch = document.getElementById('topbar-launch') as HTMLButtonElement | null
+      if (scope() === document && launch && !launch.disabled) launch.click()
+      return
+    }
+    case 'help': return toggleLegend()
     default: return move(command)
   }
+}
+
+// The page's own sections: Settings categories, or the save editor's.
+function sectionTabs(): string {
+  if (state.tab === 'Settings') return '.settings-sections [role="tab"]'
+  if (document.querySelector('.se-nav')) return '.se-nav [role="tab"]'
+  return '.no-sections'
+}
+
+// What each button does, shown while a controller is in use. Y hides or shows it.
+let legendHidden = false
+function toggleLegend(): void {
+  legendHidden = !legendHidden
+  drawLegend()
+}
+
+function drawLegend(): void {
+  let bar = document.getElementById('pad-legend')
+  const show = enabled && document.documentElement.classList.contains('pad-nav') && !legendHidden
+  if (!show) {
+    bar?.remove()
+    return
+  }
+  if (!bar) {
+    bar = document.createElement('div')
+    bar.id = 'pad-legend'
+    bar.className = 'pad-legend'
+    bar.setAttribute('aria-hidden', 'true')
+    document.body.append(bar)
+  }
+  const sections = sectionTabs() !== '.no-sections'
+  const items: [string, string][] = [
+    ['A', t('Select')], ['B', t('Back')], ['LB RB', t('Pages')],
+    ...(sections ? [['LT RT', t('Sections')] as [string, string]] : []),
+    ['☰', t('Play')], ['Y', t('Hide help')],
+  ]
+  const html = items.map(([button, label]) => `<span><kbd>${button}</kbd>${label}</span>`).join('')
+  if (bar.innerHTML !== html) bar.innerHTML = html
 }
 
 function remember(): void {
@@ -249,6 +316,7 @@ function poll(): void {
     for (const command of repeat.fire(performance.now(), down)) {
       run(command)
       remember()
+      drawLegend()
     }
     if (scroll && scope() === document) scrollBy(scroll)
   }
@@ -266,7 +334,10 @@ function startPadNavigation(): void {
   // The mouse or keyboard takes over again: their own focus rules apply.
   for (const type of ['pointermove', 'pointerdown', 'keydown'] as const) {
     window.addEventListener(type, event => {
-      if (event.isTrusted) document.documentElement.classList.remove('pad-nav')
+      if (event.isTrusted && document.documentElement.classList.contains('pad-nav')) {
+        document.documentElement.classList.remove('pad-nav')
+        drawLegend()
+      }
     }, { capture: true, passive: true })
   }
   wake()

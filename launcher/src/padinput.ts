@@ -2,7 +2,7 @@
 // when a held direction repeats, and which control lies in a direction.
 
 export type Direction = 'up' | 'down' | 'left' | 'right'
-export type Command = Direction | 'press' | 'back' | 'prevView' | 'nextView' | 'prevSection' | 'nextSection'
+export type Command = Direction | 'press' | 'back' | 'prevView' | 'nextView' | 'prevSection' | 'nextSection' | 'play' | 'help'
 
 export interface PadState {
   buttons: readonly { pressed: boolean; value: number }[]
@@ -36,6 +36,8 @@ export function held(pad: PadState): Set<Command> {
   if (button(5)) down.add('nextView')
   if ((pad.buttons[6]?.value ?? 0) > TRIGGER) down.add('prevSection')
   if ((pad.buttons[7]?.value ?? 0) > TRIGGER) down.add('nextSection')
+  if (button(9)) down.add('play')
+  if (button(3)) down.add('help')
   return down
 }
 
