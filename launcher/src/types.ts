@@ -288,6 +288,8 @@ export interface SetupCheck {
   fix?: string | null
   admin: boolean
   reboot: boolean
+  /** The fix downloads this version again and reinstalls it. */
+  reinstall?: boolean
 }
 
 export interface SaveSource {

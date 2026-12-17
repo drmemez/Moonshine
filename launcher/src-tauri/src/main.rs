@@ -488,12 +488,13 @@ async fn install_update(
     state: State<'_, Launcher>,
     larp_exe: PathBuf,
     version: Option<String>,
+    repair: Option<bool>,
 ) -> Reply<updater::UpdateInfo> {
     platform::authorize_update()?;
     let state = state.inner().clone();
     async_runtime::spawn_blocking(move || {
         reply(freeze_for_update(&state, || {
-            updater::install_and_restart(&app, &state.base, &larp_exe, version.as_deref())
+            updater::install_and_restart(&app, &state.base, &larp_exe, version.as_deref(), repair.unwrap_or(false))
         }))
     })
     .await

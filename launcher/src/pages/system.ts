@@ -1,3 +1,4 @@
+import { confirmAction } from '../confirm'
 import { renderRunnerSetup, setupReport } from '../runner-settings'
 import { backendText } from '../backend-text'
 import { icons } from '../controls'
@@ -518,6 +519,15 @@ async function runSetupAction(name: string, triggerBtn?: HTMLButtonElement): Pro
       break
     case 'setup-fix': {
       const id = triggerBtn?.dataset.fix ?? ''
+      const check = state.setupChecks.find(c => c.id === id)
+      if (check?.reinstall) {
+        if (!await confirmAction(t('Repair Moonshine?'),
+          `<p>${tx('Moonshine downloads this version again from its release page, checks it, and puts back every file it ships, including the shader pack. Your settings, saves and mods stay. Moonshine restarts when it is done.')}</p>`,
+          t('Repair'))) break
+        const { repairInstall } = await import('../updates')
+        await repairInstall()
+        break
+      }
       if (id) {
         const ok = await applySetupFix(id)
         await refreshPcChecks()

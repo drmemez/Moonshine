@@ -301,7 +301,12 @@ async function showPreviousVersions(): Promise<void> {
   }
 }
 
-async function installUpdate(version?: string): Promise<void> {
+/** Reinstalls the running version, putting back any file it ships. */
+async function repairInstall(): Promise<void> {
+  await installUpdate(undefined, true)
+}
+
+async function installUpdate(version?: string, repair = false): Promise<void> {
   if (noUpdates()) return
   if (state.updateInstalling) return
   if (state.modsBusy || state.setupBusy) {
@@ -321,7 +326,7 @@ async function installUpdate(version?: string): Promise<void> {
   views.updateChrome()
   try {
     await flushPendingWrites()
-    await invoke<UpdateInfo>('install_update', { larpExe: state.config.paths.larpExe, version: version ?? null })
+    await invoke<UpdateInfo>('install_update', { larpExe: state.config.paths.larpExe, version: version ?? null, repair })
   } catch (error) {
     setUpdateEditingLocked(false)
     state.updateProgress = undefined
@@ -330,4 +335,4 @@ async function installUpdate(version?: string): Promise<void> {
   }
 }
 
-export { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, showPreviousVersions, showUpdate, updateAtStartup, updateLocksClose, updateMenu }
+export { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, repairInstall, showPreviousVersions, showUpdate, updateAtStartup, updateLocksClose, updateMenu }

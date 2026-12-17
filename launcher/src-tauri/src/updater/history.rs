@@ -161,6 +161,12 @@ pub(super) fn rollback(tag: &str) -> Result<UpdateInfo> {
     release(Source::GitHub, tag).map_err(|github| anyhow!("Could not verify {tag}: {github:#}"))
 }
 
+/// The running version's own release, to put back files that were changed or lost.
+pub(super) fn repair() -> Result<UpdateInfo> {
+    let tag = format!("v{}", super::CURRENT_VERSION);
+    release(Source::GitHub, &tag).map_err(|github| anyhow!("Could not find {tag} to repair from: {github:#}"))
+}
+
 fn eligible(source: Source, current: &SemVer, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
     let mut versions = std::collections::BTreeMap::new();
     for release in releases {

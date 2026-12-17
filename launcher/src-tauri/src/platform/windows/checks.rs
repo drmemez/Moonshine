@@ -7,7 +7,7 @@ use crate::{
     },
     process::command,
 };
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use std::path::Path;
 // ---------------------------------------------------------------------------
 // Small Windows readers, through the tools every Windows has (reg, tasklist).
@@ -551,15 +551,17 @@ pub(crate) fn power_plan_check(plan: Option<&str>, cpu: &str) -> Check {
             "powerplan",
             title,
             Status::Warn,
-            "Power saver: Windows lowers performance to save energy, which can cost frame rate. Choose Balanced in Control Panel > Power Options.",
-        ),
+            "Power saver: Windows lowers performance to save energy, which can cost frame rate. Switch to Balanced here or in Control Panel > Power Options.",
+        )
+        .fix("Switch to Balanced", false, false),
         Some(BALANCED) => Check::new("powerplan", title, Status::Ok, "Balanced."),
         _ if fast && two_die_x3d(cpu) => Check::new(
             "powerplan",
             title,
             Status::Warn,
-            "High performance: on this X3D CPU, AMD's driver moves games onto the cores with the extra cache only under Balanced. Choose Balanced in Control Panel > Power Options.",
-        ),
+            "High performance: on this X3D CPU, AMD's driver moves games onto the cores with the extra cache only under Balanced. Switch to Balanced here or in Control Panel > Power Options.",
+        )
+        .fix("Switch to Balanced", false, false),
         _ if fast => Check::new(
             "powerplan",
             title,
@@ -625,6 +627,7 @@ pub(crate) fn refresh_check(current: u32, highest: u32) -> Check {
                 "Windows runs your main display at {current} Hz, but it supports {highest} Hz at this resolution. Set it to {highest} Hz in Settings > System > Display > Advanced display to see frame rates above {current}."
             ),
         )
+        .fix("Open display settings", false, false)
     } else {
         Check::new("refresh", title, Status::Ok, format!("{current} Hz."))
     }
@@ -928,6 +931,8 @@ pub(crate) enum SetupFix<'a> {
     NvProfile(&'a Path),
     GpuPref(&'a Path),
     Shaders,
+    Balanced,
+    Display,
 }
 
 // An explicit fix can arrive independently of the last automatic check.
@@ -938,6 +943,8 @@ pub(crate) fn setup_fix<'a>(id: &str, exe: &'a Path) -> Result<SetupFix<'a>> {
         "nvprofile" => Ok(SetupFix::NvProfile(setup_runner(exe)?)),
         "gpupref" => Ok(SetupFix::GpuPref(setup_runner(exe)?)),
         "shaders" => Ok(SetupFix::Shaders),
+        "powerplan" => Ok(SetupFix::Balanced),
+        "refresh" => Ok(SetupFix::Display),
         other => bail!("Nothing to apply for {other}"),
     }
 }
@@ -993,6 +1000,16 @@ pub(crate) fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
             Ok("moonshine-runtime.exe now runs on the High performance GPU.".into())
         }
         SetupFix::Shaders => crate::pcsetup::shaders::clean_shaders(config, root),
+        SetupFix::Balanced => {
+            let ok = command("powercfg.exe").args(["/setactive", BALANCED]).status().is_ok_and(|s| s.success());
+            ensure!(ok, "Windows did not switch the power plan. Choose Balanced in Control Panel > Power Options.");
+            Ok("Power plan set to Balanced. Switch back any time in Control Panel > Power Options.".into())
+        }
+        SetupFix::Display => {
+            let ok = command("explorer.exe").arg("ms-settings:display-advanced").spawn().is_ok();
+            ensure!(ok, "Could not open Windows display settings.");
+            Ok("Windows display settings opened. Pick the highest refresh rate under Choose a refresh rate.".into())
+        }
     }
 }
 

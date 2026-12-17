@@ -807,12 +807,13 @@ impl UpdateTarget<'_> {
 }
 
 /// Resolve the selected tag again. Only the official release hosts determine what to install.
-pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, version: Option<&str>) -> Result<UpdateInfo> {
+pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, version: Option<&str>, repair: bool) -> Result<UpdateInfo> {
     let info = match version {
+        _ if repair => history::repair()?,
         Some(tag) => history::rollback(tag)?,
         None => check()?,
     };
-    if version.is_none() && !info.update_available {
+    if version.is_none() && !repair && !info.update_available {
         bail!("Moonshine v{} is already up to date", info.current_version);
     }
 
@@ -821,7 +822,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
         base,
         current: &current_exe,
         selected: core_exe,
-        rollback: version.is_some(),
+        rollback: version.is_some() && !repair,
     };
     let install_dir = target.root()?;
 

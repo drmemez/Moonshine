@@ -735,7 +735,7 @@ function replaceContent(host: HTMLElement, html: string | DocumentFragment): voi
 
 // Opening links and removing files require an explicit click on their own row.
 function isBulkSetupFix(check: SetupCheck): boolean {
-  return Boolean(check.fix) && !['gpu', 'driver', 'shaders'].includes(check.id)
+  return Boolean(check.fix) && !['gpu', 'driver', 'shaders', 'refresh'].includes(check.id)
 }
 
 function focusPath(key: string): void {

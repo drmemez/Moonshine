@@ -328,6 +328,10 @@ pub(crate) fn check_shader_replace(config: &Config, root: &Path) -> Check {
     check.status = Status::Bad;
     check.fix = None;
     check.detail = format!("{issue} Restore the entire shader-replace folder from the matching release.");
+    if crate::platform::UPDATES {
+        check.fix = Some("Repair from this release");
+        check.reinstall = true;
+    }
     check
 }
 
@@ -353,6 +357,9 @@ pub struct Check {
     pub admin: bool,
     /// The fix takes effect after a restart of Windows.
     pub reboot: bool,
+    /// The fix downloads this version's release again and reinstalls it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub reinstall: bool,
 }
 
 impl Check {
@@ -370,6 +377,7 @@ impl Check {
             fix: None,
             admin: false,
             reboot: false,
+            reinstall: false,
         }
     }
     pub(crate) fn fix(mut self, label: &'static str, admin: bool, reboot: bool) -> Self {
@@ -726,7 +734,8 @@ mod tests {
             Status::Info
         );
         assert_eq!(power_plan_check(None, x3d).detail, "Could not be checked.");
-        assert!(power_plan_check(high, x3d).fix.is_none());
+        assert_eq!(power_plan_check(high, x3d).fix, Some("Switch to Balanced"));
+        assert!(power_plan_check(high, single).fix.is_none());
         assert!(two_die_x3d("AMD Ryzen 9 7950X3D 16-Core Processor"));
         assert!(!two_die_x3d(single) && !two_die_x3d("AMD Ryzen 7 5800X3D 8-Core Processor"));
     }
@@ -1147,7 +1156,9 @@ mod shared_tests {
         }
         let check = check_shader_replace(&config, temp.path());
         assert_eq!(check.status, Status::Bad);
-        assert!(check.fix.is_none() && check.detail.contains("differ"));
+        // Only a fresh copy of the release repairs the pack, never a cleanup.
+        assert!(check.detail.contains("differ") && check.reinstall == crate::platform::UPDATES);
+        assert_eq!(check.fix, crate::platform::UPDATES.then_some("Repair from this release"));
         fs::remove_file(dir.join(SHADOW_OD)).unwrap();
         assert!(check_shader_replace(&config, temp.path()).detail.contains(SHADOW_OD));
         fs::remove_file(dir.join("2dc364df5d3278b8.compute.dxil")).unwrap();
