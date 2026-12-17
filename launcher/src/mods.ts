@@ -61,8 +61,13 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
       row(file.name, { kind, name: file.name }, file.enabled, file.conflict ? conflict : inactive ? paused : '', file.conflict),
     ).join('')
   }
+  const heading = (title: string, detail: string, count?: number) => `<div class="mod-section-head">
+      <h2 class="mod-section-title">${esc(title)}${count ? ` <span class="runtime-tag">${count}</span>` : ''}</h2>
+      <p class="setting-desc">${esc(detail)}</p>
+    </div>`
   const visePanel = vise ? `
     <section class="card">
+      ${heading(t('VISE'), t('The script loader and its plugins and scripts.'))}
       ${row('VISE', { kind: 'vise' }, vise.enabled, vise.canToggle ? '' : t('Check the VISE installation.'), !vise.canToggle)}
       ${group('plugin', vise.pluginsDir, vise.plugins)}
       ${group('script', vise.scriptsDir, vise.scripts)}
@@ -71,7 +76,7 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
   const guide = `<details class="mod-guide"${list.mods.length || vise ? '' : ' open'}>
       <summary>${esc(t('How to install a mod'))}</summary>
       <ol>
-        <li>${esc(t('Download the mod. PortWatch\u2019s mod list shows which ports each mod is tested on; mods made for VODKA load in Moonshine from the same mods folder.'))}</li>
+        <li>${esc(t('Download the mod. PortWatch\u2019s mod list shows which ports each mod is tested on.'))}</li>
         <li>${esc(t('Click Add mod and pick its .zip, .dll or .asi. Moonshine copies it into the mods folder with its own folders, and leaves installers and readme files out.'))}</li>
         <li>${esc(t('Start the game. Logs shows each mod that loaded, and why one did not.'))}</li>
       </ol>
@@ -80,15 +85,20 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
       <button type="button" class="btn sm" data-action="open-link" data-link="mods-list">${esc(t('Open the PortWatch mod list'))}</button>
     </details>`
   return `<div class="mods-page">
-    ${guide}
-    <div class="mod-head"><p class="setting-desc">${esc(t('Only add mods you trust. Add mod takes a .dll, .asi or .zip; you can also copy files into the mods folder.'))}</p><div class="mod-buttons">${add}${refresh}</div></div>
+    <div class="mod-head mod-toolbar"><p class="setting-desc">${esc(t('Only add mods you trust. Add mod takes a .dll, .asi or .zip; you can also copy files into the mods folder.'))}</p>
+      <div class="mod-buttons">${add}${refresh}<button class="btn sm" data-tab="Logs">${esc(t('Logs'))}</button></div></div>
     ${busy ? `<p class="callout" role="status">${esc(t('Stop the current operation before changing mods.'))}</p>` : ''}
     ${list.warnings.length ? `<details class="mod-warning"><summary>${esc(t('Check your mod folders.'))}</summary>
       ${list.warnings.map(warning => `<bdi class="mod-path">${esc(warning)}</bdi>`).join('')}</details>` : ''}
     <section class="card">
+      ${heading(t('Installed mods'), t('Switch a mod off to keep its file without loading it. Changes apply the next time the game starts.'), list.mods.length)}
       ${row(t('Native mods'), { kind: 'native' }, !disabled, list.noMods ? 'LARP_NO_MODS=1' : '', list.noMods)}
       ${native || `<p class="setting-desc">${esc(t('Check the game folder and Moonshine core in Settings → Folders.'))}</p>`}
       ${list.mods.length === 0 ? `<p class="setting-desc">${esc(t('No native mods found.'))}</p>` : ''}
+    </section>
+    ${visePanel}
+    <section class="card">
+      ${heading(t('Folders'), t('Where Moonshine looks for mods.'))}
       <div class="mod-head">
         <div><strong>${esc(t('Extra mods folder'))}</strong>
           <p class="setting-desc">${esc(t('Optional. Mods here load first.'))}</p>
@@ -100,8 +110,7 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
         </div>
       </div>
     </section>
-    ${visePanel}
-    <div class="mod-head"><p class="setting-desc">${esc(t('Check Logs for mods that failed to load.'))}</p>
-      <button class="btn sm" data-tab="Logs">${esc(t('Logs'))}</button></div>
+    ${guide}
+    <p class="setting-desc">${esc(t('Check Logs for mods that failed to load.'))}</p>
   </div>`
 }
