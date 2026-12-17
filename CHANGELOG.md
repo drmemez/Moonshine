@@ -8,6 +8,24 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-17
+
+### Added
+
+- A Linux package, `moonshine-linux-x86_64.tar.gz`, with the app built for Linux. It runs the
+  game through Proton or Wine; see `linux/README.md`.
+
+### Changed
+
+- B's second key is Delete instead of Backspace, which mod menus use to go back.
+
+### Fixed
+
+- First start on a graphics card that cannot run the game (no Direct3D 12, no hardware
+  ray tracing or no Shader Model 6.6) says so at the top and does not install runtimes or
+  prepare shaders.
+
+
 ## [1.0.0] - 2026-12-16
 
 The first full release. Betas from here on are published as pre-releases;
@@ -234,7 +252,8 @@ First Moonshine release, forked from VODKA 0.7.6.
 
 - Upstream's donation, chat and mirror links, and its update checks.
 
-[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/drmemez/Moonshine/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.6...v1.0.0
 [1.0.0-beta.6]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.5...v1.0.0-beta.6
 [1.0.0-beta.5]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.4...v1.0.0-beta.5
