@@ -10,6 +10,7 @@ pub(crate) mod commands;
 mod container;
 mod engine;
 mod keys;
+mod points;
 
 use container::Header;
 
@@ -87,13 +88,14 @@ impl Current {
     }
 }
 
-pub(super) fn list(title: &Path) -> Result<Vec<EditableSave>> {
-    let saves = saves_dir(title);
+/// Every complete story slot under a saves tree: (user folder, game folder,
+/// the slot's container, its current version, the header).
+fn scan(saves: &Path) -> Vec<(String, String, PathBuf, Current, Header)> {
     let mut out = Vec::new();
-    if !plain_dir(&saves) {
-        return Ok(out);
+    if !plain_dir(saves) {
+        return out;
     }
-    for user in entries(&saves).filter(|e| plain_dir(&e.path())) {
+    for user in entries(saves).filter(|e| plain_dir(&e.path())) {
         for game in entries(&user.path()).filter(|e| plain_dir(&e.path())) {
             for slot in entries(&game.path()) {
                 let Some(name) = versioned_name(&slot.path()).map(str::to_owned) else {
@@ -108,20 +110,29 @@ pub(super) fn list(title: &Path) -> Result<Vec<EditableSave>> {
                 if header.slot != current.manifest.name {
                     continue;
                 }
-                out.push(EditableSave {
-                    id: format!(
-                        "{}/{}/{}",
-                        user.file_name().to_string_lossy(),
-                        game.file_name().to_string_lossy(),
-                        header.slot
-                    ),
-                    version: version_of(&current.path),
-                    modified: modified_seconds(&current.path.join(save_layout::MANIFEST)),
+                out.push((
+                    user.file_name().to_string_lossy().into_owned(),
+                    game.file_name().to_string_lossy().into_owned(),
+                    slot.path(),
+                    current,
                     header,
-                });
+                ));
             }
         }
     }
+    out
+}
+
+pub(super) fn list(title: &Path) -> Result<Vec<EditableSave>> {
+    let mut out: Vec<EditableSave> = scan(&saves_dir(title))
+        .into_iter()
+        .map(|(user, game, _, current, header)| EditableSave {
+            id: format!("{user}/{game}/{}", header.slot),
+            version: version_of(&current.path),
+            modified: modified_seconds(&current.path.join(save_layout::MANIFEST)),
+            header,
+        })
+        .collect();
     out.sort_by(|a, b| b.header.saved_at.cmp(&a.header.saved_at).then(a.id.cmp(&b.id)));
     Ok(out)
 }
@@ -345,6 +356,15 @@ mod tests {
         let seven = copied.iter().find(|s| s.header.slot == "SARC0007").unwrap();
         assert_eq!(seven.header.title, after.header.title);
         read(data, &title, &seven.id).unwrap();
-        eprintln!("{} -> v{}, copy in {}", first.id, after.version, seven.id);
+        let added = points::record(&title).unwrap();
+        let all = points::list(&title).unwrap();
+        assert!(added >= 2 && all.len() == added, "{added} {}", all.len());
+        assert_eq!(points::record(&title).unwrap(), 0);
+        let start = all.iter().find(|p| p.title == after.header.title).unwrap();
+        let made = crate::save_import::profiles::create_with(&title, "From a point", |saves| points::fill(&title, &start.id, saves)).unwrap();
+        let profile = serde_json::to_value(&made).unwrap();
+        let profile = profile.as_array().unwrap().iter().find(|p| p["name"] == "From a point").unwrap().clone();
+        assert_eq!(profile["slots"], 1);
+        eprintln!("{} -> v{}, copy in {}, {} points", first.id, after.version, seven.id, all.len());
     }
 }

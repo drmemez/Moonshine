@@ -66,6 +66,7 @@ fn header_checksum(raw: &[u8]) -> u32 {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Header {
+    #[serde(rename = "formatVersion")]
     pub version: u32,
     pub slot: String,
     pub title: String,

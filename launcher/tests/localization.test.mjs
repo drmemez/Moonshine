@@ -340,7 +340,7 @@ test('the Play page keeps preparation results and cancellation available while t
     tx: esc, icons: {}, optionsButton: () => '', layout: () => 'top', renderSessionSummary: () => '', renderFactsBarInner: () => '', renderFirstRunSetup: () => 'SETUP',
     showFirstRun: () => !state.ready || state.firstRunPending,
     renderQuickGraphicsInner: () => 'QUICK',
-    renderSessionCard: () => 'SESSION', renderProfilePicker: () => '', renderProfilesSection: () => '',
+    renderSessionCard: () => 'SESSION', renderProfilePicker: () => '', renderProfilesSection: () => '', renderStorySavesSection: () => '', renderSaveEditor: () => '', storySavesOpen: () => false, refreshStorySaves: async () => {}, renderStoryPointsSection: () => '', refreshStoryPoints: async () => {},
   }
   const bar = statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'actionbar')
   runInNewContext(launcherScript(render.getText() + '\n' + bar.getText()), state)
@@ -763,7 +763,7 @@ test('save import results and option changes render localized, escaped labels', 
   const config = { paths: { dataDir: 'F:/Current' }, launch: {} }
   let notice
   const { renderSaves, setLaunchOptionValue } = runInNewContext(launcherScript(source), {
-    config, launchFields, getLanguage, t, esc, backendText, tx: (...args) => esc(t(...args)), renderProfilesSection: () => '',
+    config, launchFields, getLanguage, t, esc, backendText, tx: (...args) => esc(t(...args)), renderProfilesSection: () => '', renderStorySavesSection: () => '', renderSaveEditor: () => '', storySavesOpen: () => false, refreshStorySaves: async () => {}, renderStoryPointsSection: () => '', refreshStoryPoints: async () => {},
     icons: {}, saveSources: [{ label: 'Backup', dataDir: path, slots: 1 }], setupResults, setupBusy: false,
     saveConfig: async text => { notice = text }, refreshSettingsViewPreservingFocus() {},
   })

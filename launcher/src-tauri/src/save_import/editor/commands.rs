@@ -91,4 +91,44 @@ pub(crate) async fn copy_save_to_slot(
     .await
 }
 
+#[tauri::command]
+pub(crate) async fn list_story_points(data_dir: PathBuf) -> crate::Reply<Vec<points::Point>> {
+    read(move || {
+        let title = title(&data_dir)?;
+        points::record(&title)?;
+        points::list(&title)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn remove_story_point(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    id: String,
+) -> crate::Reply<Vec<points::Point>> {
+    change(state, EDIT_BUSY, move || {
+        let title = title(&data_dir)?;
+        points::remove(&title, &id)?;
+        points::list(&title)
+    })
+    .await
+}
+
+/// A new profile that starts at a story point. It is created inactive, like
+/// any new profile; the player switches to it when ready.
+#[tauri::command]
+pub(crate) async fn start_profile_from_point(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    id: String,
+    name: String,
+) -> crate::Reply<Vec<crate::save_import::profiles::Profile>> {
+    change(state, EDIT_BUSY, move || {
+        let title = title(&data_dir)?;
+        crate::save_import::profiles::create_with(&title, &name, |saves| points::fill(&title, &id, saves))
+    })
+    .await
+}
+
 const EDIT_BUSY: &str = "Close the game before editing saves.";

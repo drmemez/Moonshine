@@ -14,6 +14,8 @@ import { type Page, views } from '../views'
 import { open } from '@tauri-apps/plugin-dialog'
 import { confirmSaveImport, confirmSaveRestore, saveDate, slotCount } from './saves/confirm'
 import { renderProfilesSection } from './save-profiles'
+import { refreshStorySaves, renderSaveEditor, renderStorySavesSection, storySavesOpen } from './save-editor'
+import { refreshStoryPoints, renderStoryPointsSection } from './story-points'
 import './saves.css'
 
 export { confirmSaveImport } from './saves/confirm'
@@ -38,6 +40,8 @@ async function refreshSaveSources(): Promise<void> {
   const reads: Promise<void>[] = []
   if (state.tab === 'Saves') {
     state.saveOverview = overview
+    void refreshStorySaves()
+    void refreshStoryPoints()
     reads.push(
       currentSaves(dataDir).then(value => { overview.current = value }, error => { overview.currentError = String(error) }),
       listSaveBackups(dataDir).then(value => { overview.backups = value }, error => { overview.backupsError = String(error) }),
@@ -86,6 +90,8 @@ function saveReason(reason: string): string {
   if (from) return t('Before import from {0}', from[1])
   const removed = /^Removed profile (.+)$/.exec(reason)
   if (removed) return t('Removed profile {0}', removed[1])
+  const edit = /^Before editing (.+)$/.exec(reason)
+  if (edit) return t('Before editing {0}', edit[1])
   const version = /^Before update to (.+)$/.exec(reason)
   return version ? t('Before update to {0}', version[1]) : reason
 }
@@ -175,7 +181,9 @@ function renderSaves(): string {
         ${backups?.some(b => b.id === undo) ? `<button type="button" class="btn sm" data-action="saves-restore" data-backup="${esc(undo)}" ${destination}${disabled}>${tx('Restore backup')}</button>` : ''}
       </div>` : ''}
     </section>
+    ${renderStorySavesSection()}
     ${renderProfilesSection()}
+    ${renderStoryPointsSection()}
     <section aria-labelledby="save-source-heading">
       <div class="card-head">
         <h2 class="card-title" id="save-source-heading">${tx('Import from another install')}</h2>
@@ -193,7 +201,9 @@ function renderSaves(): string {
 }
 
 const savesPage: Page = {
-  render: () => `<div class="runtimes-stack saves-page">${renderSaves()}</div>`,
+  render: () => storySavesOpen()
+    ? `<div class="runtimes-stack saves-page">${renderSaveEditor()}</div>`
+    : `<div class="runtimes-stack saves-page">${renderSaves()}</div>`,
   restoreFocus: true,
   mounted() {
     if (document.activeElement?.id === 'saves-heading') document.activeElement.scrollIntoView({ block: 'start' })

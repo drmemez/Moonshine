@@ -201,6 +201,19 @@ pub(super) fn list(title: &Path) -> Result<Vec<Profile>> {
 
 /// A new profile, not yet active: empty, or a copy of the active saves.
 pub(super) fn create(title: &Path, name: &str, copy_current: bool) -> Result<Vec<Profile>> {
+    create_with(title, name, |saves| {
+        let current = title.join("saves");
+        if copy_current && regular_directory(&current)? {
+            copy_tree(&current, saves).with_context(|| format!("Copying {}", current.display()))?;
+        } else {
+            fs::create_dir(saves)?;
+        }
+        Ok(())
+    })
+}
+
+/// A new, inactive profile whose saves folder `fill` creates.
+pub(crate) fn create_with(title: &Path, name: &str, fill: impl FnOnce(&Path) -> Result<()>) -> Result<Vec<Profile>> {
     let mut state = load(title)?;
     let name = clean_name(&state, name, None)?;
     let id = format!("p-{}", now().as_nanos());
@@ -211,13 +224,7 @@ pub(super) fn create(title: &Path, name: &str, copy_current: bool) -> Result<Vec
     fs::create_dir_all(root(title))?;
     let staging = tempfile::tempdir_in(root(title))?;
     let saves = staging.path().join("saves");
-    let current = title.join("saves");
-    if copy_current && regular_directory(&current)? {
-        copy_tree(&current, &saves)
-            .with_context(|| format!("Copying {}", current.display()))?;
-    } else {
-        fs::create_dir(&saves)?;
-    }
+    fill(&saves)?;
     fs::rename(staging.keep(), root(title).join(&id))
         .with_context(|| format!("Creating the profile {name}"))?;
     state.profiles.push(Entry {

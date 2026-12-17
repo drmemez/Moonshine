@@ -25,7 +25,7 @@ function fixture() {
     settingsRequest: 0, pathFields: [], icons: {},
     bindingsRevision: 0, bindingsState: { keys: {} }, bindingsSource: { path: 'A/bindings.ini' },
     bindingsLoading: false, capturingBind: null, bindingsReloads: 0,
-    document: {}, getLanguage: () => 'en', settingValue: () => '', t: key => 'translated ' + key, tx: key => key, esc: String, backendText: String, renderProfilesSection: () => '', refreshSaveProfiles: async () => {},
+    document: {}, getLanguage: () => 'en', settingValue: () => '', t: key => 'translated ' + key, tx: key => key, esc: String, backendText: String, renderProfilesSection: () => '', renderStorySavesSection: () => '', renderSaveEditor: () => '', storySavesOpen: () => false, refreshStorySaves: async () => {}, renderStoryPointsSection: () => '', refreshStoryPoints: async () => {}, refreshSaveProfiles: async () => {},
     el() {}, renderNotice() {}, updateSetupBadge() {}, updateSystemBadge() {}, syncFrameRateCheck() {}, flushPendingWrites() {}, saveConfig() {},
     refreshSettings() {}, refreshReady() {}, renderPane() { state.html = state.renderSaves() },
     refreshBindings() { state.bindingsReloads++ },

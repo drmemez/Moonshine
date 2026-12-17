@@ -474,6 +474,23 @@ folder or its `saves` folder.
 Not imported: XCL keeps saves in its own container format, and saves from a PS5 or an Xbox console
 need converting before any PC port can read them.
 
+### Editing saves
+
+**Story saves** on the Saves page opens a save in the editor: money, stats and skills, the
+relationship meter (with a lock), weapons and ammo, outfits for Lucia and Jason, cars and
+properties, the map, collectibles and 100% completion, trophies and cheats. **Unlock everything**
+queues all of it at once. Nothing is written until you review the list of changes, a backup is
+taken first, and the new version is read back before it counts. Close the game before saving.
+
+Story progress itself (which missions are done) cannot be set. Instead the **Story timeline** keeps
+a copy of every story save Moonshine sees, and **New profile from here** starts a separate
+playthrough from any of them; **Skip the prologue** starts one from the first save past it.
+
+Saves are encrypted. The editor needs the save key once: **Download the save key** fetches it from
+its published source, or **Load key file…** reads a copy you already have. Editing is based on
+[Save Garage](https://github.com/NotHGM/save-garage) by NotHGM. Moonshine ships a modified version
+of it; it is not made or supported by NotHGM.
+
 ## Mods
 
 1. Download the mod. [PortWatch's mod list](https://portwatch-vi.xyz/mods/) shows which ports each
@@ -625,6 +642,10 @@ runtime you choose to install. New versions are announced on the Releases page.
 Moonshine is licensed under GPL-3.0-or-later; see [LICENSE](LICENSE). It builds on VODKA and on the
 projects and people listed in [CREDITS.md](CREDITS.md). Third-party source keeps its upstream
 notices.
+
+Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage). The save editor bundles a
+modified version of it under GPL-3.0 with its NOTICE in `third_party/save-garage`; the save
+container format was first documented by gta6-ps5-to-victory (MIT).
 
 Moonshine is an independent project and is not affiliated with, endorsed by or connected to the
 game's developer or publisher. All trademarks belong to their owners.

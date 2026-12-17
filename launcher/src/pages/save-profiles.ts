@@ -104,7 +104,7 @@ export function renderProfilesSection(): string {
   </section>`
 }
 
-function askProfileName(heading: string, initial: string, action: string, offerCopy: boolean): Promise<{ name: string; copy: boolean } | null> {
+export function askProfileName(heading: string, initial: string, action: string, offerCopy: boolean): Promise<{ name: string; copy: boolean } | null> {
   const dialog = document.createElement('dialog')
   dialog.className = 'save-confirm'
   dialog.setAttribute('aria-labelledby', 'profile-heading')

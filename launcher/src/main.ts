@@ -1,3 +1,4 @@
+import { isSaveEditorField, onSaveEditorInput, runSaveEditorAction } from './pages/save-editor'
 import { editRunner, resolvePendingImport, runRunnerAction } from './runner-actions'
 import type { DiagnosticLogLine, DiagnosticStatus } from './api/diagnostics'
 import { listenForProcessStatus } from './api/launcherShell'
@@ -121,7 +122,9 @@ function wireEvents(): void {
     if (!button || (state.updateInstalling && !button.closest('.win-controls'))) return
 
     try {
-      if (button.dataset.runnerAction) {
+      if (button.dataset.se) {
+        await runSaveEditorAction(button)
+      } else if (button.dataset.runnerAction) {
         await runRunnerAction(button.dataset.runnerAction)
       } else if (button.dataset.uiScale) {
         writeUiScale(button.dataset.uiScale)
@@ -245,7 +248,9 @@ function wireEvents(): void {
     if (state.updateInstalling) return
     const target = event.target as HTMLInputElement | HTMLSelectElement
     if (noteProfileInput(target)) return
-    if (target.dataset.runnerField) {
+    if (isSaveEditorField(target)) {
+      onSaveEditorInput(target, true)
+    } else if (target.dataset.runnerField) {
       void editRunner(target.dataset.runnerField, target.value).catch(error => setNotice(error, true))
     } else if (target.dataset.mod && target instanceof HTMLInputElement) {
       const action: ModChange = JSON.parse(decodeURIComponent(target.dataset.mod))
@@ -301,6 +306,10 @@ function wireEvents(): void {
     if (state.updateInstalling) return
     const target = event.target as HTMLInputElement
     if (noteProfileInput(target)) return
+    if (target.dataset.seInput) {
+      onSaveEditorInput(target, true)
+      return
+    }
 
     if (target.dataset.path === 'cacheDir') {
       // Invalidate older checks as soon as typing resumes, before the next blur.
