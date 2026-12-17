@@ -8,6 +8,26 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [2.1.0-beta.2] - 2026-12-17
+
+### Added
+
+- Story moves in the running game. Saves → Story and missions → In the game connects to the game while you play and moves its story with the game's own story system: Go here in game runs the game's jump to any mission, Pass in game passes the mission you are on. The missions on the way are passed by the game itself, so safehouses, phone apps, contacts and objectives match where you land, and the game writes its own save. Your saves are backed up before every move.
+- The game link is installed from the same page in one click: Moonshine downloads ViceHook 0.14.2 (MIT, by 0x000NULL) from its GitHub release, checks its SHA-256, puts it in the mods folder with its licence and turns on its control pipe. A ViceHook you already have is kept as it is.
+- Story repairs in the save editor: Raul won't call Lucia, Monty's intel missing, cell towers for Hidden Charges, missions that stall because you already own the clothes or guns they hand out, gang hideout watches, missed time-limited events, street encounters that never come back, and passing open side tasks one by one.
+- Save packs import from .rar and .7z archives as well as .zip.
+
+### Fixed
+
+- An archive import stops as soon as what it unpacks passes the size limit, and an archive whose contents can't be listed is refused.
+
+### Notes
+
+- In the game needs the game running with a save loaded, in free roam and unpaused. A jump started during a mission or cutscene does not tear the running mission down cleanly.
+- A jump can leave cash and some per-mission stats different from playing the missions (ViceHook's own tests saw cash at $0 after a jump). The save editor can set them afterwards.
+- This save and A new save still change save files offline: they move the story position but not what skipped missions set up in the world. Load such a save and use In the game to make the world match.
+- Moves in the running game have not been run in game on this build yet.
+
 ## [2.0.1] - 2026-12-17
 
 ### Changed
