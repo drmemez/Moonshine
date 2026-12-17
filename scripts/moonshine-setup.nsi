@@ -402,6 +402,7 @@ Section "Uninstall"
   Delete "$INSTDIR\Uninstall.exe"
   Delete "$INSTDIR\Moonshine.exe.old"
   Delete "$INSTDIR\moonshine-runtime.exe.old"
+  !insertmacro RemoveFolder "$LOCALAPPDATA\Moonshine\save-editor-pyc"
 
   ; Only in the folder Setup registered: this program may have been copied elsewhere.
   ReadRegStr $2 HKCU "${APP_KEY}" "InstallDir"

@@ -24,6 +24,11 @@ in the VODKA builds it is forked from, are kept in
 - Fine-tune on the Play page is always shown under the graphics modes instead of folded away.
 - Settings are grouped under Game, Controls, Moonshine and Advanced. The change counts beside
   each category are gone.
+- Story moves and save editor changes are staged first. Picking a mission, Skip or a chapter
+  marks it as Picked, and nothing is written until Apply to save. Unlock everything waits for
+  Apply to save too. A green Save updated box says where the save is afterwards.
+- No graphics mode caps the frame rate above the display's refresh rate, and the mode cards
+  show the refresh rate. GTX 10 and 16 series cards get the entry tier by name.
 - Every layout shows the same Last session card and status list. Sidebar shows them beside the
   Play page like Top bar does, so the side rail has no empty gaps.
 
@@ -32,11 +37,22 @@ in the VODKA builds it is forked from, are kept in
 - Delete save on every story save card. All saves are backed up first, so a deleted save can
   be restored from Backups.
 - Delete backup on every backup, and Delete all backups.
+- Moving a save's story loads the player in where that mission starts in the world, read from
+  the game's own mission start table. Skip loads in at the next main mission's start; a
+  mission with no fixed start uses the nearest one in the same chapter.
+
+### Fixed
+
+- Moving a save forward left earlier chapter tasks open on the objectives list (Pick Up a Gun,
+  Go See Cal, Collect Brian's Rent and others). Tasks that no mission at or after the target
+  still needs are closed, the way the game closes them.
 
 ### Removed
 
 - About 230 unused translation entries, unused code in the app and the save editor, and an
   old 13 GB build folder from the source tree.
+- The save editor's teleport height map (1.6 MB), unused since Teleport was removed. Updating
+  removes it from the install.
 
 ### Notes
 
@@ -45,10 +61,17 @@ in the VODKA builds it is forked from, are kept in
 - Delete profile isn't offered for the profile the game uses; open another one first.
 - Choosing a save profile is asked once per start of Moonshine. A Play started from the
   desktop shortcut uses the profile the game used last.
-- The save editor's money, stats, weapons, clothes and cars still run on a modified Save
-  Garage (NotHGM, https://github.com/NotHGM/save-garage). Its licence requires that credit in
-  the app and the README while its code ships, so it is on System, About. It goes away when
-  those parts are rewritten in Moonshine's own code.
+- The save editor's money, stats, weapons, clothes, cars, completion and trophies run on a
+  modified Save Garage (NotHGM, https://github.com/NotHGM/save-garage). Its licence requires
+  that credit in the app and the README, so it is on System, About. Story moves, new saves and
+  load-in positions are Moonshine's own code.
+- The save editor's compiled Python cache moved to %LOCALAPPDATA%\Moonshine\save-editor-pyc;
+  the old one in the data folder is removed on first use.
+- Load-in positions are mission start points. A few missions begin with a phone call and have
+  none; those use the nearest start in the same chapter. Moving back to the prologue leaves
+  the position to the game.
+- Cars, garages and homes need free spots: the game keeps 40 vehicles at most, and a car that
+  doesn't fit says so instead of being added.
 
 ## [1.0.7] - 2026-12-17
 
