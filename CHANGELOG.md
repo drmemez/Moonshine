@@ -8,6 +8,17 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-16
+
+The first full release. Betas from here on are published as pre-releases;
+full releases always replace them.
+
+### Removed
+
+- Upstream's disabled foliage mesh shaders, which were neither built nor
+  shipped.
+
+
 ## [1.0.0-beta.6] - 2026-12-16
 
 ### Changed
@@ -223,7 +234,8 @@ First Moonshine release, forked from VODKA 0.7.6.
 
 - Upstream's donation, chat and mirror links, and its update checks.
 
-[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.6...HEAD
+[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.6...v1.0.0
 [1.0.0-beta.6]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.5...v1.0.0-beta.6
 [1.0.0-beta.5]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.4...v1.0.0-beta.5
 [1.0.0-beta.4]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.3...v1.0.0-beta.4
