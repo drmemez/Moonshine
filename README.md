@@ -10,9 +10,9 @@ system services and turns the console's graphics work into Direct3D 12 for your 
 desktop app scans your hardware, picks settings that fit it, prepares the shaders and starts the
 game.
 
-> **Status:** beta (1.0.0-beta). The game is playable from the prologue into the open world on the
-> tested PC. Expect changes between betas, and read [Benchmarks](#benchmarks) for what has been
-> measured and what is still an estimate.
+> **Status:** 1.0.0. The game is playable from the prologue into the open world on the tested PC.
+> Moonshine updates itself from here on. Read [Benchmarks](#benchmarks) for what has been measured
+> and what is still an estimate.
 
 This repository and its releases contain no game files, game code, game assets, saves, caches or
 proprietary SDK binaries. You supply your own copy of the game. Moonshine is an independent project
