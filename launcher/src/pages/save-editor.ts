@@ -764,7 +764,7 @@ function sectionValues(ed: EditorState): string {
     <div class="se-pending-bar se-values-bar">
       <span>${count === 1 ? tx('1 value changed') : count ? tx('{0} values changed', count) : tx('Change a value above, then save.')}</span>
       <button type="button" class="btn sm ghost" data-se="values-discard"${count && !busy ? '' : ' disabled'}>${tx('Discard')}</button>
-      <button type="button" class="btn sm primary" data-se="values-save"${count && !busy ? '' : ' disabled'}>${icons.check}<span>${tx('Save values')}</span></button>
+      <button type="button" class="btn sm primary" data-se="values-save"${count && !busy ? '' : ' disabled'}>${icons.check}<span>${tx('Apply to save')}</span></button>
     </div>`
 }
 
@@ -796,7 +796,7 @@ async function saveValues(ed: EditorState): Promise<void> {
   const list = [...vs.edits.values()]
   const body = `<ul class="se-confirm-list">${list.map(e => `<li><code>${esc(e.label)}</code>: ${esc(e.old)} → <strong>${esc(e.value)}</strong></li>`).join('')}</ul>
     <p>${tx('The save is backed up first.')}</p>`
-  if (!await confirmAction(list.length === 1 ? t('Save the changed value?') : t('Save {0} changed values?', list.length), body, t('Save values'))) return
+  if (!await confirmAction(list.length === 1 ? t('Save the changed value?') : t('Save {0} changed values?', list.length), body, t('Apply to save'))) return
   ed.busy = t('Saving…')
   redrawEditor()
   try {
@@ -837,9 +837,9 @@ function pendingBar(ed: EditorState): string {
       ${failed.length ? `<ul>${failed.map(f => `<li>${esc(stepLabel(f.label))}: ${esc(errorText(f.error?.code ?? ''))}${f.error?.detail && f.error.detail !== f.error.code ? ` <small>${esc(f.error.detail)}</small>` : ''}</li>`).join('')}</ul>` : ''}
     </div>` : ''}
     <div class="se-pending-bar">
-      <span>${count ? tx('{0} changes ready', count) : tx('No changes yet. Pick some above.')}</span>
+      <span>${count ? tx('{0} changes not saved yet', count) : tx('No changes yet. Pick some above.')}</span>
       <button type="button" class="btn sm ghost" data-se="discard"${count ? disabled : ' disabled'}>${tx('Discard')}</button>
-      <button type="button" class="btn sm primary" data-se="apply"${count ? disabled : ' disabled'}>${icons.check}<span>${tx('Review & save')}</span></button>
+      <button type="button" class="btn sm primary" data-se="apply"${count ? disabled : ' disabled'}>${icons.check}<span>${tx('Apply to save')}</span></button>
     </div>
   </div>`
 }
@@ -960,7 +960,7 @@ async function applyPending(): Promise<void> {
   const ok = await confirmAction(t('Save these changes?'), `
     <ul class="se-confirm-list">${list}</ul>
     <p>${tx('Moonshine backs up all your saves first, writes the changes as a new version of this save, and checks that it reads back before finishing.')}</p>
-    <p>${tx('Close the game before saving. Load the save from the game menu to see the changes.')}</p>`, t('Save changes'))
+    <p>${tx('Close the game before saving. Load the save from the game menu to see the changes.')}</p>`, t('Apply to save'))
   if (!ok || editor !== ed || editorBlocked()) return
   ed.busy = t('Saving changes…')
   redrawEditor()
@@ -1146,7 +1146,9 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
       case 'unlock-all':
         ed.quick = new Set(QUICK_ACTIONS.map(a => a.key))
         queueQuick(ed)
-        await applyPending()
+        setNotice(t('Everything is ready to unlock. Press Apply to save to write it to the save.'))
+        redrawEditor()
+        document.querySelector<HTMLElement>('[data-se="apply"]')?.focus()
         return
       case 'queue-quick':
         queueQuick(ed)

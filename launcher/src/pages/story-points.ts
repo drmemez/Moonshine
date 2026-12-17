@@ -30,6 +30,10 @@ interface StoryState {
   showAll?: boolean
   target?: Target
   sides?: boolean
+  /** A move picked on the mission list, written only once Apply to save is pressed. */
+  pending?: { mission: string; skip: boolean }
+  /** What the last applied move did, kept on screen until the next pick. */
+  done?: string
 }
 
 let story: StoryState | undefined
@@ -102,6 +106,7 @@ export async function refreshStoryPoints(): Promise<void> {
   const keep = story?.dataDir === dataDir ? story : undefined
   const next: StoryState = {
     dataDir, chapter: keep?.chapter, showAll: keep?.showAll, save: keep?.save, view: keep?.view, target: keep?.target, sides: keep?.sides,
+    pending: keep?.pending, done: keep?.done,
   }
   try {
     const [line, saves] = await Promise.all([
@@ -110,7 +115,7 @@ export async function refreshStoryPoints(): Promise<void> {
     ])
     next.line = line
     next.saves = saves
-    if (!next.save || !saves.some(s => s.id === next.save)) next.save = defaultSave(saves)
+    if (!next.save || !saves.some(s => s.id === next.save)) { next.save = defaultSave(saves); next.pending = undefined }
   } catch (error) {
     next.error = String(error)
   }
@@ -157,6 +162,29 @@ function renderWhere(view: StoryView, disabled: string): string {
     <div class="runtime-actions">
       ${shown.map(m => `<button type="button" class="btn sm primary" data-action="story-skip" data-mission="${esc(m.id)}"${disabled}>${tx('Skip {0}', m.title)}</button>`).join('')}
     </div>
+  </div>`
+}
+
+function moveHeading(mission: StoryMission, skip: boolean): string {
+  return skip ? t('Skip {0}', mission.title) : t('Play from {0}', mission.title)
+}
+
+function renderDone(): string {
+  return story?.done ? `<div class="sp-done" role="status"><strong>${tx('Save updated')}</strong><span>${esc(story.done)}</span></div>` : ''
+}
+
+function renderPending(disabled: string): string {
+  const pick = story?.pending
+  const mission = pick ? missions().find(m => m.id === pick.mission) : undefined
+  const save = story?.saves?.find(s => s.id === story?.save)
+  if (!pick || !mission || !save) return ''
+  return `<div class="sp-pending" role="region" aria-label="${tx('Changes')}">
+    <div class="sp-pending-copy">
+      <strong>${esc(moveHeading(mission, pick.skip))}</strong>
+      <small>${tx('Nothing changes in {0} until you press Apply to save.', slotName(save))}</small>
+    </div>
+    <button type="button" class="btn sm ghost" data-action="story-cancel"${disabled}>${tx('Cancel')}</button>
+    <button type="button" class="btn sm primary" data-action="story-apply" id="story-apply"${disabled}>${tx('Apply to save')}</button>
   </div>`
 }
 
@@ -208,8 +236,10 @@ function renderMissions(view: StoryView | undefined, disabled: string): string {
   const rows = list.filter(m => m.chapter === chosen).map(m => {
     const isNext = next.has(m.id)
     const isDone = done.has(m.id)
+    const picked = mode === 'save' && story?.pending?.mission === m.id
     const tags = [
       m.optional ? `<span class="runtime-tag">${tx('Side')}</span>` : '',
+      picked ? `<span class="runtime-tag warn">${tx('Picked')}</span>` : '',
       isNext ? `<span class="runtime-tag">${tx('Up next')}</span>` : '',
       isDone ? `<span class="runtime-tag ok">${tx('Done')}</span>` : '',
     ].join(' ')
@@ -218,7 +248,7 @@ function renderMissions(view: StoryView | undefined, disabled: string): string {
       : isNext
         ? `<button type="button" class="btn sm" data-action="story-skip" data-mission="${esc(m.id)}"${disabled}>${tx('Skip')}</button>`
         : `<button type="button" class="btn sm" data-action="story-to" data-mission="${esc(m.id)}"${disabled}>${tx('Play from here')}</button>`
-    return `<li class="sp-mission ready${isNext ? ' here' : ''}${isDone ? ' done' : ''}">
+    return `<li class="sp-mission ready${isNext ? ' here' : ''}${isDone ? ' done' : ''}${picked ? ' picked' : ''}">
       <span class="sp-order">${m.order}</span>
       <span class="sp-mission-title"><bdi>${esc(m.title)}</bdi> ${tags}</span>
       <span class="sp-mission-act">${act}</span>
@@ -281,8 +311,10 @@ function renderBody(ours: StoryState | undefined, disabled: string): string {
   if (mode === 'save' && !view) return `${renderOptions(disabled)}${picker}<p class="save-empty">${tx('Reading the story…')}</p>`
   return `${renderOptions(disabled)}${picker}
     ${mode === 'save' && view ? renderWhere(view, disabled) : ''}
+    ${mode === 'save' && view ? renderDone() : ''}
     ${renderJump(disabled)}
-    ${renderMissions(view, disabled)}`
+    ${renderMissions(view, disabled)}
+    ${mode === 'save' && view ? renderPending(disabled) : ''}`
 }
 
 export function renderStoryPointsSection(): string {
@@ -346,7 +378,7 @@ async function moveStory(missionId: string, skip: boolean): Promise<void> {
   const behind = view.position.done.includes(mission.id)
     || (view.position.upNext.length > 0 && view.position.upNext.every(id => view.missions.findIndex(m => m.id === id) > order))
   const slot = slotName(save)
-  const heading = skip ? t('Skip {0}', mission.title) : t('Play from {0}', mission.title)
+  const heading = moveHeading(mission, skip)
   const body = `<p>${skip
     ? tx('{0} counts as passed in this save ({1}) and the story moves on to what comes after it.', mission.title, slot)
     : behind
@@ -355,14 +387,15 @@ async function moveStory(missionId: string, skip: boolean): Promise<void> {
     ${sides ? `<p>${tx('Side missions before it are passed too, where the story allows it.')}</p>` : ''}
     <p>${tx('Money, weapons and other rewards from passed missions are not added. Your saves are backed up first, so you can undo this from Backups.')}</p>
     <p>${tx('Load the save from the game menu after this.')}</p>`
-  if (!await confirmAction(heading, body, skip ? t('Skip') : t('Play from here'))) return
+  if (!await confirmAction(heading, body, t('Apply to save'))) return
   const moved = await change(dataDir => setSaveStory(dataDir, state.config.paths.gameDir, save.id, mission.id, skip, sides))
   if (!moved) return
   const next = moved.position.upNext.map(id => view.missions.find(m => m.id === id)?.title).filter(Boolean)
-  setNotice(next.length
+  const said = next.length
     ? t('{0} is now at {1} ({2}). Up next: {3}.', slot, chapterName(moved.position.chapter), percentText(moved.percent), next.join(', '))
-    : t('{0} is now at {1} ({2}).', slot, chapterName(moved.position.chapter), percentText(moved.percent)))
-  if (story) story.chapter = moved.position.chapter
+    : t('{0} is now at {1} ({2}).', slot, chapterName(moved.position.chapter), percentText(moved.percent))
+  setNotice(said)
+  if (story) { story.chapter = moved.position.chapter; story.pending = undefined; story.done = said }
   await import('./save-editor').then(m => m.refreshStorySaves())
   await refreshStoryPoints()
 }
@@ -389,11 +422,21 @@ export async function runStoryPointAction(name: string, trigger?: HTMLElement): 
     views.renderPane()
     document.querySelector<HTMLElement>(`[data-action="point-chapter"][data-chapter="${trigger?.dataset.chapter}"]`)?.focus()
   } else if (name === 'story-target') {
-    if (story) story.target = trigger?.dataset.value === 'new' ? 'new' : 'save'
+    if (story) { story.target = trigger?.dataset.value === 'new' ? 'new' : 'save'; story.pending = undefined }
     views.renderPane()
     document.querySelector<HTMLElement>(`[data-action="story-target"][data-value="${target()}"]`)?.focus()
   } else if (name === 'story-to' || name === 'story-skip') {
-    await moveStory(trigger?.dataset.mission ?? '', name === 'story-skip')
+    const mission = trigger?.dataset.mission ?? ''
+    if (target() === 'new') return moveStory(mission, false)
+    if (story) { story.pending = { mission, skip: name === 'story-skip' }; story.done = undefined }
+    views.renderPane()
+    document.getElementById('story-apply')?.focus()
+  } else if (name === 'story-apply') {
+    const pick = story?.pending
+    if (pick) await moveStory(pick.mission, pick.skip)
+  } else if (name === 'story-cancel') {
+    if (story) story.pending = undefined
+    views.renderPane()
   } else if (name === 'point-import-folder' || name === 'point-import-zip') {
     const zip = name === 'point-import-zip'
     const chosen = await open(zip
@@ -445,6 +488,8 @@ document.addEventListener('change', event => {
   }
   if (!(input instanceof HTMLSelectElement) || input.id !== 'story-save-select' || !story) return
   story.save = input.value
+  story.pending = undefined
+  story.done = undefined
   story.view = undefined
   story.viewError = undefined
   views.renderPane()

@@ -362,6 +362,22 @@
 .sp-jump { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-block: 10px; font-size: 13px; }
 .sp-jump > span { color: var(--fg-muted); }
 .sp-mission.done .sp-mission-title { color: var(--fg-muted); }
+.sp-mission.picked { background: color-mix(in srgb, var(--warn) 9%, transparent); border-radius: 6px; }
+.sp-pending {
+  position: sticky; inset-block-end: 0; z-index: 1;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 12px 16px; margin-block: 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent); backdrop-filter: blur(8px);
+}
+.sp-pending-copy { flex: 1; display: grid; gap: 2px; min-inline-size: 200px; }
+.sp-pending-copy strong { font-size: 13.5px; }
+.sp-pending-copy small { font-size: 12px; color: var(--fg-muted); }
+.sp-done {
+  display: grid; gap: 2px; padding: 10px 14px; margin-block: 10px; font-size: 13px;
+  border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent); border-radius: 10px;
+  background: color-mix(in srgb, var(--ok) 8%, transparent);
+}
+.sp-done strong { color: var(--ok); }
 .runtime-tag.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
 .sp-all > summary { cursor: pointer; font-size: 13px; color: var(--fg-muted); padding-block: 6px; }
 .sp-all[open] > summary { color: var(--fg); }
