@@ -1974,9 +1974,7 @@ export default {
   "Side": "Secondaire",
   "Chapter": "Chapitre",
   "Add saves…": "Ajouter des sauvegardes…",
-  "Add a save pack (.zip)…": "Ajouter un pack de sauvegardes (.zip)…",
   "Choose a save pack": "Choisir un pack de sauvegardes",
-  "Zip archive": "Archive ZIP",
   "Choose a folder with saves": "Choisir un dossier contenant des sauvegardes",
   "Added {0} saves to the timeline.": "{0} sauvegardes ajoutées à la chronologie.",
   "Those saves are already on the timeline.": "Ces sauvegardes sont déjà dans la chronologie.",
@@ -2253,4 +2251,7 @@ export default {
   "Mid-range": "Milieu de gamme",
   "High-end": "Haut de gamme",
   "Enthusiast": "Passionné",
+  "Story repairs": "Réparations de l’histoire",
+  "Add a save pack (.zip, .rar or .7z)…": "Ajouter un pack de sauvegardes (.zip, .rar ou .7z)…",
+  "Save pack": "Pack de sauvegardes",
 } satisfies Record<string, string>

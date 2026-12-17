@@ -1897,9 +1897,7 @@ export default {
   "Side": "サイド",
   "Chapter": "チャプター",
   "Add saves…": "セーブを追加…",
-  "Add a save pack (.zip)…": "セーブパック (.zip) を追加…",
   "Choose a save pack": "セーブパックを選択",
-  "Zip archive": "ZIP アーカイブ",
   "Choose a folder with saves": "セーブのあるフォルダーを選択",
   "Added {0} saves to the timeline.": "{0} 件のセーブをタイムラインに追加しました。",
   "Those saves are already on the timeline.": "これらのセーブはすでにタイムラインにあります。",
@@ -2176,4 +2174,7 @@ export default {
   "Mid-range": "ミドルレンジ",
   "High-end": "ハイエンド",
   "Enthusiast": "エンスージアスト",
+  "Story repairs": "ストーリーの修復",
+  "Add a save pack (.zip, .rar or .7z)…": "セーブパックを追加（.zip、.rar、.7z）…",
+  "Save pack": "セーブパック",
 } satisfies Record<string, string>

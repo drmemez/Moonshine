@@ -1950,9 +1950,7 @@ export default {
   "Side": "사이드",
   "Chapter": "챕터",
   "Add saves…": "세이브 추가…",
-  "Add a save pack (.zip)…": "세이브 팩(.zip) 추가…",
   "Choose a save pack": "세이브 팩 선택",
-  "Zip archive": "ZIP 압축 파일",
   "Choose a folder with saves": "세이브가 있는 폴더 선택",
   "Added {0} saves to the timeline.": "타임라인에 세이브 {0}개를 추가했습니다.",
   "Those saves are already on the timeline.": "해당 세이브는 이미 타임라인에 있습니다.",
@@ -2229,4 +2227,7 @@ export default {
   "Mid-range": "중급형",
   "High-end": "고급형",
   "Enthusiast": "하이엔드 최상급",
+  "Story repairs": "스토리 복구",
+  "Add a save pack (.zip, .rar or .7z)…": "세이브 팩 추가(.zip, .rar 또는 .7z)…",
+  "Save pack": "세이브 팩",
 } satisfies Record<string, string>

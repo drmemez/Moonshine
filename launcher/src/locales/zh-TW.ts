@@ -1974,9 +1974,7 @@ export default {
   "Side": "支線",
   "Chapter": "章節",
   "Add saves…": "新增存檔…",
-  "Add a save pack (.zip)…": "新增存檔包 (.zip)…",
   "Choose a save pack": "選擇存檔包",
-  "Zip archive": "ZIP 壓縮檔",
   "Choose a folder with saves": "選擇包含存檔的資料夾",
   "Added {0} saves to the timeline.": "已將 {0} 個存檔新增到時間軸。",
   "Those saves are already on the timeline.": "這些存檔已在時間軸中。",
@@ -2253,4 +2251,7 @@ export default {
   "Mid-range": "中階",
   "High-end": "高階",
   "Enthusiast": "發燒級",
+  "Story repairs": "劇情修復",
+  "Add a save pack (.zip, .rar or .7z)…": "新增存檔包（.zip、.rar 或 .7z）…",
+  "Save pack": "存檔包",
 } satisfies Record<string, string>

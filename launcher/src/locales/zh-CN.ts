@@ -1934,9 +1934,7 @@ export default {
   "Side": "支线",
   "Chapter": "章节",
   "Add saves…": "添加存档…",
-  "Add a save pack (.zip)…": "添加存档包 (.zip)…",
   "Choose a save pack": "选择存档包",
-  "Zip archive": "ZIP 压缩包",
   "Choose a folder with saves": "选择包含存档的文件夹",
   "Added {0} saves to the timeline.": "已将 {0} 个存档添加到时间线。",
   "Those saves are already on the timeline.": "这些存档已在时间线中。",
@@ -2213,4 +2211,7 @@ export default {
   "Mid-range": "中端",
   "High-end": "高端",
   "Enthusiast": "发烧级",
+  "Story repairs": "剧情修复",
+  "Add a save pack (.zip, .rar or .7z)…": "添加存档包（.zip、.rar 或 .7z）…",
+  "Save pack": "存档包",
 } satisfies Record<string, string>

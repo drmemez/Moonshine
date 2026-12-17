@@ -1818,9 +1818,7 @@ export default {
   "Side": "Secundaria",
   "Chapter": "Capítulo",
   "Add saves…": "Añadir partidas…",
-  "Add a save pack (.zip)…": "Añadir un paquete de partidas (.zip)…",
   "Choose a save pack": "Elegir un paquete de partidas",
-  "Zip archive": "Archivo ZIP",
   "Choose a folder with saves": "Elegir una carpeta con partidas",
   "Added {0} saves to the timeline.": "Se añadieron {0} partidas a la línea temporal.",
   "Those saves are already on the timeline.": "Esas partidas ya están en la línea temporal.",
@@ -2097,4 +2095,7 @@ export default {
   "Mid-range": "Gama media",
   "High-end": "Gama alta",
   "Enthusiast": "Entusiasta",
+  "Story repairs": "Reparaciones de la historia",
+  "Add a save pack (.zip, .rar or .7z)…": "Añadir un paquete de partidas (.zip, .rar o .7z)…",
+  "Save pack": "Paquete de partidas",
 } satisfies Record<string, string>

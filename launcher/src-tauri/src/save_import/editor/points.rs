@@ -200,17 +200,48 @@ fn unzip(file: &Path, into: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Unpacks a .rar or .7z with the tar that ships with Windows, which refuses
+/// entries that would land outside `into`. The listing is checked first so a
+/// pack can't be bigger than a zip is allowed to be.
+#[cfg(windows)]
+fn unpack_archive(file: &Path, into: &Path) -> Result<()> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let tar = std::env::var_os("SystemRoot")
+        .map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from)
+        .join("System32")
+        .join("tar.exe");
+    let run = |args: &[&std::ffi::OsStr]| {
+        std::process::Command::new(&tar).args(args).creation_flags(CREATE_NO_WINDOW).output().context("Windows' tar could not be started")
+    };
+    let list = run(&["-tvf".as_ref(), file.as_os_str()])?;
+    ensure!(list.status.success(), "That file is not an archive Moonshine can open");
+    let text = String::from_utf8_lossy(&list.stdout);
+    ensure!(text.lines().count() <= MAX_ZIP_ENTRIES, "That archive is too large to be a save pack");
+    let total: u64 = text.lines().filter_map(|l| l.split_whitespace().nth(4)?.parse::<u64>().ok()).sum();
+    ensure!(total <= MAX_ZIP_BYTES, "That archive is too large to be a save pack");
+    let out = run(&["-xf".as_ref(), file.as_os_str(), "-C".as_ref(), into.as_os_str()])?;
+    ensure!(out.status.success(), "That archive could not be unpacked");
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn unpack_archive(_file: &Path, _into: &Path) -> Result<()> {
+    anyhow::bail!("Unpack the archive first, then add its folder")
+}
+
 /// Adds every story save found in a folder or a zip. Returns how many points
 /// were new; saves already on the timeline are skipped.
 pub(super) fn import(title: &Path, from: &Path) -> Result<usize> {
     let scratch;
-    let dir = if from.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) {
+    let ext = from.extension().map(|e| e.to_string_lossy().to_ascii_lowercase());
+    let dir = if let Some(ext @ ("zip" | "rar" | "7z")) = ext.as_deref() {
         fs::create_dir_all(root(title))?;
         scratch = tempfile::tempdir_in(root(title))?;
-        unzip(from, scratch.path())?;
+        if ext == "zip" { unzip(from, scratch.path())? } else { unpack_archive(from, scratch.path())? }
         scratch.path().to_owned()
     } else {
-        ensure!(plain_dir(from), "Choose a folder or a .zip file");
+        ensure!(plain_dir(from), "Choose a folder, or a .zip, .rar or .7z file");
         from.to_owned()
     };
     let mut slots = Vec::new();
@@ -413,5 +444,34 @@ mod tests {
         assert!(error.contains("No PC story saves"), "{error}");
         assert!(!temp.path().join("escaped.txt").exists() && !title.join("escaped.txt").exists());
         assert!(list(&title).unwrap().is_empty());
+    }
+    #[cfg(windows)]
+    #[test]
+    fn a_7z_is_unpacked_and_checked_like_a_zip() {
+        let temp = tempfile::tempdir().unwrap();
+        let title = temp.path().join("7952987A");
+        fs::create_dir_all(title.join("x")).unwrap();
+        let src = temp.path().join("src");
+        fs::create_dir_all(src.join("saves")).unwrap();
+        fs::write(src.join("saves").join("readme.txt"), b"x").unwrap();
+        let file = temp.path().join("pack.7z");
+        let ok = std::process::Command::new("tar").arg("-a").arg("-cf").arg(&file).arg("-C").arg(&src).arg("saves").status().unwrap();
+        assert!(ok.success());
+        let error = import(&title, &file).unwrap_err().to_string();
+        assert!(error.contains("No PC story saves"), "{error}");
+        assert!(import(&title, &temp.path().join("pack.rar")).is_err());
+    }
+
+    /// MOONSHINE_PACK=<a .rar/.7z/.zip save pack> cargo test -- --ignored imports_a_real_pack
+    #[test]
+    #[ignore]
+    fn imports_a_real_pack() {
+        let temp = tempfile::tempdir().unwrap();
+        let title = temp.path().join("7952987A");
+        fs::create_dir_all(&title).unwrap();
+        let added = import(&title, Path::new(&std::env::var("MOONSHINE_PACK").unwrap())).unwrap();
+        let points = list(&title).unwrap();
+        eprintln!("{added} added: {:?}", points.iter().map(|p| &p.title).collect::<Vec<_>>());
+        assert!(added > 0 && points.len() == added);
     }
 }

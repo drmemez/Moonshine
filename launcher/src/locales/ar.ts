@@ -1818,9 +1818,7 @@ export default {
   "Side": "جانبية",
   "Chapter": "الفصل",
   "Add saves…": "إضافة ملفات حفظ…",
-  "Add a save pack (.zip)…": "إضافة حزمة ملفات حفظ (.zip)…",
   "Choose a save pack": "اختيار حزمة ملفات حفظ",
-  "Zip archive": "أرشيف ZIP",
   "Choose a folder with saves": "اختيار مجلد يحتوي على ملفات حفظ",
   "Added {0} saves to the timeline.": "أُضيف {0} من ملفات الحفظ إلى الخط الزمني.",
   "Those saves are already on the timeline.": "ملفات الحفظ هذه موجودة بالفعل على الخط الزمني.",
@@ -2097,4 +2095,7 @@ export default {
   "Mid-range": "فئة متوسطة",
   "High-end": "فئة عليا",
   "Enthusiast": "فئة المتحمسين",
+  "Story repairs": "إصلاحات القصة",
+  "Add a save pack (.zip, .rar or .7z)…": "إضافة حزمة حفظ (‎.zip أو ‎.rar أو ‎.7z)…",
+  "Save pack": "حزمة حفظ",
 } satisfies Record<string, string>

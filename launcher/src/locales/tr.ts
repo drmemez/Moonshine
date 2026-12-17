@@ -1818,9 +1818,7 @@ export default {
   "Side": "Yan görev",
   "Chapter": "Bölüm",
   "Add saves…": "Kayıt ekle…",
-  "Add a save pack (.zip)…": "Kayıt paketi ekle (.zip)…",
   "Choose a save pack": "Kayıt paketi seçin",
-  "Zip archive": "ZIP arşivi",
   "Choose a folder with saves": "Kayıt içeren bir klasör seçin",
   "Added {0} saves to the timeline.": "Zaman çizelgesine {0} kayıt eklendi.",
   "Those saves are already on the timeline.": "Bu kayıtlar zaten zaman çizelgesinde.",
@@ -2097,4 +2095,7 @@ export default {
   "Mid-range": "Orta seviye",
   "High-end": "Üst seviye",
   "Enthusiast": "Tutkun",
+  "Story repairs": "Hikâye onarımları",
+  "Add a save pack (.zip, .rar or .7z)…": "Kayıt paketi ekle (.zip, .rar veya .7z)…",
+  "Save pack": "Kayıt paketi",
 } satisfies Record<string, string>

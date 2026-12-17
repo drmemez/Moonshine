@@ -1818,9 +1818,7 @@ export default {
   "Side": "Nebenmission",
   "Chapter": "Kapitel",
   "Add saves…": "Spielstände hinzufügen…",
-  "Add a save pack (.zip)…": "Spielstandpaket (.zip) hinzufügen…",
   "Choose a save pack": "Spielstandpaket auswählen",
-  "Zip archive": "ZIP-Archiv",
   "Choose a folder with saves": "Ordner mit Spielständen auswählen",
   "Added {0} saves to the timeline.": "{0} Spielstände zur Zeitleiste hinzugefügt.",
   "Those saves are already on the timeline.": "Diese Spielstände sind bereits auf der Zeitleiste.",
@@ -2097,4 +2095,7 @@ export default {
   "Mid-range": "Mittelklasse",
   "High-end": "Oberklasse",
   "Enthusiast": "Enthusiast",
+  "Story repairs": "Story-Reparaturen",
+  "Add a save pack (.zip, .rar or .7z)…": "Spielstandpaket hinzufügen (.zip, .rar oder .7z)…",
+  "Save pack": "Spielstandpaket",
 } satisfies Record<string, string>

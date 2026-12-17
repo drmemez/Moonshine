@@ -1988,9 +1988,7 @@ export default {
   "Side": "Побочная",
   "Chapter": "Глава",
   "Add saves…": "Добавить сохранения…",
-  "Add a save pack (.zip)…": "Добавить пакет сохранений (.zip)…",
   "Choose a save pack": "Выберите пакет сохранений",
-  "Zip archive": "ZIP-архив",
   "Choose a folder with saves": "Выберите папку с сохранениями",
   "Added {0} saves to the timeline.": "Добавлено сохранений в хронологию: {0}.",
   "Those saves are already on the timeline.": "Эти сохранения уже есть в хронологии.",
@@ -2267,4 +2265,7 @@ export default {
   "Mid-range": "Средний уровень",
   "High-end": "Высокий уровень",
   "Enthusiast": "Энтузиаст",
+  "Story repairs": "Исправления сюжета",
+  "Add a save pack (.zip, .rar or .7z)…": "Добавить пакет сохранений (.zip, .rar или .7z)…",
+  "Save pack": "Пакет сохранений",
 } satisfies Record<string, string>

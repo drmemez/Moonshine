@@ -1818,9 +1818,7 @@ export default {
   "Side": "Poboczna",
   "Chapter": "Rozdział",
   "Add saves…": "Dodaj zapisy…",
-  "Add a save pack (.zip)…": "Dodaj paczkę zapisów (.zip)…",
   "Choose a save pack": "Wybierz paczkę zapisów",
-  "Zip archive": "Archiwum ZIP",
   "Choose a folder with saves": "Wybierz folder z zapisami",
   "Added {0} saves to the timeline.": "Dodano zapisy do osi czasu: {0}.",
   "Those saves are already on the timeline.": "Te zapisy są już na osi czasu.",
@@ -2097,4 +2095,7 @@ export default {
   "Mid-range": "Średnia klasa",
   "High-end": "Wysoka klasa",
   "Enthusiast": "Entuzjasta",
+  "Story repairs": "Naprawy fabuły",
+  "Add a save pack (.zip, .rar or .7z)…": "Dodaj paczkę zapisów (.zip, .rar lub .7z)…",
+  "Save pack": "Paczka zapisów",
 } satisfies Record<string, string>

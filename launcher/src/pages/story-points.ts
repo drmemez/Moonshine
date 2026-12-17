@@ -288,7 +288,7 @@ function renderKept(disabled: string): string {
     <p class="runtime-detail">${tx('Moonshine keeps a copy of every story save it sees, from your saves, other profiles and backups. Start a separate profile from any of them; your current saves are not touched.')}</p>
     <div class="runtime-actions">
       <button type="button" class="btn sm" data-action="point-import-folder"${disabled}>${tx('Add saves…')}</button>
-      <button type="button" class="btn sm" data-action="point-import-zip"${disabled}>${tx('Add a save pack (.zip)…')}</button>
+      <button type="button" class="btn sm" data-action="point-import-zip"${disabled}>${tx('Add a save pack (.zip, .rar or .7z)…')}</button>
     </div>
     ${list.length ? `<ol class="sp-list">${shown.map(p => pointRow(p, disabled)).join('')}</ol>
       ${list.length > shown.length ? `<button type="button" class="link-btn" data-action="point-show-all">${tx('Show all {0} points', list.length)}</button>` : ''}`
@@ -441,7 +441,7 @@ export async function runStoryPointAction(name: string, trigger?: HTMLElement): 
   } else if (name === 'point-import-folder' || name === 'point-import-zip') {
     const zip = name === 'point-import-zip'
     const chosen = await open(zip
-      ? { title: t('Choose a save pack'), multiple: false, directory: false, filters: [{ name: t('Zip archive'), extensions: ['zip'] }] }
+      ? { title: t('Choose a save pack'), multiple: false, directory: false, filters: [{ name: t('Save pack'), extensions: ['zip', 'rar', '7z'] }] }
       : { title: t('Choose a folder with saves'), multiple: false, directory: true })
     if (typeof chosen !== 'string') return
     const added = await change(dataDir => importStoryPoints(dataDir, chosen))
