@@ -201,28 +201,74 @@ fn unzip(file: &Path, into: &Path) -> Result<()> {
 }
 
 /// Unpacks a .rar or .7z with the tar that ships with Windows, which refuses
-/// entries that would land outside `into`. The listing is checked first so a
-/// pack can't be bigger than a zip is allowed to be.
+/// entries that would land outside `into`. The listing must read in full and
+/// stay under the zip limits, and the unpack is stopped as soon as what it has
+/// written goes over them, since an archive's listed sizes can lie.
 #[cfg(windows)]
 fn unpack_archive(file: &Path, into: &Path) -> Result<()> {
     use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let tar = std::env::var_os("SystemRoot")
         .map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from)
         .join("System32")
         .join("tar.exe");
-    let run = |args: &[&std::ffi::OsStr]| {
-        std::process::Command::new(&tar).args(args).creation_flags(CREATE_NO_WINDOW).output().context("Windows' tar could not be started")
-    };
-    let list = run(&["-tvf".as_ref(), file.as_os_str()])?;
+    let list = Command::new(&tar)
+        .arg("-tvf")
+        .arg(file)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .context("Windows' tar could not be started")?;
     ensure!(list.status.success(), "That file is not an archive Moonshine can open");
     let text = String::from_utf8_lossy(&list.stdout);
-    ensure!(text.lines().count() <= MAX_ZIP_ENTRIES, "That archive is too large to be a save pack");
-    let total: u64 = text.lines().filter_map(|l| l.split_whitespace().nth(4)?.parse::<u64>().ok()).sum();
-    ensure!(total <= MAX_ZIP_BYTES, "That archive is too large to be a save pack");
-    let out = run(&["-xf".as_ref(), file.as_os_str(), "-C".as_ref(), into.as_os_str()])?;
-    ensure!(out.status.success(), "That archive could not be unpacked");
+    let mut total = 0u64;
+    let mut count = 0usize;
+    for line in text.lines() {
+        let size = line.split_whitespace().nth(4).and_then(|s| s.parse::<u64>().ok());
+        let size = size.ok_or_else(|| anyhow::anyhow!("That archive's contents could not be read"))?;
+        total = total.saturating_add(size);
+        count += 1;
+    }
+    ensure!(count <= MAX_ZIP_ENTRIES && total <= MAX_ZIP_BYTES, "That archive is too large to be a save pack");
+    let mut child = Command::new(&tar)
+        .arg("-xf")
+        .arg(file)
+        .arg("-C")
+        .arg(into)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .context("Windows' tar could not be started")?;
+    loop {
+        if let Some(status) = child.try_wait()? {
+            ensure!(status.success(), "That archive could not be unpacked");
+            break;
+        }
+        if written(into, 0) > MAX_ZIP_BYTES {
+            let _ = child.kill();
+            let _ = child.wait();
+            anyhow::bail!("That archive is too large to be a save pack");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    ensure!(written(into, 0) <= MAX_ZIP_BYTES, "That archive is too large to be a save pack");
     Ok(())
+}
+
+#[cfg(windows)]
+fn written(dir: &Path, depth: usize) -> u64 {
+    if depth > 64 {
+        return u64::MAX;
+    }
+    fs::read_dir(dir).into_iter().flatten().flatten().fold(0u64, |sum, e| {
+        let size = match e.file_type() {
+            Ok(t) if t.is_dir() => written(&e.path(), depth + 1),
+            Ok(t) if t.is_file() => e.metadata().map_or(0, |m| m.len()),
+            _ => 0,
+        };
+        sum.saturating_add(size)
+    })
 }
 
 #[cfg(not(windows))]
