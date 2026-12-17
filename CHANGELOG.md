@@ -8,6 +8,15 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-17
+
+### Added
+
+- Save profiles: separate playthroughs, such as a story run and a free-roam save, each
+  with its own saves. Pick one on Play before you start; create, rename, switch and remove
+  them on Saves. A removed profile's saves stay as a backup.
+
+
 ## [1.0.1] - 2026-12-17
 
 ### Added
@@ -253,7 +262,8 @@ First Moonshine release, forked from VODKA 0.7.6.
 
 - Upstream's donation, chat and mirror links, and its update checks.
 
-[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/drmemez/Moonshine/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/drmemez/Moonshine/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/drmemez/Moonshine/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.6...v1.0.0
 [1.0.0-beta.6]: https://github.com/drmemez/Moonshine/compare/v1.0.0-beta.5...v1.0.0-beta.6
