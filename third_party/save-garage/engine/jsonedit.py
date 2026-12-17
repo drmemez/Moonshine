@@ -98,8 +98,38 @@ def find(txt, path):
     return start, end
 
 
+# The members of containers already walked in the text last read: readers look up many paths under the same
+# parents, and each walk is a byte-by-byte scan. Only one text is kept, so a new or edited text starts afresh.
+_walked = [None, {}]
+
+
+def _members_at(txt, start):
+    if _walked[0] is not txt:
+        _walked[0], _walked[1] = txt, {}
+    got = _walked[1].get(start)
+    if got is None:
+        got = _walked[1][start] = {}
+        for key, s, e in _children(txt, start):
+            got.setdefault(key, (s, e))          # a repeated key resolves to its first copy, as find() does
+    return got
+
+
+def _locate(txt, path):
+    """find() for reading: the same span, without first walking the whole text to its end. find() keeps that walk so
+    a write checks the text is whole."""
+    if not path:
+        return find(txt, path)
+    start = _ws(txt, 0)
+    for step in path:
+        span = _members_at(txt, start).get(step)
+        if span is None:
+            raise PathError('missing:%s' % (step,))
+        start, end = span
+    return start, end
+
+
 def get(txt, path):
-    s, e = find(txt, path)
+    s, e = _locate(txt, path)
     return txt[s:e]
 
 
@@ -111,7 +141,7 @@ def put(txt, path, token):
 
 def members(txt, path=()):
     """[(key or index, raw value bytes)] of the object or array at path."""
-    s, _ = find(txt, path)
+    s, _ = _locate(txt, path)
     return [(k, txt[a:b]) for k, a, b in _children(txt, s)]
 
 

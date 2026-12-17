@@ -12,6 +12,7 @@ wrote to a temporary file. It never sees the save key and never writes anywhere 
 apply runs the steps one after another; a step the engine refuses is skipped with its reason and the others go
 on. Character swapping (charLooks, npcDress, mmChar, lookPiercings) is refused outright.
 """
+import copy
 import json
 import os
 import re
@@ -200,7 +201,55 @@ def story_points(saves):
     return {'saves': out, 'missions': listing}
 
 
+# Reads that the summary and the item lists both make on the same save. Opening a save used to run world.read three
+# times and player.read five; each is a full scan of its section, so they're kept for the length of one read.
+SHARED_READS = ('world', 'player', 'levels', 'checklist', 'garage', 'trophydata', 'collectibles2', 'outfits', 'guns',
+                'fog', 'vehicles_compendium')
+
+
+class _SharedReads:
+    def __init__(self, b):
+        self.b, self.saved = b, []
+
+    def __enter__(self):
+        import importlib
+        for name in SHARED_READS:
+            try:
+                mod = importlib.import_module(name)
+            except ImportError:
+                continue
+            self.saved.append((mod, mod.read))
+            mod.read = self._wrap(mod.read)
+        return self
+
+    def _wrap(self, real):
+        b, cache = self.b, {}
+
+        def read(buf, *args, **kw):
+            if buf is not b:
+                return real(buf, *args, **kw)
+            try:
+                key = (args, tuple(sorted(kw.items())))
+                hash(key)
+            except TypeError:
+                return real(buf, *args, **kw)
+            if key not in cache:
+                cache[key] = real(buf, *args, **kw)
+            # callers get their own copy, so one that edits its result can't change what the next one sees
+            return copy.deepcopy(cache[key])
+        return read
+
+    def __exit__(self, *exc):
+        for mod, real in reversed(self.saved):
+            mod.read = real
+
+
 def read(b):
+    with _SharedReads(b):
+        return _read(b)
+
+
+def _read(b):
     import rows
     import player
     import levels
