@@ -8,6 +8,8 @@ mod controllers;
 mod cpu;
 mod diagnostics;
 mod first_run;
+#[allow(dead_code)]
+mod gamedata;
 mod hardware;
 mod instance;
 mod mods;

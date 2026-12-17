@@ -2037,6 +2037,7 @@ version = "1.0.3"
 dependencies = [
  "aes",
  "anyhow",
+ "flate2",
  "quick-xml",
  "regex",
  "reqwest 0.12.28",
