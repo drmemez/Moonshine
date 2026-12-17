@@ -275,6 +275,26 @@ fn http_client(timeout: Duration) -> Result<Client> {
 pub fn cleanup_old_launcher() {
     if let Ok(exe) = std::env::current_exe() {
         cleanup_backup(&append_suffix(&exe, ".old"));
+        if let Some(dir) = exe.parent() {
+            remove_old_save_editor(dir);
+        }
+    }
+}
+
+/// Versions before 2.0 ran the save editor from a folder of Python files
+/// beside the app. Only a plain folder holding that editor is removed.
+fn remove_old_save_editor(install: &Path) {
+    let dir = install.join("save-editor");
+    let Ok(meta) = fs::symlink_metadata(&dir) else { return };
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if meta.file_attributes() & 0x400 != 0 {
+            return;
+        }
+    }
+    if meta.is_dir() && dir.join("bridge.py").is_file() {
+        let _ = fs::remove_dir_all(&dir);
     }
 }
 
@@ -508,35 +528,6 @@ fn update_shader_name(name: &str) -> bool {
 
 /// Relative path allowed to be extracted from a Moonshine release archive.
 /// Never touches `data/`, `cache/`, runtime DLL folders, `launcher-config.json`, or game files.
-/// The save editor's bridge, engine and (on Windows) its private Python.
-fn save_editor_entry(path: &Path) -> bool {
-    let parts: Vec<&str> = match path.iter().map(|p| p.to_str()).collect::<Option<Vec<_>>>() {
-        Some(p) => p,
-        None => return false,
-    };
-    let plain = |s: &str| {
-        !s.is_empty()
-            && !s.starts_with('.')
-            && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
-    };
-    if !parts.iter().all(|p| plain(p)) {
-        return false;
-    }
-    match parts.as_slice() {
-        ["save-editor", name] => name.ends_with(".py"),
-        ["save-editor", "engine", name] => name.ends_with(".py") || *name == "bodysliders.json",
-        ["save-editor", "ui", "map", "ground.bin.gz"] => true,
-        ["save-editor", "python", name] => {
-            name.ends_with(".dll") || name.ends_with("._pth") || matches!(*name, "python.exe" | "LICENSE.txt")
-        }
-        ["save-editor", "python", "DLLs", name] => name.ends_with(".pyd"),
-        ["save-editor", "python", "Lib", rest @ ..] => {
-            !rest.is_empty() && rest.len() <= 4 && rest.last().is_some_and(|n| n.ends_with(".py"))
-        }
-        _ => false,
-    }
-}
-
 fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
     let normalized = raw.replace('\\', "/");
     let trimmed = normalized.trim_start_matches("./");
@@ -573,9 +564,7 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
         }
         ("licenses", Some(file)) if iter.next().is_none() && matches!(
             file.as_os_str().to_str()?, "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt" | "VI-Ultrawide-CREDITS.txt"
-                | "Save-Garage-NOTICE.txt" | "Save-Garage-CREDITS.txt"
         ) => Some(clean),
-        ("save-editor", Some(_)) => save_editor_entry(&clean).then_some(clean),
         ("shader-replace", Some(file)) => {
             let name = file.as_os_str().to_str()?;
             if name == "nvidia-od" {
@@ -1490,30 +1479,23 @@ mod tests {
 }
 
 #[test]
-fn save_editor_files_are_the_only_ones_allowed_in_its_folder() {
-    for ok in [
-        "save-editor/bridge.py",
-        "save-editor/rows.py",
-        "save-editor/engine/savedit.py",
-        "save-editor/engine/bodysliders.json",
-        "save-editor/ui/map/ground.bin.gz",
-        "save-editor/python/python.exe",
-        "save-editor/python/python313._pth",
-        "save-editor/python/DLLs/_uuid.pyd",
-        "save-editor/python/Lib/encodings/utf_8.py",
-        "licenses/Save-Garage-NOTICE.txt",
-    ] {
-        assert!(allowed_release_entry(ok).is_some(), "{ok}");
-    }
-    for bad in [
-        "save-editor/engine/run.bat",
-        "save-editor/python/Lib/site-packages/evil.pth",
-        "save-editor/python/evil.exe",
-        "save-editor/../Moonshine.exe",
-        "save-editor/engine/.hidden.py",
-        "save-editor/notes.txt",
-        "save-editor/run.bat",
-    ] {
+fn the_old_save_editor_folder_is_not_allowed() {
+    for bad in ["save-editor/bridge.py", "save-editor/python/python.exe", "licenses/Save-Garage-NOTICE.txt"] {
         assert!(allowed_release_entry(bad).is_none(), "{bad}");
     }
+}
+
+#[test]
+fn the_old_save_editor_folder_is_removed_and_nothing_else() {
+    let root = tempfile::tempdir().unwrap();
+    let old = root.path().join("save-editor");
+    fs::create_dir_all(old.join("engine")).unwrap();
+    fs::write(old.join("bridge.py"), b"").unwrap();
+    fs::write(old.join("engine").join("savedit.py"), b"").unwrap();
+    remove_old_save_editor(root.path());
+    assert!(!old.exists());
+    fs::create_dir_all(&old).unwrap();
+    fs::write(old.join("mine.txt"), b"keep").unwrap();
+    remove_old_save_editor(root.path());
+    assert!(old.join("mine.txt").is_file());
 }

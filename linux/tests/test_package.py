@@ -22,11 +22,7 @@ SHADERS = (
 FILES = (
     "LICENSE", "CHANGELOG.md", "README.md", "moonshine-runtime.exe",
     "licenses/D3D12MA-LICENSE.txt", "licenses/D3D12MA-NOTICES.txt",
-    "licenses/VI-Ultrawide-CREDITS.txt", "licenses/Save-Garage-NOTICE.txt",
-    "licenses/Save-Garage-CREDITS.txt", "save-editor/bridge.py",
-    "save-editor/engine/savedit.py", "save-editor/engine/bodysliders.json",
-    "save-editor/ui/map/ground.bin.gz", "save-editor/python/python.exe",
-    "save-editor/python/Lib/os.py", "linux/README.md",
+    "licenses/VI-Ultrawide-CREDITS.txt", "linux/README.md",
     "linux/common.sh", "linux/run.sh", "linux/setup.sh", *SHADERS,
 )
 
@@ -134,7 +130,7 @@ class PackageTests(unittest.TestCase):
             "linux/unrelated.py", "linux/build.sh", "licenses/unrelated.txt",
             "shader-replace/nvidia-od/bbbbbbbbbbbbbbbb.compute.dxil",
             "shader-replace/old.pdb", "cache/compiled.dxil", "data/save",
-            "save-editor/engine/notes.txt",
+            "save-editor/bridge.py",
         ):
             file = self.portable / name
             file.parent.mkdir(exist_ok=True)
@@ -144,8 +140,7 @@ class PackageTests(unittest.TestCase):
             regular = [member.name for member in archive if member.isfile()]
             self.assertCountEqual(
                 regular,
-                ["moonshine-runtime/" + name for name in (*FILES, "moonshine")
-                 if not name.startswith("save-editor/python/")],
+                ["moonshine-runtime/" + name for name in (*FILES, "moonshine")],
             )
             for item in archive:
                 self.assertEqual((item.uid, item.gid, item.mtime), (0, 0, 0))

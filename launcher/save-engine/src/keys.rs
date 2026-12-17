@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const SOURCE_URL: &str = "https://raw.githubusercontent.com/alfizari/GTA-6-Save-decrypt/\
 ea3b8f4b83cd50c49c253016258994c5e912d7a9/gta6_save_tool.py";
 pub const SOURCE_SHA256: &str = "c3d68ab1112b276d2bb91ceab80ad757e29e5216860b111b9e23ed3574605be4";
-const FINGERPRINT: &str = "b988fa760a79070220eefecbf274a5fc549f49d4d983a1d54cb6ac878ec09ebb";
+const FINGERPRINT: &str = "31774cf65e025e3b622052e7311b6f59c1939dc954ec36cd7c5f90182af178ac";
 pub const MAX_FILE: u64 = 256 * 1024;
 const STORED: &str = "save-editor-key.json";
 
@@ -40,7 +40,7 @@ struct Stored {
 
 fn fingerprint(k: &Keys) -> String {
     let mut h = Sha256::new();
-    h.update(b"save-garage xbox keys v1\0");
+    h.update(b"moonshine save keys v1\0");
     h.update(k.key);
     h.update(k.counter);
     for w in k.inner.iter().chain(&k.outer) {

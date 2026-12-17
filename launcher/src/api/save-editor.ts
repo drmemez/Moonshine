@@ -20,8 +20,6 @@ export interface StorySave extends StoryHeader {
 export interface EditorStatus {
   keyReady: boolean
   keySource: string
-  engine: { python: string; engine: boolean } | null
-  engineError: string | null
 }
 
 export interface EditStep {
@@ -79,17 +77,17 @@ export const forgetSaveKey = (dataDir: string) =>
 export const listStorySaves = (dataDir: string) =>
   invoke<StorySave[]>('list_editable_saves', { dataDir })
 
-export const readStorySave = (dataDir: string, id: string) =>
-  invoke<SaveSummary>('read_save_for_edit', { dataDir, id })
+export const readStorySave = (dataDir: string, gameDir: string, id: string) =>
+  invoke<SaveSummary>('read_save_for_edit', { dataDir, gameDir, id })
 
-export const saveEditorCatalog = (dataDir: string) =>
-  invoke<{ items: CatalogItem[] }>('save_editor_catalog', { dataDir })
+export const saveEditorCatalog = (gameDir: string) =>
+  invoke<{ items: CatalogItem[] }>('save_editor_catalog', { gameDir })
 
-export const planSaveEdits = (dataDir: string, id: string, actions: string[], options: Record<string, unknown>) =>
-  invoke<EditPlan>('plan_save_edits', { dataDir, id, actions, options })
+export const planSaveEdits = (dataDir: string, gameDir: string, id: string, actions: string[], options: Record<string, unknown>) =>
+  invoke<EditPlan>('plan_save_edits', { dataDir, gameDir, id, actions, options })
 
-export const applySaveEdits = (dataDir: string, id: string, steps: EditStep[]) =>
-  invoke<AppliedEdits>('apply_save_edits', { dataDir, id, steps })
+export const applySaveEdits = (dataDir: string, gameDir: string, id: string, steps: EditStep[]) =>
+  invoke<AppliedEdits>('apply_save_edits', { dataDir, gameDir, id, steps })
 
 export const deleteStorySave = (dataDir: string, id: string) =>
   invoke<StorySave[]>('delete_story_save', { dataDir, id })

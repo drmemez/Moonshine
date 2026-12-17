@@ -48,33 +48,39 @@ pub(crate) async fn list_editable_saves(data_dir: PathBuf) -> crate::Reply<Vec<E
 }
 
 #[tauri::command]
-pub(crate) async fn read_save_for_edit(data_dir: PathBuf, id: String) -> crate::Reply<serde_json::Value> {
-    read(move || super::read(&root(&data_dir)?, &title(&data_dir)?, &id)).await
+pub(crate) async fn read_save_for_edit(
+    data_dir: PathBuf,
+    game_dir: PathBuf,
+    id: String,
+) -> crate::Reply<serde_json::Value> {
+    read(move || super::read(&root(&data_dir)?, &title(&data_dir)?, &game_dir, &id)).await
 }
 
 #[tauri::command]
-pub(crate) async fn save_editor_catalog(data_dir: PathBuf) -> crate::Reply<serde_json::Value> {
-    read(move || engine::Engine::locate(&root(&data_dir)?)?.call(serde_json::json!({"op": "catalog"}))).await
+pub(crate) async fn save_editor_catalog(game_dir: PathBuf) -> crate::Reply<serde_json::Value> {
+    read(move || catalog(&game_dir)).await
 }
 
 #[tauri::command]
 pub(crate) async fn plan_save_edits(
     data_dir: PathBuf,
+    game_dir: PathBuf,
     id: String,
     actions: Vec<String>,
     options: serde_json::Value,
 ) -> crate::Reply<serde_json::Value> {
-    read(move || plan(&root(&data_dir)?, &title(&data_dir)?, &id, actions, options)).await
+    read(move || plan(&root(&data_dir)?, &title(&data_dir)?, &game_dir, &id, actions, options)).await
 }
 
 #[tauri::command]
 pub(crate) async fn apply_save_edits(
     state: State<'_, Launcher>,
     data_dir: PathBuf,
+    game_dir: PathBuf,
     id: String,
     steps: serde_json::Value,
 ) -> crate::Reply<Applied> {
-    change(state, EDIT_BUSY, move || apply(&root(&data_dir)?, &title(&data_dir)?, &id, steps)).await
+    change(state, EDIT_BUSY, move || apply(&root(&data_dir)?, &title(&data_dir)?, &game_dir, &id, steps)).await
 }
 
 #[tauri::command]

@@ -2146,7 +2146,6 @@ export default {
   "Read the licence": "閱讀授權條款",
   "Source code": "原始碼",
   "Built from VODKA by skuza.": "以 skuza 的 VODKA 為基礎打造。",
-  "The save editor uses a modified version of Save Garage. It is not the official Save Garage and is not made, checked or supported by NotHGM.": "存檔編輯器使用的是修改版 Save Garage。它不是官方 Save Garage，也不由 NotHGM 製作、審查或支援。",
   "Renamed to {0}.": "已重新命名為 {0}。",
   "Player profile": "玩家資料",
   "Game settings": "遊戲設定",

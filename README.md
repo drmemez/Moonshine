@@ -491,9 +491,9 @@ prologue** and **New game** start fresh playthroughs. Missions without a save ye
 play, or with **Add saves…** / **Add a save pack (.zip)…** from another install or a save pack.
 
 Saves are encrypted. The editor needs the save key once: **Download the save key** fetches it from
-its published source, or **Load key file…** reads a copy you already have. Editing is based on
-[Save Garage](https://github.com/NotHGM/save-garage) by NotHGM. Moonshine ships a modified version
-of it; it is not made or supported by NotHGM.
+its published source, or **Load key file…** reads a copy you already have. The editor is part of
+Moonshine itself and needs nothing else installed. Item, vehicle and mission names are read from
+your own game files.
 
 ## Mods
 
@@ -646,10 +646,6 @@ runtime you choose to install. New versions are announced on the Releases page.
 Moonshine is licensed under GPL-3.0-or-later; see [LICENSE](LICENSE). It builds on VODKA and on the
 projects and people listed in [CREDITS.md](CREDITS.md). Third-party source keeps its upstream
 notices.
-
-Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage). The save editor bundles a
-modified version of it under GPL-3.0 with its NOTICE in `third_party/save-garage`; the save
-container format was first documented by gta6-ps5-to-victory (MIT).
 
 Moonshine is an independent project and is not affiliated with, endorsed by or connected to the
 game's developer or publisher. All trademarks belong to their owners.

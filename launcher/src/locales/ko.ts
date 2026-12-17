@@ -2122,7 +2122,6 @@ export default {
   "Read the licence": "라이선스 읽기",
   "Source code": "소스 코드",
   "Built from VODKA by skuza.": "skuza의 VODKA를 바탕으로 만들었습니다.",
-  "The save editor uses a modified version of Save Garage. It is not the official Save Garage and is not made, checked or supported by NotHGM.": "세이브 편집기는 Save Garage의 수정 버전을 사용합니다. 공식 Save Garage가 아니며 NotHGM이 만들거나 확인하거나 지원하지 않습니다.",
   "Renamed to {0}.": "{0}(으)로 이름을 바꿨습니다.",
   "Player profile": "플레이어 프로필",
   "Game settings": "게임 설정",

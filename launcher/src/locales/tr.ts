@@ -1990,7 +1990,6 @@ export default {
   "Read the licence": "Lisansı oku",
   "Source code": "Kaynak kodu",
   "Built from VODKA by skuza.": "skuza’nın VODKA’sından geliştirildi.",
-  "The save editor uses a modified version of Save Garage. It is not the official Save Garage and is not made, checked or supported by NotHGM.": "Kayıt düzenleyici Save Garage’ın değiştirilmiş bir sürümünü kullanır. Resmî Save Garage değildir; NotHGM tarafından yapılmaz, denetlenmez veya desteklenmez.",
   "Renamed to {0}.": "Adı {0} olarak değiştirildi.",
   "Player profile": "Oyuncu profili",
   "Game settings": "Oyun ayarları",

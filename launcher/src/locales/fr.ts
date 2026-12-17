@@ -2146,7 +2146,6 @@ export default {
   "Read the licence": "Lire la licence",
   "Source code": "Code source",
   "Built from VODKA by skuza.": "Construit à partir de VODKA de skuza.",
-  "The save editor uses a modified version of Save Garage. It is not the official Save Garage and is not made, checked or supported by NotHGM.": "L’éditeur de sauvegardes utilise une version modifiée de Save Garage. Ce n’est pas le Save Garage officiel ; il n’est ni fait, ni vérifié, ni pris en charge par NotHGM.",
   "Renamed to {0}.": "Renommé en {0}.",
   "Player profile": "Profil du joueur",
   "Game settings": "Paramètres du jeu",

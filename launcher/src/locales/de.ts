@@ -1990,7 +1990,6 @@ export default {
   "Read the licence": "Lizenz lesen",
   "Source code": "Quellcode",
   "Built from VODKA by skuza.": "Entstanden aus VODKA von skuza.",
-  "The save editor uses a modified version of Save Garage. It is not the official Save Garage and is not made, checked or supported by NotHGM.": "Der Spielstand-Editor nutzt eine veränderte Version von Save Garage. Es ist nicht das offizielle Save Garage und wird nicht von NotHGM erstellt, geprüft oder unterstützt.",
   "Renamed to {0}.": "Umbenannt in {0}.",
   "Player profile": "Spielerprofil",
   "Game settings": "Spieleinstellungen",

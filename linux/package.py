@@ -18,16 +18,13 @@ import tempfile
 REQUIRED = (
     "moonshine-runtime.exe", "LICENSE", "README.md", "CHANGELOG.md",
     "licenses/D3D12MA-LICENSE.txt", "licenses/D3D12MA-NOTICES.txt",
-    "licenses/VI-Ultrawide-CREDITS.txt", "licenses/Save-Garage-NOTICE.txt",
-    "licenses/Save-Garage-CREDITS.txt",
+    "licenses/VI-Ultrawide-CREDITS.txt",
     "linux/common.sh", "linux/run.sh", "linux/setup.sh",
     "linux/README.md",
 )
 SHADER = re.compile(r"[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface|cbvs|srvs|tsrvs|tuavs)")
 SHADOW = "191ecaed66eea3b1.compute.dxil"
 LAUNCHER = "moonshine"
-# Linux uses the system python3; the Windows build's private Python stays out.
-EDITOR = re.compile(r"([A-Za-z0-9_]+\.py|engine/[A-Za-z0-9_]+\.py|engine/bodysliders\.json|ui/map/ground\.bin\.gz)")
 
 
 def checked(path: Path, *, directory: bool = False) -> Path:
@@ -80,13 +77,6 @@ def payload(root: Path) -> dict[str, Path]:
         checked(shaders / "nvidia-od", directory=True)
         names.append(f"nvidia-od/{SHADOW}")
     files = {name: checked(root / name) for name in REQUIRED}
-    editor = checked(root / "save-editor", directory=True)
-    found = sorted(p.relative_to(editor).as_posix() for p in editor.rglob("*") if p.is_file())
-    for name in found:
-        if EDITOR.fullmatch(name):
-            files[f"save-editor/{name}"] = checked(editor / name)
-    if "save-editor/bridge.py" not in files or "save-editor/engine/savedit.py" not in files:
-        raise ValueError(f"The save editor is incomplete in {editor}")
     for name in sorted(names):
         files[f"shader-replace/{name}"] = checked(shaders / name)
     return files
