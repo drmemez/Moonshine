@@ -11,6 +11,7 @@ mod container;
 mod engine;
 mod keys;
 mod points;
+mod values;
 
 use container::Header;
 
@@ -444,6 +445,61 @@ mod tests {
 
     /// MOONSHINE_SAVE_TREE, MOONSHINE_SAVE_KEY and MOONSHINE_GAME_DIR: moves
     /// the story of a temporary copy forward, past a mission and back again.
+    #[test]
+    #[ignore = "needs MOONSHINE_SAVE_TREE, MOONSHINE_SAVE_KEY and the Python engine"]
+    fn edits_any_value_on_a_real_save_tree() {
+        let src = PathBuf::from(std::env::var("MOONSHINE_SAVE_TREE").unwrap());
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path();
+        fs::create_dir_all(data.join(TITLE)).unwrap();
+        copy_tree(&src.join(TITLE).join("saves"), &data.join(TITLE).join("saves")).unwrap();
+        let k = keys::parse(&fs::read(std::env::var("MOONSHINE_SAVE_KEY").unwrap()).unwrap()).unwrap();
+        keys::store(data, &k).unwrap();
+        let title = data.join(TITLE);
+        let first = list(&title).unwrap().into_iter().find(|s| s.header.autosave).unwrap();
+
+        let sections = serde_json::to_value(values::sections(data, &title, &first.id).unwrap()).unwrap();
+        let sections = sections.as_array().unwrap();
+        assert!(sections.len() > 50);
+        let stats = sections.iter().find(|s| s["name"] == "Stats").unwrap()["index"].as_u64().unwrap() as usize;
+        let total: u64 = sections.iter().map(|s| s["values"].as_u64().unwrap()).sum();
+        let all = serde_json::to_value(values::values(data, &title, &first.id, None, "", 0).unwrap()).unwrap();
+        assert_eq!(all["total"].as_u64().unwrap(), total);
+        assert_eq!(all["rows"].as_array().unwrap().len(), 200);
+
+        let page = serde_json::to_value(values::values(data, &title, &first.id, Some(stats), "", 0).unwrap()).unwrap();
+        let rows = page["rows"].as_array().unwrap();
+        let int = rows.iter().find(|r| r["value"].is_i64() && r["value"].as_i64().unwrap() > 0).unwrap().clone();
+        let new = int["value"].as_i64().unwrap() + 987_654;
+        let mut edits = vec![serde_json::json!({"section": stats, "path": int["path"], "value": new.to_string()})];
+        let float = rows.iter().find(|r| r["value"].is_f64()).cloned();
+        if let Some(f) = &float {
+            edits.push(serde_json::json!({"section": stats, "path": f["path"], "value": "12.5"}));
+        }
+        let before = crate::story::jsav::Jsav::parse(open_jsav(data, &title, &first.id).unwrap().1).unwrap();
+        let edits: Vec<values::ValueEdit> = serde_json::from_value(serde_json::Value::Array(edits)).unwrap();
+        let saved = serde_json::to_value(values::set_values(data, &title, &first.id, edits).unwrap()).unwrap();
+        assert_eq!(saved["changed"], if float.is_some() { 2 } else { 1 });
+        assert_eq!(saved["save"]["version"].as_u64().unwrap(), first.version + 1);
+
+        let found = serde_json::to_value(values::values(data, &title, &first.id, Some(stats), &new.to_string(), 0).unwrap()).unwrap();
+        assert!(found["rows"].as_array().unwrap().iter().any(|r| r["path"] == int["path"]), "{found}");
+        let after = crate::story::jsav::Jsav::parse(open_jsav(data, &title, &first.id).unwrap().1).unwrap();
+        for (i, _) in before.section_ids().iter().enumerate() {
+            if i != stats {
+                assert_eq!(before.section_at(i).unwrap(), after.section_at(i).unwrap(), "section {i}");
+            }
+        }
+        if let Some(f) = &float {
+            let v = serde_json::to_value(values::values(data, &title, &first.id, Some(stats), "12.5", 0).unwrap()).unwrap();
+            assert!(v["rows"].as_array().unwrap().iter().any(|r| r["path"] == f["path"]), "{v}");
+        }
+        read(data, &title, &first.id).unwrap();
+        let again: Vec<values::ValueEdit> =
+            serde_json::from_value(serde_json::json!([{"section": stats, "path": int["path"], "value": new.to_string()}])).unwrap();
+        assert!(values::set_values(data, &title, &first.id, again).is_err());
+    }
+
     #[test]
     #[ignore]
     fn moves_the_story_on_a_real_save_tree() {

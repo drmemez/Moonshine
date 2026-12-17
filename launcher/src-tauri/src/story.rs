@@ -4,7 +4,7 @@
 
 pub(crate) mod flow;
 mod graph;
-mod jsav;
+pub(crate) mod jsav;
 mod text;
 
 use std::collections::{BTreeSet, HashMap, HashSet};

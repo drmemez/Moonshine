@@ -176,3 +176,19 @@ export const importStoryPoints = (dataDir: string, path: string) =>
 
 export const startProfileFromPoint = (dataDir: string, id: string, name: string) =>
   invoke<import('./saves').SaveProfile[]>('start_profile_from_point', { dataDir, id, name })
+
+export type SaveSection = { index: number; id: string; name: string | null; values: number; size: number }
+export type ValueStep = string | number
+export type SaveValue = { section: number; path: ValueStep[]; kind: 'number' | 'text' | 'bool' | 'null'; value: number | string | boolean | null }
+export type ValuePage = { total: number; offset: number; rows: SaveValue[] }
+export type ValueEdit = { section: number; path: ValueStep[]; value: string }
+export type ValuesSaved = { save: StorySave | null; backup: string; changed: number }
+
+export const listSaveSections = (dataDir: string, id: string) =>
+  invoke<SaveSection[]>('list_save_sections', { dataDir, id })
+
+export const findSaveValues = (dataDir: string, id: string, section: number | null, query: string, offset: number) =>
+  invoke<ValuePage>('find_save_values', { dataDir, id, section, query, offset })
+
+export const setSaveValues = (dataDir: string, id: string, edits: ValueEdit[]) =>
+  invoke<ValuesSaved>('set_save_values', { dataDir, id, edits })

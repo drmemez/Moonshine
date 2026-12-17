@@ -126,6 +126,32 @@ pub(crate) async fn new_story_save(
 }
 
 #[tauri::command]
+pub(crate) async fn list_save_sections(data_dir: PathBuf, id: String) -> crate::Reply<Vec<values::SectionInfo>> {
+    read(move || values::sections(&root(&data_dir)?, &title(&data_dir)?, &id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn find_save_values(
+    data_dir: PathBuf,
+    id: String,
+    section: Option<usize>,
+    query: String,
+    offset: usize,
+) -> crate::Reply<values::Page> {
+    read(move || values::values(&root(&data_dir)?, &title(&data_dir)?, &id, section, &query, offset)).await
+}
+
+#[tauri::command]
+pub(crate) async fn set_save_values(
+    state: State<'_, Launcher>,
+    data_dir: PathBuf,
+    id: String,
+    edits: Vec<values::ValueEdit>,
+) -> crate::Reply<values::ValuesSaved> {
+    change(state, EDIT_BUSY, move || values::set_values(&root(&data_dir)?, &title(&data_dir)?, &id, edits)).await
+}
+
+#[tauri::command]
 pub(crate) async fn list_story_points(data_dir: PathBuf, game_dir: PathBuf) -> crate::Reply<points::Timeline> {
     read(move || points::timeline(&root(&data_dir)?, &title(&data_dir)?, &game_dir)).await
 }

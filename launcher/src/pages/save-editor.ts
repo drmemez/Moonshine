@@ -1,8 +1,9 @@
 import { open } from '@tauri-apps/plugin-dialog'
 import {
-  applySaveEdits, copySaveToSlot, fetchSaveKey, forgetSaveKey, listStorySaves, loadSaveKey, planSaveEdits,
-  readStorySave, saveEditorCatalog, saveEditorStatus,
-  type AppliedEdits, type CatalogItem, type EditorStatus, type EditStep, type SaveSummary, type StorySave,
+  applySaveEdits, copySaveToSlot, fetchSaveKey, findSaveValues, forgetSaveKey, listSaveSections, listStorySaves,
+  loadSaveKey, planSaveEdits, readStorySave, saveEditorCatalog, saveEditorStatus, setSaveValues,
+  type AppliedEdits, type CatalogItem, type EditorStatus, type EditStep, type SaveSection, type SaveSummary,
+  type SaveValue, type StorySave, type ValueEdit, type ValuePage,
 } from '../api/save-editor'
 import { backendText } from '../backend-text'
 import { confirmAction } from '../confirm'
@@ -19,7 +20,7 @@ import './save-editor.css'
 
 type EditorSection =
   | 'quick' | 'money' | 'characters' | 'relationship' | 'weapons' | 'wardrobe'
-  | 'garage' | 'map' | 'completion' | 'trophies' | 'stats' | 'story'
+  | 'garage' | 'map' | 'completion' | 'trophies' | 'stats' | 'story' | 'values'
 
 type StorySort = 'newest' | 'progress' | 'slot'
 
@@ -36,6 +37,7 @@ const EDITOR_SECTIONS: { key: EditorSection; label: string }[] = [
   { key: 'trophies', label: 'Trophies & cheats' },
   { key: 'stats', label: 'Stats' },
   { key: 'story', label: 'Story progress' },
+  { key: 'values', label: 'All values' },
 ]
 
 const QUICK_ACTIONS: { key: string; label: string; help: string }[] = [
@@ -88,7 +90,20 @@ type EditorState = {
   statsCategory: string
   lastResult?: AppliedEdits
   busy?: string
+  values: ValuesState
 }
+
+type ValuesState = {
+  sections?: SaveSection[]
+  error?: string
+  section: string
+  query: string
+  page?: ValuePage
+  loading: boolean
+  edits: Map<string, ValueEdit & { old: string; label: string }>
+}
+
+const freshValues = (): ValuesState => ({ section: 'all', query: '', loading: false, edits: new Map() })
 
 let editor: EditorState | undefined
 let editorRequest = 0
@@ -98,7 +113,7 @@ function editorFor(dataDir: string): EditorState {
     editor = {
       dataDir, search: '', sort: 'newest', copyTarget: {}, section: 'quick', pending: new Map(),
       quick: new Set(QUICK_ACTIONS.map(a => a.key)), keepStory: true, cheatsEarly: false,
-      wardrobeSearch: '', wardrobeWho: 'lucia', garageSearch: '', statsCategory: 'progress',
+      wardrobeSearch: '', wardrobeWho: 'lucia', garageSearch: '', statsCategory: 'progress', values: freshValues(),
     }
   }
   return editor
@@ -652,6 +667,120 @@ function sectionStory(s: SaveSummary, ed: EditorState): string {
       <ul class="se-list">${held.map(h => `<li><span>${esc(h.title)}</span><small>${tx('Chapter {0}', h.chapter)}</small></li>`).join('')}</ul></div>` : ''}`
 }
 
+function sectionName(sections: SaveSection[] | undefined, index: number): string {
+  const s = sections?.[index]
+  if (!s) return t('Section {0}', index + 1)
+  return s.name ? t(s.name) : t('Section {0}', s.id)
+}
+
+function valueKey(v: { section: number; path: (string | number)[] }): string {
+  return v.section + ':' + JSON.stringify(v.path)
+}
+
+function valueLabel(sections: SaveSection[] | undefined, v: SaveValue): string {
+  return [sectionName(sections, v.section), ...v.path.map(p => typeof p === 'number' ? '#' + p : p)].join(' › ')
+}
+
+function valueText(v: SaveValue): string {
+  return v.value === null ? '' : String(v.value)
+}
+
+function valueInput(ed: EditorState, v: SaveValue): string {
+  const key = valueKey(v)
+  const edit = ed.values.edits.get(key)
+  const shown = edit ? edit.value : valueText(v)
+  const label = valueLabel(ed.values.sections, v)
+  const common = `data-se-value="${esc(key)}" data-section="${v.section}" data-path="${esc(JSON.stringify(v.path))}" data-old="${esc(valueText(v))}" data-label="${esc(label)}" aria-label="${esc(label)}"${editorBlocked() ? ' disabled' : ''}`
+  if (v.kind === 'bool') {
+    return `<select ${common}>${['true', 'false'].map(o => `<option value="${o}"${shown === o ? ' selected' : ''}>${o === 'true' ? tx('On') : tx('Off')}</option>`).join('')}</select>`
+  }
+  if (v.kind === 'null') return `<span class="se-value-fixed">${tx('Empty')}</span>`
+  return `<input type="text" ${common} value="${esc(shown)}"${v.kind === 'number' ? ' inputmode="decimal"' : ''} spellcheck="false">`
+}
+
+function sectionValues(ed: EditorState): string {
+  const vs = ed.values
+  const busy = editorBlocked() || vs.loading
+  const sections = vs.sections ?? []
+  const total = sections.reduce((n, s) => n + s.values, 0)
+  const options = [`<option value="all"${vs.section === 'all' ? ' selected' : ''}>${tx('All sections ({0} values)', total.toLocaleString(getLanguage()))}</option>`]
+    .concat(sections.map(s => `<option value="${s.index}"${vs.section === String(s.index) ? ' selected' : ''}>${esc(sectionName(sections, s.index))} (${s.values.toLocaleString(getLanguage())})</option>`))
+  const page = vs.page
+  const rows = page?.rows ?? []
+  const from = page && page.total ? page.offset + 1 : 0
+  const to = page ? page.offset + rows.length : 0
+  const pager = page && page.total > rows.length ? `<div class="se-row-actions">
+      <button type="button" class="btn sm" data-se="values-page" data-value="${Math.max(0, page.offset - 200)}"${page.offset > 0 && !busy ? '' : ' disabled'}>${tx('Previous')}</button>
+      <button type="button" class="btn sm" data-se="values-page" data-value="${page.offset + 200}"${to < page.total && !busy ? '' : ' disabled'}>${tx('Next')}</button>
+    </div>` : ''
+  const count = vs.edits.size
+  return `<p class="se-lead">${tx('Every value in the save, as the game stores it. Search for a name, or for a number you can see in the game such as your cash to find where it is kept, then type a new value and save.')}</p>
+    <p class="se-note">${tx('Values the game does not expect can stop a save from loading. Moonshine backs up the save before every change, so you can put it back from Backups.')}</p>
+    <div class="se-toolbar">
+      <label class="se-values-section">
+        <select data-se-select="values-section" aria-label="${tx('Section')}"${busy ? ' disabled' : ''}>${options.join('')}</select></label>
+      <label class="se-search">${icons.search}<input type="search" data-se-query value="${esc(vs.query)}" placeholder="${tx('Search names or values')}" aria-label="${tx('Search names or values')}"></label>
+      <button type="button" class="btn sm" data-se="values-find"${busy ? ' disabled' : ''}>${tx('Find')}</button>
+    </div>
+    ${vs.error ? `<p class="se-note warn" role="alert">${esc(backendText(vs.error))}</p>` : ''}
+    ${vs.loading ? `<p class="save-empty" role="status">${tx('Reading the save…')}</p>` : page ? `<p class="se-note" role="status">${page.total
+      ? tx('{0} values match. Showing {1} to {2}.', page.total.toLocaleString(getLanguage()), from.toLocaleString(getLanguage()), to.toLocaleString(getLanguage()))
+      : tx('No values match. Try part of a name, or the exact number.')}</p>` : ''}
+    ${rows.length && !vs.loading ? `<div class="se-values">${rows.map(v => `<div class="se-value${vs.edits.has(valueKey(v)) ? ' changed' : ''}">
+      <code class="se-value-path" title="${esc(valueLabel(sections, v))}">${esc(valueLabel(sections, v))}</code>
+      ${valueInput(ed, v)}
+    </div>`).join('')}</div>` : ''}
+    ${pager}
+    <div class="se-pending-bar se-values-bar">
+      <span>${count === 1 ? tx('1 value changed') : count ? tx('{0} values changed', count) : tx('Change a value above, then save.')}</span>
+      <button type="button" class="btn sm ghost" data-se="values-discard"${count && !busy ? '' : ' disabled'}>${tx('Discard')}</button>
+      <button type="button" class="btn sm primary" data-se="values-save"${count && !busy ? '' : ' disabled'}>${icons.check}<span>${tx('Save values')}</span></button>
+    </div>`
+}
+
+async function loadValues(ed: EditorState, offset = 0): Promise<void> {
+  const id = ed.openId
+  if (!id) return
+  const vs = ed.values
+  vs.loading = true
+  vs.error = undefined
+  redrawEditor()
+  try {
+    if (!vs.sections) vs.sections = await listSaveSections(ed.dataDir, id)
+    const section = vs.section === 'all' ? null : Number(vs.section)
+    const page = await findSaveValues(ed.dataDir, id, section, vs.query, offset)
+    if (editor !== ed || ed.openId !== id) return
+    vs.page = page
+  } catch (error) {
+    if (editor === ed) vs.error = String(error)
+  } finally {
+    vs.loading = false
+    redrawEditor()
+  }
+}
+
+async function saveValues(ed: EditorState): Promise<void> {
+  const id = ed.openId
+  const vs = ed.values
+  if (!id || !vs.edits.size || editorBlocked()) return
+  const list = [...vs.edits.values()]
+  const body = `<ul class="se-confirm-list">${list.map(e => `<li><code>${esc(e.label)}</code>: ${esc(e.old)} → <strong>${esc(e.value)}</strong></li>`).join('')}</ul>
+    <p>${tx('The save is backed up first.')}</p>`
+  if (!await confirmAction(list.length === 1 ? t('Save the changed value?') : t('Save {0} changed values?', list.length), body, t('Save values'))) return
+  ed.busy = t('Saving…')
+  redrawEditor()
+  try {
+    const saved = await setSaveValues(ed.dataDir, id, list.map(({ section, path, value }) => ({ section, path, value })))
+    if (editor !== ed) return
+    vs.edits.clear()
+    if (saved.save && ed.saves) ed.saves = ed.saves.map(s => s.id === id ? saved.save! : s)
+    setNotice(saved.changed === 1 ? t('Saved 1 value. The version from before is kept under Backups.') : t('Saved {0} values. The version from before is kept under Backups.', saved.changed))
+  } finally {
+    ed.busy = undefined
+  }
+  await Promise.all([loadValues(ed, vs.page?.offset ?? 0), reloadSummary()])
+}
+
 function sectionQuick(ed: EditorState): string {
   const disabled = editorBlocked() ? ' disabled' : ''
   return `<p class="se-lead">${tx('Pick what to unlock, then review the list of changes before anything is written.')}</p>
@@ -708,6 +837,7 @@ export function renderSaveEditor(): string {
       case 'trophies': body = sectionTrophies(s, ed); break
       case 'stats': body = sectionStats(s, ed); break
       case 'story': body = sectionStory(s, ed); break
+      case 'values': body = sectionValues(ed); break
     }
   }
   return `<div class="save-editor">
@@ -723,7 +853,7 @@ export function renderSaveEditor(): string {
       <nav class="se-nav" role="tablist" aria-label="${tx('Save editor sections')}">${nav}</nav>
       <section class="se-panel" role="tabpanel" aria-labelledby="se-tab-${ed.section}">${body}</section>
     </div>
-    ${pendingBar(ed)}
+    ${ed.section === 'values' ? '' : pendingBar(ed)}
   </div>`
 }
 
@@ -743,6 +873,7 @@ async function openSave(id: string): Promise<void> {
   ed.pending.clear()
   ed.lastResult = undefined
   ed.section = 'quick'
+  ed.values = freshValues()
   redrawEditor()
   el('se-heading')?.focus()
   await reloadSummary()
@@ -880,7 +1011,12 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
         ed.section = (value as EditorSection) ?? 'quick'
         redrawEditor()
         el('se-tab-' + ed.section)?.focus()
+        if (ed.section === 'values' && !ed.values.page && !ed.values.loading) await loadValues(ed)
         return
+      case 'values-find': await loadValues(ed); return
+      case 'values-page': await loadValues(ed, Number(value) || 0); return
+      case 'values-discard': ed.values.edits.clear(); redrawEditor(); return
+      case 'values-save': await saveValues(ed); return
       case 'stats-cat': ed.statsCategory = value ?? 'progress'; redrawEditor(); return
       case 'wardrobe-who': ed.wardrobeWho = value ?? 'lucia'; redrawEditor(); return
       case 'fetch-key':
@@ -974,7 +1110,8 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
 
 export function isSaveEditorField(target: HTMLElement): boolean {
   const d = target.dataset
-  return !!(d.seInput || d.seCopyTarget || d.seNumber || d.seGun || d.seItem || d.seProp || d.seCar || d.seQuick || d.seOption || d.seSelect)
+  return !!(d.seInput || d.seCopyTarget || d.seNumber || d.seGun || d.seItem || d.seProp || d.seCar || d.seQuick || d.seOption || d.seSelect
+    || d.seQuery !== undefined || d.seValue)
 }
 
 export function onSaveEditorInput(target: HTMLInputElement | HTMLSelectElement, committed: boolean): void {
@@ -996,6 +1133,23 @@ export function onSaveEditorInput(target: HTMLInputElement | HTMLSelectElement, 
     return
   }
   if (!committed) return
+  if (data.seQuery !== undefined) {
+    ed.values.query = target.value
+    void loadValues(ed)
+    return
+  }
+  if (data.seSelect === 'values-section') {
+    ed.values.section = target.value
+    void loadValues(ed)
+    return
+  }
+  if (data.seValue) {
+    const typed = target.value.trim()
+    if (typed === data.old) ed.values.edits.delete(data.seValue)
+    else ed.values.edits.set(data.seValue, { section: Number(data.section), path: JSON.parse(data.path ?? '[]'), value: typed, old: data.old ?? '', label: data.label ?? '' })
+    redrawEditor()
+    return
+  }
   if (data.seCopyTarget) {
     ed.copyTarget[data.seCopyTarget] = target.value
     redrawEditor()

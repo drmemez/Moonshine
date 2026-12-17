@@ -136,7 +136,7 @@ fn hex_data(v: &Value) -> Option<u32> {
 }
 
 /// The way the game prints a float: six decimals with trailing zeros cut.
-fn game_float(v: f32) -> String {
+pub(crate) fn game_float(v: f32) -> String {
     let s = format!("{v:.6}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s.is_empty() || s == "-" {
@@ -207,6 +207,30 @@ impl Jsav {
         serde_json::from_slice::<serde::de::IgnoredAny>(&self.bytes[self.sections[i].range.clone()])
             .context("An edit left a save section unreadable.")?;
         Ok(())
+    }
+
+    /// Each section's id and size, in file order.
+    pub(crate) fn section_ids(&self) -> Vec<(u32, usize)> {
+        self.sections.iter().map(|s| (s.hash, s.range.len())).collect()
+    }
+
+    pub(crate) fn section_at(&self, index: usize) -> Result<Value> {
+        let s = self.sections.get(index).context("The save section is gone.")?;
+        serde_json::from_slice(&self.bytes[s.range.clone()]).context("A save section is not readable.")
+    }
+
+    /// Replaces the value at `path` in section `index` with `text`, a JSON
+    /// value, leaving every other byte as it was.
+    pub(crate) fn replace_at(&mut self, index: usize, path: &[Step], text: &str) -> Result<()> {
+        ensure!(!path.is_empty(), "A whole section cannot be replaced.");
+        let s = self.sections.get(index).context("The save section is gone.")?;
+        let range = locate(&self.bytes[s.range.clone()], path)?;
+        let hash = s.hash;
+        ensure!(
+            self.sections.iter().filter(|x| x.hash == hash).count() == 1,
+            "This save has the same section twice; Moonshine leaves it alone."
+        );
+        self.splice(hash, range, text.as_bytes())
     }
 
     fn set(&mut self, hash: u32, key: &str, text: String) -> Result<()> {
@@ -339,6 +363,74 @@ impl Jsav {
 }
 
 /// The object holding `key`, searched depth first.
+/// One step into a JSON value: an object key or a list position.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub(crate) enum Step {
+    Index(usize),
+    Key(String),
+}
+
+fn skip_ws(t: &[u8], mut i: usize) -> usize {
+    while t.get(i).is_some_and(u8::is_ascii_whitespace) {
+        i += 1;
+    }
+    i
+}
+
+fn trimmed_end(t: &[u8], at: usize) -> Result<usize> {
+    let mut end = value_end(t, at)?;
+    while end > at && t[end - 1].is_ascii_whitespace() {
+        end -= 1;
+    }
+    Ok(end)
+}
+
+/// The span of the value at `path` in the JSON text `t`, found without
+/// parsing the rest.
+fn locate(t: &[u8], path: &[Step]) -> Result<Range<usize>> {
+    let mut at = skip_ws(t, 0);
+    for step in path {
+        let open = t.get(at).copied();
+        match (open, step) {
+            (Some(b'{'), Step::Key(_)) | (Some(b'['), Step::Index(_)) => {}
+            _ => bail!("That value is not in the save."),
+        }
+        let mut i = skip_ws(t, at + 1);
+        let mut n = 0usize;
+        let found = loop {
+            if matches!(t.get(i), None | Some(b'}' | b']')) {
+                break None;
+            }
+            let key = if open == Some(b'{') {
+                let end = value_end(t, i)?;
+                let key: String = serde_json::from_slice(&t[i..end]).context("A save key is not readable.")?;
+                i = skip_ws(t, end);
+                ensure!(t.get(i) == Some(&b':'), "A save section is not readable.");
+                i = skip_ws(t, i + 1);
+                Some(key)
+            } else {
+                None
+            };
+            let hit = match (step, &key) {
+                (Step::Key(k), Some(key)) => k == key,
+                (Step::Index(x), None) => *x == n,
+                _ => false,
+            };
+            if hit {
+                break Some(i);
+            }
+            n += 1;
+            i = skip_ws(t, value_end(t, i)?);
+            if t.get(i) == Some(&b',') {
+                i = skip_ws(t, i + 1);
+            }
+        };
+        at = found.context("That value is not in the save.")?;
+    }
+    Ok(at..trimmed_end(t, at)?)
+}
+
 fn find<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
     match v {
         Value::Object(m) => {
@@ -368,6 +460,22 @@ mod tests {
         let c = span(t, "c").unwrap();
         assert_eq!(&t[c], b"\"q\"");
         assert!(span(t, "x").is_err());
+    }
+
+    #[test]
+    fn values_are_found_by_path_and_replaced_in_place() {
+        let t = br#"{"a":[1, {"b":"x","c":2.5}],"d":{"e":true}}"#;
+        let at = |path: &[Step]| {
+            let r = locate(t, path).unwrap();
+            std::str::from_utf8(&t[r]).unwrap().to_owned()
+        };
+        assert_eq!(at(&[Step::Key("a".into()), Step::Index(0)]), "1");
+        assert_eq!(at(&[Step::Key("a".into()), Step::Index(1), Step::Key("c".into())]), "2.5");
+        assert_eq!(at(&[Step::Key("d".into()), Step::Key("e".into())]), "true");
+        assert!(locate(t, &[Step::Key("a".into()), Step::Index(2)]).is_err());
+        assert!(locate(t, &[Step::Key("d".into()), Step::Index(0)]).is_err());
+        let path: Vec<Step> = serde_json::from_str(r#"["a",1,"b"]"#).unwrap();
+        assert_eq!(at(&path), "\"x\"");
     }
 
     #[test]

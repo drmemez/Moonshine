@@ -227,6 +227,39 @@
 .se-result small { color: var(--fg-subtle); }
 .se-confirm-list { max-block-size: 40vh; overflow: auto; padding-inline-start: 18px; font: 13px/1.5 var(--font-sans); }
 
+.se-values-section select {
+  max-inline-size: 280px;
+  padding: 7px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+}
+.se-values { display: grid; gap: 1px; margin-block: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+.se-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 220px);
+  gap: 12px;
+  align-items: center;
+  padding: 6px 12px;
+  background: var(--bg-elevated);
+}
+.se-value.changed { background: color-mix(in srgb, var(--accent) 10%, var(--bg-elevated)); }
+.se-value-path { font: 12px/1.4 var(--font-mono); color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-value input, .se-value select {
+  inline-size: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface);
+  color: var(--fg);
+  font: 12.5px/1.4 var(--font-mono);
+}
+.se-value input:focus, .se-value select:focus, .se-values-section select:focus { outline: none; border-color: var(--accent); }
+.se-value-fixed { font-size: 12px; color: var(--fg-subtle); }
+.se-values-bar { position: sticky; inset-block-end: 0; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: color-mix(in srgb, var(--bg-elevated) 92%, transparent); backdrop-filter: blur(6px); }
+
 @media (max-width: 860px) {
   .se-body { grid-template-columns: 1fr; }
   .se-nav { position: static; grid-auto-flow: column; overflow-x: auto; }
