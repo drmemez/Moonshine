@@ -1987,6 +1987,7 @@ export default {
   "Read the licence": "اقرأ الرخصة",
   "Source code": "الشفرة المصدرية",
   "Built from VODKA by skuza.": "مبني على VODKA من skuza.",
+  "The save editor uses a modified version of Save Garage. It is not the official Save Garage and is not made, checked or supported by NotHGM.": "يستخدم محرر الحفظ نسخة معدلة من Save Garage. وهو ليس Save Garage الرسمي، ولا يصنعه NotHGM أو يراجعه أو يدعمه.",
   "Renamed to {0}.": "تمت إعادة التسمية إلى {0}.",
   "Player profile": "ملف اللاعب",
   "Game settings": "إعدادات اللعبة",

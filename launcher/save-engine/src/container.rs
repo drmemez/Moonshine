@@ -3,6 +3,9 @@
 //! 32-byte trailer, SHA-256 resumed from two fixed mid-states (an HMAC with
 //! its pad blocks already absorbed). The header alone is readable without
 //! the key, which is what the save list shows.
+//!
+//! Layout as documented by Save Garage's xboxsave.py, itself partly ported
+//! from gta6-ps5-to-victory (MIT); see licenses/save-garage.
 
 use aes::Aes256;
 use aes::cipher::{BlockEncrypt, KeyInit, generic_array::GenericArray};

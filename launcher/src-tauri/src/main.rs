@@ -510,6 +510,7 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("source-code", "https://github.com/drmemez/Moonshine"),
     ("licence", "https://www.gnu.org/licenses/gpl-3.0.html"),
     ("vodka", "https://github.com/skuza-oss/vodka"),
+    ("save-garage", "https://github.com/NotHGM/save-garage"),
     ("mods-list", "https://portwatch-vi.xyz/mods/"),
     ("report-issue", diagnostics::ISSUE_URL),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),

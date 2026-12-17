@@ -490,7 +490,8 @@ function renderSetup(): string {
     </div>`
 }
 
-// VODKA's licence asks for this notice in the app itself.
+// The licences of VODKA and of the save editor's engine (GPL-3.0, with Save Garage's section 7 terms) ask for these
+// notices in the app itself. The Save Garage line is kept word for word, untranslated, as its terms require.
 function renderAbout(): string {
   const link = (id: string, label: string) =>
     `<button type="button" class="link-btn" data-action="open-link" data-link="${id}">${label}</button>`
@@ -500,6 +501,8 @@ function renderAbout(): string {
         ${link('licence', tx('Read the licence'))} ${link('source-code', tx('Source code'))}</p>
       <ul class="about-credits">
         <li>${tx('Built from VODKA by skuza.')} ${link('vodka', 'VODKA')}</li>
+        <li>Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage). ${link('save-garage', 'Save Garage')}<br>
+          <small>${tx('The save editor uses a modified version of Save Garage. It is not the official Save Garage and is not made, checked or supported by NotHGM.')}</small></li>
       </ul>
     </section>`
 }

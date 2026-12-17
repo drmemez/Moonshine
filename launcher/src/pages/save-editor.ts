@@ -309,6 +309,7 @@ export function renderStorySavesSection(): string {
   if (!dataDir) return ''
   const ed = editorFor(dataDir)
   const disabled = editorBlocked() ? ' disabled' : ''
+  const engineDown = ed.status && !ed.status.engine
   const list = sortedSaves(ed)
   const sortButtons = STORY_SORTS
     .map(({ value, label }) => `<button type="button" class="seg-btn" role="radio" aria-checked="${ed.sort === value}" data-se="sort" data-value="${value}">${tx(label)}</button>`)
@@ -319,6 +320,7 @@ export function renderStorySavesSection(): string {
     </div>
     <p class="runtime-detail">${tx('Edit this save opens the editor: money, stats, weapons, clothes, cars, the map, 100% completion and the story. Copy puts a duplicate in another slot. Delete save removes it from this profile. Every change backs up your saves first.')}</p>
     ${ed.statusError ? `<p class="se-note warn">${esc(backendText(ed.statusError))}</p>` : ''}
+    ${engineDown ? `<p class="se-note warn" role="alert">${esc(backendText(ed.status?.engineError ?? ''))}</p>` : ''}
     ${keyCard(ed, disabled)}
     ${ed.status?.keyReady && ed.saves?.length ? `<div class="se-toolbar">
       <label class="se-search">${icons.search}<input type="search" data-se-input="search" value="${esc(ed.search)}" placeholder="${tx('Search saves')}" aria-label="${tx('Search saves')}"></label>
@@ -917,8 +919,8 @@ async function reloadSummary(): Promise<void> {
   const id = ed.openId
   try {
     const [summary, plan] = await Promise.all([
-      readStorySave(ed.dataDir, state.config.paths.gameDir, id),
-      planSaveEdits(ed.dataDir, state.config.paths.gameDir, id, QUICK_ACTIONS.map(a => a.key), { keepStory: ed.keepStory, cheatsEarly: ed.cheatsEarly }),
+      readStorySave(ed.dataDir, id),
+      planSaveEdits(ed.dataDir, id, QUICK_ACTIONS.map(a => a.key), { keepStory: ed.keepStory, cheatsEarly: ed.cheatsEarly }),
     ])
     if (editor !== ed || ed.openId !== id) return
     ed.summary = summary
@@ -934,7 +936,7 @@ async function replan(): Promise<void> {
   const ed = editor
   if (!ed?.openId) return
   try {
-    const plan = await planSaveEdits(ed.dataDir, state.config.paths.gameDir, ed.openId, QUICK_ACTIONS.map(a => a.key), { keepStory: ed.keepStory, cheatsEarly: ed.cheatsEarly })
+    const plan = await planSaveEdits(ed.dataDir, ed.openId, QUICK_ACTIONS.map(a => a.key), { keepStory: ed.keepStory, cheatsEarly: ed.cheatsEarly })
     for (const key of [...ed.pending.keys()]) if (key.startsWith('plan:')) ed.pending.delete(key)
     ed.plan = plan.steps
     ed.heldBack = plan.heldBack
@@ -965,7 +967,7 @@ async function applyPending(): Promise<void> {
   ed.busy = t('Saving changes…')
   redrawEditor()
   try {
-    const result = await applySaveEdits(ed.dataDir, state.config.paths.gameDir, ed.openId, steps)
+    const result = await applySaveEdits(ed.dataDir, ed.openId, steps)
     ed.lastResult = result
     clearPending(ed)
     if (result.save && ed.saves) ed.saves = ed.saves.map(s => s.id === result.save!.id ? result.save! : s)
@@ -1140,7 +1142,7 @@ export async function runSaveEditorAction(target: HTMLElement): Promise<void> {
       case 'load-catalog':
         ed.busy = t('Loading the catalog…')
         redrawEditor()
-        try { ed.catalog = (await saveEditorCatalog(state.config.paths.gameDir)).items } catch (error) { ed.catalogError = String(error) } finally { ed.busy = undefined }
+        try { ed.catalog = (await saveEditorCatalog(dataDir)).items } catch (error) { ed.catalogError = String(error) } finally { ed.busy = undefined }
         redrawEditor()
         return
       case 'unlock-all':

@@ -239,14 +239,6 @@ Section "Install" SecInstall
   ; (dlss, fsr, streamline, D3D12, xess, mfg, mods, bindings.ini) on upgrade.
   File /r "${PAYLOAD}\*.*"
 
-  ; Versions before 2.0 ran the save editor from a folder of Python files.
-  System::Call 'kernel32::GetFileAttributes(t "$INSTDIR\save-editor") i .r0'
-  IntOp $1 $0 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
-  ${If} $0 <> -1
-  ${AndIf} $1 = 0
-    RMDir /r "$INSTDIR\save-editor"
-  ${EndIf}
-
   ; Windows does not come with the Visual C++ runtime. Put it beside the app only
   ; where the PC has none, so a newer one that Windows Update services is used.
   ; This installer is 32-bit: Sysnative is the 64-bit System32.

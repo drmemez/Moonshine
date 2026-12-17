@@ -33,14 +33,15 @@ function fixture() {
   return s
 }
 
-test('System shows the licence notice and the VODKA credit', () => {
+test('System shows the licence notice and both credits, the Save Garage line word for word', () => {
   const s = fixture()
   s.boot = { appVersion: '9.9.9' }
   const html = s.renderAbout()
   assert.match(html, /Moonshine 9\.9\.9 by MemeZ/)
+  assert.match(html, /Based on Save Garage by NotHGM \(https:\/\/github\.com\/NotHGM\/save-garage\)/)
+  assert.match(html, /modified version of Save Garage/)
   assert.match(html, /VODKA by skuza/)
-  assert.doesNotMatch(html, /Save Garage/)
-  for (const id of ['licence', 'source-code', 'vodka']) assert.match(html, new RegExp(`data-link="${id}"`))
+  for (const id of ['licence', 'source-code', 'vodka', 'save-garage']) assert.match(html, new RegExp(`data-link="${id}"`))
 })
 
 test('System puts failures first, keeps info visible and collapses only successful checks', () => {

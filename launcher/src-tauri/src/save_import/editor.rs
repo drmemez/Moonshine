@@ -1,15 +1,16 @@
-//! The save editor. Moonshine decrypts a story save, edits the plain save
-//! with its save engine, and writes the result back as a new version of the slot, the way the runtime commits one.
+//! The save editor. Moonshine decrypts a story save itself (container.rs),
+//! hands the plain save to the bundled engine (engine.rs), and writes the
+//! result back as a new version of the slot, the way the runtime commits one.
 //! Every write takes a backup of the whole saves folder first and reads the
 //! new version back before it reports success.
 
 use super::*;
 
 pub(crate) mod commands;
+mod engine;
 mod points;
 mod values;
 
-use moonshine_save::edit::{self as engine, Game};
 use moonshine_save::{container, keys};
 use container::Header;
 
@@ -212,34 +213,27 @@ pub struct Applied {
     save: Option<EditableSave>,
 }
 
-/// The game folder the editor reads names and item lists from, when set.
-fn game(game_dir: &Path) -> std::sync::Arc<Game> {
-    Game::open(Some(game_dir).filter(|d| d.is_dir()))
-}
-
-/// An engine refusal as the page shows it: the reason, then its code.
-fn refused(e: anyhow::Error) -> anyhow::Error {
-    match e.downcast_ref::<engine::EditError>() {
-        Some(x) => anyhow::anyhow!("{} ({})", x.detail, x.code),
-        None => e,
-    }
-}
-
 pub(super) fn apply(
     data_dir: &Path,
     title: &Path,
-    game_dir: &Path,
     id: &str,
     steps: serde_json::Value,
 ) -> Result<Applied> {
     let (raw, jsav, keys) = open_jsav(data_dir, title, id)?;
-    let steps = steps.as_array().context("No changes were sent")?;
-    let (edited, results) = engine::apply(&jsav, steps, &game(game_dir)).map_err(refused)?;
-    let results = serde_json::Value::Array(results);
-    let changed = edited != jsav;
+    let engine = engine::Engine::locate(data_dir)?;
+    let scratch = engine.scratch()?;
+    let input = scratch.path().join("in.jsav");
+    let output = scratch.path().join("out.jsav");
+    fs::write(&input, &jsav)?;
+    let reply = engine.call(serde_json::json!({
+        "op": "apply", "jsav": input, "out": output, "steps": steps,
+    }))?;
+    let changed = reply["changed"].as_bool().unwrap_or(false);
+    let results = reply["results"].clone();
     if !changed {
         return Ok(Applied { results, changed, backup: None, save: None });
     }
+    let edited = fs::read(&output).context("Reading the edited save")?;
     let asav = container::encode(&edited, &raw, &keys)?;
     let slot = id.rsplit('/').next().unwrap_or(id).to_owned();
     let backup = backup::snapshot(title, Reason::Edit(slot))?;
@@ -248,25 +242,30 @@ pub(super) fn apply(
     Ok(Applied { results, changed, backup: Some(backup.id), save })
 }
 
-pub(super) fn read(data_dir: &Path, title: &Path, game_dir: &Path, id: &str) -> Result<serde_json::Value> {
+pub(super) fn read(data_dir: &Path, title: &Path, id: &str) -> Result<serde_json::Value> {
     let (_, jsav, _) = open_jsav(data_dir, title, id)?;
-    engine::read(&jsav, &game(game_dir)).map_err(refused)
+    let engine = engine::Engine::locate(data_dir)?;
+    let scratch = engine.scratch()?;
+    let input = scratch.path().join("in.jsav");
+    fs::write(&input, &jsav)?;
+    engine.call(serde_json::json!({"op": "read", "jsav": input}))
 }
 
 pub(super) fn plan(
     data_dir: &Path,
     title: &Path,
-    game_dir: &Path,
     id: &str,
     actions: Vec<String>,
     options: serde_json::Value,
 ) -> Result<serde_json::Value> {
     let (_, jsav, _) = open_jsav(data_dir, title, id)?;
-    engine::plan(&jsav, &actions, &options, &game(game_dir)).map_err(refused)
-}
-
-pub(super) fn catalog(game_dir: &Path) -> Result<serde_json::Value> {
-    engine::catalog(&game(game_dir)).map_err(refused)
+    let engine = engine::Engine::locate(data_dir)?;
+    let scratch = engine.scratch()?;
+    let input = scratch.path().join("in.jsav");
+    fs::write(&input, &jsav)?;
+    engine.call(serde_json::json!({
+        "op": "plan", "jsav": input, "actions": actions, "options": options,
+    }))
 }
 
 /// A copy of one slot's save in another slot of the same game folder, for a
@@ -440,11 +439,17 @@ pub(super) fn new_save(
 pub struct Status {
     key_ready: bool,
     key_source: &'static str,
+    engine: Option<serde_json::Value>,
+    engine_error: Option<String>,
 }
 
 pub(super) fn status(data_dir: &Path) -> Result<Status> {
     let key_ready = matches!(keys::load(data_dir), Ok(Some(_)));
-    Ok(Status { key_ready, key_source: keys::SOURCE_URL })
+    let (engine, engine_error) = match engine::Engine::locate(data_dir).and_then(|e| e.hello()) {
+        Ok(v) => (Some(v), None),
+        Err(e) => (None, Some(format!("{e:#}"))),
+    };
+    Ok(Status { key_ready, key_source: keys::SOURCE_URL, engine, engine_error })
 }
 
 #[cfg(test)]
@@ -476,7 +481,7 @@ mod tests {
     /// MOONSHINE_SAVE_TREE, MOONSHINE_SAVE_KEY and MOONSHINE_GAME_DIR: moves
     /// the story of a temporary copy forward, past a mission and back again.
     #[test]
-    #[ignore = "needs MOONSHINE_SAVE_TREE, MOONSHINE_SAVE_KEY and MOONSHINE_GAME_DIR"]
+    #[ignore = "needs MOONSHINE_SAVE_TREE, MOONSHINE_SAVE_KEY and the Python engine"]
     fn edits_any_value_on_a_real_save_tree() {
         let src = PathBuf::from(std::env::var("MOONSHINE_SAVE_TREE").unwrap());
         let temp = tempfile::tempdir().unwrap();
@@ -524,8 +529,7 @@ mod tests {
             let v = serde_json::to_value(values::values(data, &title, &first.id, Some(stats), "12.5", 0).unwrap()).unwrap();
             assert!(v["rows"].as_array().unwrap().iter().any(|r| r["path"] == f["path"]), "{v}");
         }
-        let game = PathBuf::from(std::env::var("MOONSHINE_GAME_DIR").unwrap());
-        read(data, &title, &game, &first.id).unwrap();
+        read(data, &title, &first.id).unwrap();
         let again: Vec<values::ValueEdit> =
             serde_json::from_value(serde_json::json!([{"section": stats, "path": int["path"], "value": new.to_string()}])).unwrap();
         assert!(values::set_values(data, &title, &first.id, again).is_err());
@@ -589,7 +593,7 @@ mod tests {
         eprintln!("new save: {} {:?}% {:?}", saves[0].header.title, saves[0].header.percent, at.position.up_next);
         assert!(at.position.up_next.contains(&start));
         assert_eq!(at.position.chapter, 3);
-        read(data, &title, &game, &saves[0].id).unwrap();
+        read(data, &title, &saves[0].id).unwrap();
         super::super::profiles::switch(&title, "main").unwrap();
         assert_eq!(list(&title).unwrap().len(), before.len());
     }
@@ -622,7 +626,7 @@ mod tests {
                 eprintln!("{name}: {} {:?}% chapter {} next {:?}", saves[0].header.title, saves[0].header.percent, at.position.chapter, at.position.up_next);
                 assert!(at.position.up_next.contains(&first.id), "{name}");
                 assert_eq!(at.position.chapter, chapter);
-                read(data, &title, &game, &saves[0].id).unwrap();
+                read(data, &title, &saves[0].id).unwrap();
                 let moved = set_story(data, &title, &game, &saves[0].id, &first.id, crate::story::Move::Skip, false).unwrap();
                 assert!(moved.position.done.contains(&first.id));
             }
@@ -647,22 +651,21 @@ mod tests {
         let actions = ["money", "ammo", "characters", "weapons", "clothes", "map", "completion", "trophies", "relationship"]
             .map(String::from)
             .to_vec();
-        let game = PathBuf::from(std::env::var("MOONSHINE_GAME_DIR").unwrap());
-        let p = plan(data, &title, &game, &first.id, actions, serde_json::json!({"keepStory": true})).unwrap();
-        let applied = apply(data, &title, &game, &first.id, p["steps"].clone()).unwrap();
+        let p = plan(data, &title, &first.id, actions, serde_json::json!({"keepStory": true})).unwrap();
+        let applied = apply(data, &title, &first.id, p["steps"].clone()).unwrap();
         let failed: Vec<_> = applied.results.as_array().unwrap().iter().filter(|r| r["ok"] != true).collect();
         assert!(failed.is_empty(), "{failed:?}");
         let after = applied.save.unwrap();
         assert_eq!(after.version, first.version + 1);
         assert!(backup::list(&title).unwrap().iter().any(|b| b.reason.starts_with(EDIT_PREFIX)));
-        let summary = read(data, &title, &game, &first.id).unwrap();
+        let summary = read(data, &title, &first.id).unwrap();
         assert_eq!(summary["player"]["relationship"]["locked"], true);
         assert!(summary["completion"]["overall"]["stored"].as_f64().unwrap() > 40.0);
         copy_to_slot(data, &title, &first.id, "SARC0007").unwrap();
         let copied = list(&title).unwrap();
         let seven = copied.iter().find(|s| s.header.slot == "SARC0007").unwrap();
         assert_eq!(seven.header.title, after.header.title);
-        read(data, &title, &game, &seven.id).unwrap();
+        read(data, &title, &seven.id).unwrap();
         let added = points::record(&title).unwrap();
         let all = points::list(&title).unwrap();
         assert!(added >= 2 && all.len() == added, "{added} {}", all.len());
@@ -672,6 +675,7 @@ mod tests {
         let profile = serde_json::to_value(&made).unwrap();
         let profile = profile.as_array().unwrap().iter().find(|p| p["name"] == "From a point").unwrap().clone();
         assert_eq!(profile["slots"], 1);
+        let game = PathBuf::from(std::env::var("MOONSHINE_GAME_DIR").unwrap());
         let line = points::timeline(data, &title, &game).unwrap();
         assert!(!line.needs_key && line.missions.len() > 90, "{} {:?}", line.missions.len(), line.story_error);
         assert!(line.points.iter().all(|p| p.chapter.is_some() || p.unreadable.is_some()));

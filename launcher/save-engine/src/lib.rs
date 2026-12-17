@@ -2,7 +2,6 @@
 //! the editor reads from the player's own install.
 
 pub mod container;
-pub mod edit;
 pub mod gamedata;
 pub mod keys;
 pub mod story;
