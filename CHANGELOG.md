@@ -8,6 +8,63 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-17
+
+### Added
+
+- Everything tab in the save editor: every item the editor can change, one row each, in about
+  90 categories grouped by Quick, Money & inventory, Lucia, Jason, Lucia & Jason, Cars & homes,
+  Map & world, 100% & collectibles, Trophies & cheats and Stats. Rows are switches, or a number
+  box with presets where there is an amount. Search covers every item; each category has
+  Select all, and the review lists every pick before anything is written.
+- Per item: money and BuckMe balances; ammo and supplies by type; every weapon, edition,
+  finish and standout weapon; skills, levels, bars and armour; every clothing piece, make-up,
+  nail, piercing, grillz and tattoo choice and saved outfit for both characters, plus ready-made
+  custom outfits; hairstyle, hair colour, beard, beard colour, brows and lashes, worn at once as
+  the barber does it; the criminal profile; every car, bike, standout car, police car, armed vehicle and edition car; every garage and
+  home; tracker, bulletproof, upgrades, condition and paint finish for parked cars; time of
+  day, relationship and lock, fog, radio, news and phone contacts; teleport to any save spot
+  or business; map places and regions; each collectible group, stunt group, challenge,
+  activity, shooting range, robbery line and location, gym, hoop and compendium entry; cheats,
+  trophies and awards; and every labelled stat, by combat, crime, wellbeing, money and progress.
+- Items already done in the save show as done. Items the game does not allow yet show why and
+  can't be picked.
+
+### Changed
+
+- Changes save in an order the game accepts: money and ammo first, then garages and homes,
+  then standout cars, then other vehicles, so new cars have somewhere to park.
+- Each trophy, activity, wardrobe tool and vehicle saves as its own change, so one the game
+  refuses doesn't hold back the others. Once the garages are full, the remaining vehicles are
+  reported as not fitting without another pass over the save.
+- Clearing a wardrobe runs before clothes are added in the same review.
+- A stat changed by an earlier change in the same review (the both-characters total, lifetime
+  earnings) is no longer refused as changed since it was read.
+- Stat amounts stop at the most each stat can hold; a per-character stat stops at half, so the
+  both-characters total still fits.
+- A balance already above the editor's usual cap keeps its own value as the top of its box.
+- The save editor's time limit is 10 minutes, for reviews with a thousand or more changes.
+- Error messages name the reason for refused changes (full outfit slots, full garage list,
+  story not finished, Kenton's missions not played, and so on).
+
+### Notes
+
+- Body paint colour can't be set: where the game keeps it in a save is not known. Paint finish
+  can.
+- New cars need a free garage spot; standout cars need an indoor spot in a garage you already
+  own. Buying a garage or home in the same review frees spots.
+- WAiNK, underwater finds and playlist posters open once the story is finished; Kenton's
+  treasures open after his missions Rivals and Maritime Disputes.
+- Each character has 10 outfit slots, so at most 10 saved or custom outfits fit at once; saved
+  outfits picked in the same review take their slots first.
+- A gun keeps at most three editions or finishes; past that the rest are left off.
+- On a full garage list (the game keeps 40 vehicles) the vehicles that don't fit are listed as
+  refused; the ones before them are added.
+- Standout weapons and teleport need a save with a character in the world; a free-roam save
+  made right after a mission may not have one.
+- Every category was applied in full to copies of two story saves and read back. None of the
+  edited saves have been loaded in the game yet.
+
 ## [1.0.5] - 2026-12-17
 
 ### Added
