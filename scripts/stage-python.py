@@ -17,7 +17,6 @@ import sys
 import sysconfig
 
 ENGINE_DATA = ("bodysliders.json",)
-MAP_DATA = "ui/map/ground.bin.gz"
 ALWAYS = ("encodings",)
 
 
@@ -34,7 +33,6 @@ def stage_editor(repo: Path, out: Path, staged: list[Path]) -> None:
     for path in sorted(engine.iterdir()):
         if path.suffix == ".py" or path.name in ENGINE_DATA:
             copy(path, out / "engine" / path.name, staged, out)
-    copy(repo / "third_party" / "save-garage" / MAP_DATA, out / MAP_DATA, staged, out)
 
 
 def stdlib_modules(out: Path) -> list[Path]:

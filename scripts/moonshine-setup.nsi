@@ -239,6 +239,11 @@ Section "Install" SecInstall
   ; (dlss, fsr, streamline, D3D12, xess, mfg, mods, bindings.ini) on upgrade.
   File /r "${PAYLOAD}\*.*"
 
+  ; 2.0 dropped the teleport height map from the save editor.
+  Delete "$INSTDIR\save-editor\ui\map\ground.bin.gz"
+  RMDir "$INSTDIR\save-editor\ui\map"
+  RMDir "$INSTDIR\save-editor\ui"
+
   ; Windows does not come with the Visual C++ runtime. Put it beside the app only
   ; where the PC has none, so a newer one that Windows Update services is used.
   ; This installer is 32-bit: Sysnative is the 64-bit System32.

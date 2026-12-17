@@ -18,6 +18,7 @@ pub struct Engine {
     bridge: PathBuf,
     engine: PathBuf,
     cache: PathBuf,
+    pyc: PathBuf,
 }
 
 fn bundled() -> Option<(PathBuf, PathBuf, Option<PathBuf>)> {
@@ -51,6 +52,21 @@ fn system_pythons() -> Vec<(PathBuf, Vec<String>)> {
     out
 }
 
+/// Python's compiled-code cache. It trusts any file whose timestamps match the
+/// source, so it lives in a folder only this user writes to, never in the data
+/// folder, which may be on a shared drive.
+fn pyc_dir() -> PathBuf {
+    let base = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Moonshine"))
+    } else {
+        std::env::var_os("XDG_CACHE_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+            .map(|d| d.join("moonshine"))
+    };
+    base.unwrap_or_else(std::env::temp_dir).join("save-editor-pyc")
+}
+
 impl Engine {
     pub fn locate(data_dir: &Path) -> Result<Self> {
         let (bridge, engine, python) = bundled().context(
@@ -58,13 +74,22 @@ impl Engine {
         )?;
         let cache = data_dir.join("save-editor-cache");
         std::fs::create_dir_all(&cache)?;
+        let _ = std::fs::remove_dir_all(cache.join("pyc"));
+        let pyc = pyc_dir();
         let candidates = match python {
             Some(p) => vec![(p, Vec::new())],
             None => system_pythons(),
         };
         let mut last = None;
         for (python, python_args) in candidates {
-            let probe = Self { python, python_args, bridge: bridge.clone(), engine: engine.clone(), cache: cache.clone() };
+            let probe = Self {
+                python,
+                python_args,
+                bridge: bridge.clone(),
+                engine: engine.clone(),
+                cache: cache.clone(),
+                pyc: pyc.clone(),
+            };
             match probe.hello() {
                 Ok(_) => return Ok(probe),
                 Err(e) => last = Some(e),
@@ -97,7 +122,7 @@ impl Engine {
             .arg("-X")
             .arg("utf8")
             .arg("-X")
-            .arg(format!("pycache_prefix={}", self.cache.join("pyc").display()))
+            .arg(format!("pycache_prefix={}", self.pyc.display()))
             .arg(&self.bridge)
             .arg(&self.engine)
             .current_dir(&self.cache)

@@ -27,7 +27,7 @@ SHADER = re.compile(r"[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|int
 SHADOW = "191ecaed66eea3b1.compute.dxil"
 LAUNCHER = "moonshine"
 # Linux uses the system python3; the Windows build's private Python stays out.
-EDITOR = re.compile(r"([A-Za-z0-9_]+\.py|engine/[A-Za-z0-9_]+\.py|engine/bodysliders\.json|ui/map/ground\.bin\.gz)")
+EDITOR = re.compile(r"([A-Za-z0-9_]+\.py|engine/[A-Za-z0-9_]+\.py|engine/bodysliders\.json)")
 
 
 def checked(path: Path, *, directory: bool = False) -> Path:

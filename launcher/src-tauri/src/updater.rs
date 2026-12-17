@@ -525,7 +525,6 @@ fn save_editor_entry(path: &Path) -> bool {
     match parts.as_slice() {
         ["save-editor", name] => name.ends_with(".py"),
         ["save-editor", "engine", name] => name.ends_with(".py") || *name == "bodysliders.json",
-        ["save-editor", "ui", "map", "ground.bin.gz"] => true,
         ["save-editor", "python", name] => {
             name.ends_with(".dll") || name.ends_with("._pth") || matches!(*name, "python.exe" | "LICENSE.txt")
         }
@@ -1496,7 +1495,6 @@ fn save_editor_files_are_the_only_ones_allowed_in_its_folder() {
         "save-editor/rows.py",
         "save-editor/engine/savedit.py",
         "save-editor/engine/bodysliders.json",
-        "save-editor/ui/map/ground.bin.gz",
         "save-editor/python/python.exe",
         "save-editor/python/python313._pth",
         "save-editor/python/DLLs/_uuid.pyd",

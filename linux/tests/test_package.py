@@ -25,7 +25,7 @@ FILES = (
     "licenses/VI-Ultrawide-CREDITS.txt", "licenses/Save-Garage-NOTICE.txt",
     "licenses/Save-Garage-CREDITS.txt", "save-editor/bridge.py",
     "save-editor/engine/savedit.py", "save-editor/engine/bodysliders.json",
-    "save-editor/ui/map/ground.bin.gz", "save-editor/python/python.exe",
+    "save-editor/python/python.exe",
     "save-editor/python/Lib/os.py", "linux/README.md",
     "linux/common.sh", "linux/run.sh", "linux/setup.sh", *SHADERS,
 )

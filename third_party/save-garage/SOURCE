@@ -1,5 +1,4 @@
 https://github.com/NotHGM/save-garage
 commit bdf5ee11473de15ad15945500dda6b21f650323a
 
-engine/ holds the unmodified modules the save editor imports, and ui/map/ground.bin.gz
-the height grid teleport.py reads. Moonshine talks to them through launcher/save-editor/bridge.py.
+engine/ holds the unmodified modules the save editor imports. Moonshine talks to them through launcher/save-editor/bridge.py.
