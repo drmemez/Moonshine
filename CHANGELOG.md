@@ -6,6 +6,21 @@ All notable changes to Moonshine are listed here. The format follows
 in the VODKA builds it is forked from, are kept in
 [docs/vodka-changelog.md](docs/vodka-changelog.md).
 
+## [2.1.0-beta.11] - 2026-12-18
+
+### Fixed
+
+- Go here in game left you as the wrong character in the wrong place. A jump moves the story straight onto a mission and skips the steps that lead into it, and those steps are the ones that switch the character, set where each lead is and move you. Moonshine now jumps to the main mission before yours, then takes the game through every step from there to your mission, from the game's own story map. Steps the game finishes by itself (a switch, a schedule, a join) run as they would in play. A step still waiting after 4 seconds, such as a drive to a marker, a text or the time of day, is moved on through the same exit it takes when it completes.
+- Moving the story no longer stalls with a jump that never finishes: the second jump that beta 10 could send on top of the first is gone.
+- Less stutter during a story move: Moonshine checks on the game every 3 seconds instead of every 2.
+- With more than 400 story steps active after a jump, Moonshine could miss that you had arrived. It now reads up to 3,000.
+
+### Experimental
+
+- Story moves in game (Go here, Pass, Skip prologue, Save now, Switch character, Go to start) are experimental. They run the game's own story code through ViceHook, on game build 1.0.2.1 only. Your saves are backed up before every move, as "Before a story move".
+- A step that is moved on for you doesn't play out: a text or call on the way is skipped, as a jump skips it.
+- If the story stops on the way, Moonshine says at which step. Your backup from before the move is under Backups.
+
 ## [2.1.0-beta.10] - 2026-12-18
 
 ### Fixed

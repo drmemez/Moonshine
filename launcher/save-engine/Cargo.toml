@@ -1,6 +1,6 @@
 [package]
 name = "moonshine-save"
-version = "2.1.0-beta.10"
+version = "2.1.0-beta.11"
 edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
