@@ -11,6 +11,8 @@ in the VODKA builds it is forked from, are kept in
 ### Fixed
 
 - Go here in game stopped at step 3 of 12 on the way to Breakfast Run. That step is a join: it comes on only once all 9 of its branches have finished, and the move followed just one of them. A move now takes in every step that leads into the mission after the jump (69 for Breakfast Run). The game runs the ones it can by itself; each one still waiting after 4 seconds is moved on through its exits into the mission. The move stops only when nothing has changed for 40 seconds, and names the steps it waits on.
+- Missions on the way that start by themselves no longer pause the story mid-move: they are armed before it starts, so each is passed the moment it comes on. A step the game refuses for a moment is tried again instead of being counted as done.
+- The panel at the top of the game now starts with the game's first frame. Before, it could start late or not at all.
 
 ### Experimental
 
