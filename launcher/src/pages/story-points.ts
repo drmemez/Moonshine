@@ -40,7 +40,7 @@ interface StoryState {
   link?: GameLink
   checking?: boolean
   /** A jump the game is running now. */
-  jumping?: { mission: string; title: string; since: number; armed: string[]; finished: Set<string>; midMission: boolean; lead?: Lead; start: boolean }
+  jumping?: { mission: string; title: string; since: number; armed: string[]; finished: Set<string>; midMission: boolean; then?: { id: string; title: string }; lead?: Lead; start: boolean }
   /** What the last story tool printed. */
   toolOut?: { title: string; lines: string[] }
 }
@@ -551,18 +551,22 @@ async function goInGame(missionId: string): Promise<void> {
   rememberLead(mission.id, lead)
   let finished = new Set<string>()
   let midMission = false
+  // As ViceMenu's story page does it: the game passes the mission before, and its own hand-off (cutscene, lead,
+  // place) brings on the target. A jump only brings the story to that mission before.
+  const before1 = mainBefore(mission)
+  const jumpTo = before1 ?? mission
   const started = await change(async dataDir => {
     await backupSavesInGame(dataDir)
     finished = new Set(await finishedInGame().catch(() => [] as string[]))
     try {
-      return await jumpInGame(mission.id)
+      return await jumpInGame(jumpTo.id)
     } catch (error) {
       if (!String(error).includes(MISSION_RUNNING)) throw error
       const anyway = `<p>${tx('You are in a mission or cutscene. The game can still jump to {0}, and it saves when it gets there.', mission.title)}</p>
         <p>${tx('The mission you are in may keep going on screen. Load the save the jump writes, from the pause menu, to leave it behind.')}</p>`
       if (!await confirmAction(t('Jump from inside a mission'), anyway, t('Jump anyway'))) return undefined
       midMission = true
-      return jumpInGame(mission.id, true)
+      return jumpInGame(jumpTo.id, true)
     }
   }, true)
   if (!started) return
@@ -571,7 +575,7 @@ async function goInGame(missionId: string): Promise<void> {
     await checkLink()
     return
   }
-  story.jumping = { mission: mission.id, title: mission.title, since: Date.now(), armed: before.map(nodeOf), finished, midMission, lead: (lead === 'jason' || lead === 'lucia') && !at?.selfStart ? lead : undefined, start: !!at?.start && !at.selfStart }
+  story.jumping = { mission: jumpTo.id, title: jumpTo.title, since: Date.now(), armed: before.map(nodeOf), finished, midMission, then: before1 ? { id: mission.id, title: mission.title } : undefined, lead: (lead === 'jason' || lead === 'lucia') && !at?.selfStart ? lead : undefined, start: !!at?.start && !at.selfStart }
   views.renderPane()
   void watchMove()
 }
@@ -595,6 +599,24 @@ async function watchMove(): Promise<void> {
     const there = !!link?.active.includes(nodeHex(move.mission)) && !link.busy
     const gone = !!link && !link.connected
     const stuck = Date.now() - changed > quiet || Date.now() - move.since > limit
+    if (there && move.then) {
+      // Landed on the mission before: pass it the way ViceMenu's "Missions on offer: pass one" does.
+      const next = move.then
+      move.then = undefined
+      const passed = await passInGame(move.mission).then(a => a.ok, () => false)
+      const from = move.mission
+      move.mission = next.id
+      move.title = next.title
+      changed = Date.now()
+      if (!passed) {
+        // The mission before started by itself, or a mission is running: jump straight to the target instead.
+        await jumpInGame(next.id, true).catch(() => undefined)
+      } else {
+        move.armed = [...move.armed, nodeOf(from)]
+      }
+      if (state.tab === 'Saves') views.renderPane()
+      continue
+    }
     if (!there && !gone && !stuck) {
       if (state.tab === 'Saves') views.renderPane()
       continue
@@ -718,6 +740,11 @@ function leadFor(mission: { id: string; title: string }): string {
 
 function rememberLead(missionId: string, lead: string): void {
   try { localStorage.setItem(`moonshine.storyLead.${missionId}`, lead) } catch { /* storage unavailable */ }
+}
+
+/** The main mission just before this one, in the game's own order. */
+function mainBefore(mission: { order: number }) {
+  return missions().filter(m => !m.optional && m.order < mission.order).sort((a, b) => b.order - a.order)[0]
 }
 
 /** The first main mission after a story step, in the game's own order. */

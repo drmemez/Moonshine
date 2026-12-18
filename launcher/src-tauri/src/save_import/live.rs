@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
+use std::sync::{mpsc, Mutex};
 use std::time::Duration;
 use tauri::State;
 
@@ -179,8 +179,73 @@ fn install_from(zip: &[u8], dir: &Path) -> Result<()> {
     turn_link_on(dir)
 }
 
-/// One console line over the pipe, answered with ViceHook's one line of JSON.
+/// Where ViceHook.dll was last found; the folder its console reads `ViceConsole.run` from.
+static CONSOLE_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+fn remember_console(dir: &Path) {
+    if let Some(dll) = find(dir, "ViceHook.dll") {
+        *CONSOLE_DIR.lock().unwrap_or_else(|e| e.into_inner()) = dll.parent().map(Path::to_path_buf);
+    }
+}
+
+/// ViceHook's own commands run from the pipe. A game function does not: the pipe is served on the game's update
+/// thread but outside any script, and ViceHook refuses natives there ("called outside a script fiber"). Its console
+/// script does run lines from `ViceConsole.run` inside a script, so natives go that way and their answers are read
+/// back from `ViceConsole.log`.
 fn call(line: &str) -> Result<Answer> {
+    if line.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("flow")) {
+        call_pipe(line)
+    } else {
+        call_in_script(line)
+    }
+}
+
+fn call_in_script(line: &str) -> Result<Answer> {
+    let dir = CONSOLE_DIR
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .context("Check the game link first, so Moonshine knows where ViceHook is.")?;
+    let log = dir.join("ViceConsole.log");
+    let from = fs::metadata(&log).map(|m| m.len()).unwrap_or(0);
+    fs::write(dir.join("ViceConsole.run"), format!("{line}\n")).context("Could not hand the line to ViceHook")?;
+    let asked = format!("> {line}");
+    let deadline = std::time::Instant::now() + ANSWER_WAIT;
+    loop {
+        std::thread::sleep(Duration::from_millis(100));
+        if let Some(lines) = answer_in_log(&log, from, &asked) {
+            // A call can print more than one line in the same frame.
+            std::thread::sleep(Duration::from_millis(150));
+            let lines = answer_in_log(&log, from, &asked).unwrap_or(lines);
+            return Ok(Answer { ok: !lines.iter().any(|l| l.contains("refused") || l.starts_with("unknown")), lines });
+        }
+        if std::time::Instant::now() > deadline {
+            bail!("The game didn't run the line. Unpause it and make sure it isn't loading, then try again.");
+        }
+    }
+}
+
+/// The lines printed after `asked` in what the log gained since `from`, once there is at least one.
+fn answer_in_log(log: &Path, from: u64, asked: &str) -> Option<Vec<String>> {
+    let bytes = fs::read(log).ok()?;
+    let from = if (bytes.len() as u64) < from { 0 } else { from as usize };
+    let text = String::from_utf8_lossy(&bytes[from..]);
+    answer_after(&text, asked)
+}
+
+fn answer_after(text: &str, asked: &str) -> Option<Vec<String>> {
+    let body = |l: &str| match l.strip_prefix('[') {
+        Some(rest) => rest.split_once("] ").map_or(l.to_owned(), |(_, b)| b.to_owned()),
+        None => l.to_owned(),
+    };
+    let lines: Vec<String> = text.lines().map(body).collect();
+    let at = lines.iter().position(|l| l == asked)?;
+    let answer: Vec<String> = lines[at + 1..].iter().take_while(|l| !l.starts_with("> ")).cloned().collect();
+    (!answer.is_empty()).then_some(answer)
+}
+
+/// One console line over the pipe, answered with ViceHook's one line of JSON.
+fn call_pipe(line: &str) -> Result<Answer> {
     let line = line.to_owned();
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
@@ -450,6 +515,7 @@ fn status_now(config: &Config) -> LinkStatus {
         return s;
     };
     s.installed = find(&dir, "ViceHook.dll").is_some();
+    remember_console(&dir);
     s.link_on = find(&dir, "ViceHook.ini").and_then(|p| fs::read_to_string(p).ok()).is_some_and(|t| pipe_on(&t));
     if !s.installed || !s.link_on {
         return s;
@@ -576,6 +642,14 @@ mod tests {
         assert!(pipe_on(&flipped));
         assert!(flipped.contains("other = 2") && flipped.contains("menu = 1"));
         assert_eq!(flipped.matches("on = ").count(), 1);
+    }
+
+    #[test]
+    fn script_answers_are_read_from_the_log() {
+        let log = "[2026-12-17 22:00:47] > GET_PLAYER_INDEX\n[2026-12-17 22:00:47] $27 = 0\n[2026-12-17 22:00:47] > VI_GET_SECONDARY_PLAYER_PED\n[2026-12-17 22:00:47] $28 = none\n";
+        assert_eq!(answer_after(log, "> GET_PLAYER_INDEX"), Some(vec!["$27 = 0".to_owned()]));
+        assert_eq!(answer_after(log, "> VI_GET_SECONDARY_PLAYER_PED"), Some(vec!["$28 = none".to_owned()]));
+        assert_eq!(answer_after("[t] > SET_ENTITY_COORDS me 1 2 3\n", "> SET_ENTITY_COORDS me 1 2 3"), None);
     }
 
     #[test]
