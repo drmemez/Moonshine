@@ -211,6 +211,7 @@ pub(crate) fn menu_shown() -> bool {
 
 /// Whether a panel is to be drawn.
 pub(crate) fn shown() -> bool {
+    status::start();
     SHOWN.load(Ordering::Acquire)
 }
 

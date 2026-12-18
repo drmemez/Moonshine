@@ -17,7 +17,8 @@ const KEEP: u64 = 12;
 static STARTED: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn start() {
-    if STARTED.swap(true, Ordering::AcqRel) {
+    // Called on every present: one relaxed load once it runs.
+    if STARTED.load(Ordering::Relaxed) || STARTED.swap(true, Ordering::AcqRel) {
         return;
     }
     let Some(path) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join(FILE))) else {

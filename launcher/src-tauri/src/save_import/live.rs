@@ -433,10 +433,19 @@ pub(crate) async fn live_story_drive(config: Config, from: String, to: String) -
         let needed = story.needed(from, to);
         ensure!(!needed.is_empty(), "The game's story has no way from that mission to this one.");
         report("working", "", Some(&format!("{} steps lead into it", needed.len())));
-        drive(from, &needed, to, active_set)
+        // Missions on the way that start by themselves would pause the story mid-move: armed, ViceHook passes each
+        // the frame it comes on, before it starts. It drops the steps that aren't missions.
+        let arm: Vec<String> = needed.iter().map(|n| format!("{:08X}", n.0)).collect();
+        let _ = call(&format!("flow arm {}", arm.join(" ")));
+        let result = drive(from, &needed, to, active_set);
+        let _ = call("flow arm clear");
+        result
     })
     .await
 }
+
+/// joaat("completed"), the exit a mission takes when it is passed.
+const COMPLETED: u32 = 0x362E_5B2F;
 
 fn active_set() -> Result<HashSet<u32>> {
     let answer = call("flow active 3000")?;
@@ -477,15 +486,22 @@ fn drive(
             if *node != from && since.elapsed() < PATIENCE {
                 continue;
             }
-            // The mission left behind is passed as a mission end passes it, when it takes one.
-            let passed = *node == from && call(&format!("flow pass {node:08X} 0"))?.ok;
+            // A mission on the way is passed as a mission end passes it (its stats and map entry come with it), when
+            // its way on is "completed"; anything else gets its exits posted.
+            let passed = ports.contains(&COMPLETED) && call(&format!("flow pass {node:08X} 0"))?.ok;
+            let mut went = passed;
             if !passed {
                 for port in ports {
                     let answer = call(&format!("flow post {node:08X} 0x{port:08X}"))?;
                     if paused(&answer.lines) {
                         bail!(MISSION_RUNNING);
                     }
+                    went |= answer.ok;
                 }
+            }
+            if !went {
+                // Refused for now (the runner was between ticks or on another script thread): tried again next look.
+                continue;
             }
             posted.insert(*node);
             let done = format!("{node:08X} {} ({} of {total})", if passed { "passed" } else { "moved on" }, posted.len());
