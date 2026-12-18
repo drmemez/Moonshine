@@ -6,6 +6,17 @@ All notable changes to Moonshine are listed here. The format follows
 in the VODKA builds it is forked from, are kept in
 [docs/vodka-changelog.md](docs/vodka-changelog.md).
 
+## [2.1.0-beta.9] - 2026-12-18
+
+### Changed
+
+- Go here in game asks who to start as (Lucia, Jason, or whoever you are now) and remembers it per mission. Breakfast Run starts as Lucia.
+- After the jump lands, Moonshine switches to that character, puts you at the mission's start point, and then the game saves there. The message says where your pre-move backup is.
+
+### Notes
+
+- Moonshine knows which character only some missions start with; for the rest, pick it in the dialog. The start point is known for the missions in the game's own mission start data.
+
 ## [2.1.0-beta.8] - 2026-12-18
 
 ### Changed
