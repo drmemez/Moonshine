@@ -53,7 +53,7 @@ def check_identity(blob: bytes, build_id: str) -> None:
 
 
 def native_digest(blob: bytes, sha256: str, commit: str, version: str, build_id: str) -> None:
-    if not re.fullmatch("[a-f0-9]{40}", commit) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+    if not re.fullmatch("[a-f0-9]{40}", commit) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?", version):
         raise ValueError("Invalid source revision or version")
     if not re.fullmatch(commit[:12] + "-[0-9]{14}", build_id):
         raise ValueError("Invalid build ID for the selected commit")
