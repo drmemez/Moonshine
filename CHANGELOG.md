@@ -6,6 +6,19 @@ All notable changes to Moonshine are listed here. The format follows
 in the VODKA builds it is forked from, are kept in
 [docs/vodka-changelog.md](docs/vodka-changelog.md).
 
+## [2.1.0-beta.6] - 2026-12-18
+
+### Added
+
+- In the game: missions passed on the way to a mission now fill in the map and the mission list the way playing them would, for every mission in the story, not only the first two chapters. Pass on a single mission does the same.
+- In the game: Switch to the other character puts you in Jason or Lucia the way the game's own switch does, once the story has both.
+- In the game: Go to start, on missions on offer, puts you at the mission's start point.
+
+### Fixed
+
+- When the game closes, the save list, the save open in the editor and Story and missions are read again, so nothing on screen is older than the saves the game wrote. Changes not applied yet stay queued.
+- A backup is no longer made when the saves are the same as in the newest backup. A Play backup that stands in for a manual or edit backup is kept as long as that kind.
+
 ## [2.1.0-beta.5] - 2026-12-18
 
 ### Added
