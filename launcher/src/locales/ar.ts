@@ -2156,4 +2156,10 @@ export default {
   "Deleted {0}.": "تم حذف {0}.",
   "Skip Intro and Loading Screen": "تخطي المقدمة وشاشة التحميل",
   "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "عند الإيقاف تظهر مقاطع الشعارات وشاشة تحميل اللعبة. عند التشغيل تبدأ مباشرة من القائمة.",
+  "Linear": "خطي",
+  "Quadratic": "تربيعي",
+  "Left stick sensitivity": "حساسية العصا اليسرى",
+  "Left stick curve": "منحنى العصا اليسرى",
+  "Right stick sensitivity": "حساسية العصا اليمنى",
+  "Right stick curve": "منحنى العصا اليمنى",
 } satisfies Record<string, string>

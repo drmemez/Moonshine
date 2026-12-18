@@ -2156,4 +2156,10 @@ export default {
   "Deleted {0}.": "{0} excluído.",
   "Skip Intro and Loading Screen": "Pular introdução e tela de carregamento",
   "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "Desligado mostra os vídeos de logotipo e a tela de carregamento do jogo. Ligado começa direto no menu.",
+  "Linear": "Linear",
+  "Quadratic": "Quadrática",
+  "Left stick sensitivity": "Sensibilidade do analógico esquerdo",
+  "Left stick curve": "Curva do analógico esquerdo",
+  "Right stick sensitivity": "Sensibilidade do analógico direito",
+  "Right stick curve": "Curva do analógico direito",
 } satisfies Record<string, string>

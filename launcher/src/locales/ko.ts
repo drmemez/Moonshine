@@ -2288,4 +2288,10 @@ export default {
   "Deleted {0}.": "{0}을(를) 삭제했습니다.",
   "Skip Intro and Loading Screen": "인트로와 로딩 화면 건너뛰기",
   "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "끄면 로고 영상과 게임 자체 로딩 화면이 나옵니다. 켜면 바로 메뉴에서 시작합니다.",
+  "Linear": "선형",
+  "Quadratic": "2차",
+  "Left stick sensitivity": "왼쪽 스틱 감도",
+  "Left stick curve": "왼쪽 스틱 곡선",
+  "Right stick sensitivity": "오른쪽 스틱 감도",
+  "Right stick curve": "오른쪽 스틱 곡선",
 } satisfies Record<string, string>

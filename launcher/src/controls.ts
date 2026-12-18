@@ -579,6 +579,7 @@ export const hdrSliderFields: string[] = ['hdr_peak_brightness', 'hdr_black_leve
 
 /** Controller settings. */
 export const dualsenseFields: string[] = ['dsInput', 'dsTriggers', 'dsTriggerStrength', 'dsLightbar', 'dsHaptics']
+export const stickFields: string[] = ['left_stick_sensitivity', 'left_stick_curve', 'right_stick_sensitivity', 'right_stick_curve']
 
 /** Screen effects and camera settings. */
 export const postfxFields: string[] = [

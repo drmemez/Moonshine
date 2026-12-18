@@ -2235,4 +2235,10 @@ export default {
   "Deleted {0}.": "{0} を削除しました。",
   "Skip Intro and Loading Screen": "イントロとロード画面をスキップ",
   "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "オフではロゴ動画とゲーム本来のロード画面を表示します。オンではメニューから直接始まります。",
+  "Linear": "リニア",
+  "Quadratic": "二次",
+  "Left stick sensitivity": "左スティックの感度",
+  "Left stick curve": "左スティックのカーブ",
+  "Right stick sensitivity": "右スティックの感度",
+  "Right stick curve": "右スティックのカーブ",
 } satisfies Record<string, string>

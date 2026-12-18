@@ -2156,4 +2156,10 @@ export default {
   "Deleted {0}.": "{0} gelöscht.",
   "Skip Intro and Loading Screen": "Intro und Ladebildschirm überspringen",
   "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "Aus zeigt die Logo-Videos und den eigenen Ladebildschirm des Spiels. An startet direkt im Menü.",
+  "Linear": "Linear",
+  "Quadratic": "Quadratisch",
+  "Left stick sensitivity": "Empfindlichkeit linker Stick",
+  "Left stick curve": "Kurve linker Stick",
+  "Right stick sensitivity": "Empfindlichkeit rechter Stick",
+  "Right stick curve": "Kurve rechter Stick",
 } satisfies Record<string, string>

@@ -2326,4 +2326,10 @@ export default {
   "Deleted {0}.": "{0} удалён.",
   "Skip Intro and Loading Screen": "Пропускать заставки и экран загрузки",
   "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "Выкл.: показываются заставки и собственный экран загрузки игры. Вкл.: игра сразу открывает меню.",
+  "Linear": "Линейная",
+  "Quadratic": "Квадратичная",
+  "Left stick sensitivity": "Чувствительность левого стика",
+  "Left stick curve": "Кривая левого стика",
+  "Right stick sensitivity": "Чувствительность правого стика",
+  "Right stick curve": "Кривая правого стика",
 } satisfies Record<string, string>

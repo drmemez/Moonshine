@@ -1,5 +1,5 @@
 import {
-  advancedEngineFields, advancedOverrideFields, appTabLaunchFields, dualsenseFields, gameTabLaunchFields,
+  advancedEngineFields, advancedOverrideFields, appTabLaunchFields, dualsenseFields, gameTabLaunchFields, stickFields,
   gameTabPathKeys, graphicsTabFields, keybindGroups, performanceTabFields, postfxFields, settingsTabs, upscalingTabFields, worldFields,
 } from '../../controls'
 import type { Definition, SettingsTab } from '../../types'
@@ -15,7 +15,7 @@ export function settingsSections(definitions: Iterable<Definition>, overrides: r
     quality: worldFields,
     effects: postfxFields,
     keybinds: [...Object.keys(bindingDefaults), ...keybindGroups.flatMap(group => group.actions.map(action => action.key))],
-    controller: dualsenseFields,
+    controller: [...stickFields, ...dualsenseFields],
     game: [...gameTabLaunchFields, 'importSaves'],
     appearance: ['layout', 'density', 'bannerArt', 'openOn', 'theme', 'palette', 'uiScale', 'motion'],
     app: ['language', 'padNav', 'version', 'autoUpdate', 'rememberWindowState', 'desktopShortcut', ...appTabLaunchFields, 'settingsFile', 'savedProfiles', ...overrides.map(id => 'runner-' + id)],

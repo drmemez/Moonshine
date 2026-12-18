@@ -2156,4 +2156,10 @@ export default {
   "Deleted {0}.": "{0} silindi.",
   "Skip Intro and Loading Screen": "Girişi ve yükleme ekranını atla",
   "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "Kapalıyken logo videoları ve oyunun kendi yükleme ekranı gösterilir. Açıkken doğrudan menüden başlar.",
+  "Linear": "Doğrusal",
+  "Quadratic": "Karesel",
+  "Left stick sensitivity": "Sol çubuk hassasiyeti",
+  "Left stick curve": "Sol çubuk eğrisi",
+  "Right stick sensitivity": "Sağ çubuk hassasiyeti",
+  "Right stick curve": "Sağ çubuk eğrisi",
 } satisfies Record<string, string>

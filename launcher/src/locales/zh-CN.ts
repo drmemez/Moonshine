@@ -2272,4 +2272,10 @@ export default {
   "Deleted {0}.": "已删除 {0}。",
   "Skip Intro and Loading Screen": "跳过开场和加载画面",
   "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "关闭时显示标志视频和游戏自己的加载画面。开启时直接从菜单开始。",
+  "Linear": "线性",
+  "Quadratic": "二次",
+  "Left stick sensitivity": "左摇杆灵敏度",
+  "Left stick curve": "左摇杆曲线",
+  "Right stick sensitivity": "右摇杆灵敏度",
+  "Right stick curve": "右摇杆曲线",
 } satisfies Record<string, string>
