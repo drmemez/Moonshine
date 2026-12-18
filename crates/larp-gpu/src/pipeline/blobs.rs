@@ -85,12 +85,129 @@ fn entries() -> Option<&'static Path> {
                     dir.join("blobs-pix")
                 } else if let Some(host) = vkd3d_host() {
                     dir.join(format!("blobs-{host}"))
+                } else if let Some(key) = crate::host::adapter_driver() {
+                    windows_entries(dir, key)
                 } else {
                     dir.join("blobs")
                 }
             })
             .as_path(),
     )
+}
+
+/// On Windows a driver refuses every blob another driver or card wrote, and
+/// the warm manifest beside them would still count those pipelines as made:
+/// after a driver update each one was refused in play and compiled there.
+/// So each adapter and driver version has a folder of its own,
+/// `blobs-w` and 16 hex digits. The first run with a key takes over the
+/// unkeyed `blobs` of earlier builds (most likely the same driver; a wrong
+/// guess costs one recompile, as before), and folders of other keys are
+/// removed once they have gone unused for [`STALE_AFTER`], keeping the
+/// newest one for a driver rollback.
+fn windows_entries(dir: &Path, (vendor, device, driver): (u32, u32, u64)) -> PathBuf {
+    let mut bytes = [0u8; 16];
+    bytes[..4].copy_from_slice(&vendor.to_le_bytes());
+    bytes[4..8].copy_from_slice(&device.to_le_bytes());
+    bytes[8..].copy_from_slice(&driver.to_le_bytes());
+    let hash = bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+    let keyed = dir.join(format!("{KEYED_PREFIX}{hash:016x}"));
+    let legacy = dir.join("blobs");
+    if !keyed.exists() && legacy.is_dir() {
+        if let Err(e) = std::fs::rename(&legacy, &keyed) {
+            tracing::warn!(error = %e, "pipeline blobs: the earlier folder could not be taken over, kept in `blobs` this run");
+            return legacy;
+        }
+    }
+    tracing::info!(
+        folder = %keyed.file_name().unwrap_or_default().to_string_lossy(),
+        vendor = format_args!("{vendor:#06x}"),
+        device = format_args!("{device:#06x}"),
+        driver = format_args!("{driver:#x}"),
+        "pipeline blobs: this adapter and driver's entries"
+    );
+    let (dir, keep) = (dir.to_path_buf(), keyed.clone());
+    let _ = std::thread::Builder::new()
+        .name("blobs-prune".into())
+        .spawn(move || prune_stale(&dir, &keep, std::time::SystemTime::now()));
+    keyed
+}
+
+const KEYED_PREFIX: &str = "blobs-w";
+const STALE_AFTER: Duration = Duration::from_secs(14 * 24 * 60 * 60);
+
+/// Removes other keys' folders unused for [`STALE_AFTER`], except the most
+/// recently used of them. Returns what it removed.
+fn prune_stale(dir: &Path, keep: &Path, now: std::time::SystemTime) -> Vec<PathBuf> {
+    let Ok(read) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut others: Vec<(std::time::SystemTime, PathBuf)> = read
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with(KEYED_PREFIX) && e.path() != keep)
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    others.sort_by(|a, b| b.0.cmp(&a.0));
+    let mut removed = Vec::new();
+    for (modified, path) in others.into_iter().skip(1) {
+        if now.duration_since(modified).is_ok_and(|age| age >= STALE_AFTER) && std::fs::remove_dir_all(&path).is_ok() {
+            tracing::info!(folder = %path.display(), "pipeline blobs: removed another driver's unused entries");
+            removed.push(path);
+        }
+    }
+    removed
+}
+
+#[cfg(test)]
+mod keyed_tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("larp-keyed-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    #[test]
+    fn a_new_driver_gets_its_own_folder_and_takes_over_the_old_one_once() {
+        let root = scratch("takeover");
+        std::fs::create_dir(root.join("blobs")).unwrap();
+        std::fs::write(root.join("blobs").join("x"), b"1").unwrap();
+        let first = windows_entries(&root, (0x10de, 0x2c02, 1));
+        assert!(first.join("x").exists() && !root.join("blobs").exists());
+        let second = windows_entries(&root, (0x10de, 0x2c02, 2));
+        assert_ne!(first, second);
+        assert!(!second.join("x").exists());
+        assert_eq!(windows_entries(&root, (0x10de, 0x2c02, 1)), first);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn only_old_folders_past_the_newest_other_are_removed() {
+        let root = scratch("prune");
+        let make = |name: &str| {
+            let path = root.join(name);
+            std::fs::create_dir(&path).unwrap();
+            path
+        };
+        let keep = make("blobs-wcurrent");
+        let newest = make("blobs-wnewest");
+        let oldest = make("blobs-woldest");
+        let vkd3d = make("blobs-0123456789abcdef");
+        let set = |path: &Path, days: u64| {
+            let when = std::time::SystemTime::now() - Duration::from_secs(days * 86_400);
+            use std::os::windows::fs::OpenOptionsExt;
+            // FILE_WRITE_ATTRIBUTES: a folder cannot be opened for writing.
+            // FILE_FLAG_BACKUP_SEMANTICS lets a folder be opened at all.
+            let folder = std::fs::OpenOptions::new().access_mode(0x100).custom_flags(0x0200_0000).open(path).unwrap();
+            folder.set_modified(when).unwrap();
+        };
+        set(&newest, 30);
+        set(&oldest, 60);
+        let removed = prune_stale(&root, &keep, std::time::SystemTime::now());
+        assert_eq!(removed, vec![oldest.clone()]);
+        assert!(keep.exists() && newest.exists() && vkd3d.exists() && !oldest.exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }
 
 /// Under vkd3d-proton, what it takes a cached blob by, as 16 hex digits:

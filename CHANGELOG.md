@@ -8,6 +8,26 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+### Added
+
+- Ctrl+K opens a quick finder for every page, settings section and common action (play, apply the recommended settings, fix PC setup problems, check for updates, go back to an earlier version), with a search of every setting underneath.
+- Logs → Save support file: one zip with the diagnostics report and the ends of the app and crash logs, with your user name and personal paths removed, ready to attach to a bug report.
+- The saves of the active profile are backed up before each launch; the newest five of these are kept.
+- Saves: each profile shows its 15 save slots, filled or empty, with each save's story progress, and the save editor explains how editing works at the top.
+- Stick sensitivity and response curve for each stick on the Controller page.
+
+### Changed
+
+- The game's own loading screen shows by default. The toggle is now Skip Intro and Loading Screen; existing installs switch to the new default once.
+
+### Fixed
+
+- After a graphics driver update, shader preparation counted the old driver's pipelines as ready, and the new driver then refused each one in play, so they compiled during gameplay. Pipelines are now kept per card and driver: an update prepares them again, the cache from before is carried over once, and other drivers' pipelines are removed after 14 days unused (the newest is kept for a driver rollback).
+
+### From VODKA 0.7.7
+
+- The runtime's speed and memory changes from VODKA 0.7.7 (reused upload slabs, shader preparation that resumes after a crash or close, stick settings), merged with Moonshine's own changes.
+
 ## [2.1.0-beta.3] - 2026-12-18
 
 ### Added

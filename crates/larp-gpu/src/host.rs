@@ -2160,6 +2160,14 @@ fn adapter_luid(desc: &DXGI_ADAPTER_DESC1) -> String {
     format!("{:08x}:{:08x}", desc.AdapterLuid.HighPart as u32, desc.AdapterLuid.LowPart)
 }
 
+static ADAPTER_DRIVER: OnceLock<(u32, u32, u64)> = OnceLock::new();
+
+/// The selected adapter's vendor, device and user-mode driver version, once
+/// a host device is made on Windows with a known driver version.
+pub(crate) fn adapter_driver() -> Option<(u32, u32, u64)> {
+    ADAPTER_DRIVER.get().copied()
+}
+
 fn driver_labels(vendor: u32, version: Option<u64>) -> (String, Option<String>) {
     crate::vendor::driver_labels(vendor, version)
 }
@@ -2721,6 +2729,9 @@ fn create(usage: HostUse) -> Result<Host, DeviceFailure> {
             }
         };
         let policy = crate::vendor::init(desc.VendorId, desc.DeviceId, name, wave, || umd);
+        if let Some(version) = umd.filter(|&v| v != 0) {
+            let _ = ADAPTER_DRIVER.set((desc.VendorId, desc.DeviceId, version));
+        }
         let (driver_umd, release) = driver_labels(desc.VendorId, umd);
         tracing::info!(
             name = %name.replace(char::is_control, " "),
