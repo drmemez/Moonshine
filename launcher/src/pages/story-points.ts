@@ -93,9 +93,12 @@ function chapterStart(n: number): StoryMission | undefined {
   return list.find(m => !m.optional) ?? list[0]
 }
 
-/** The earliest kept save past the prologue, for a playthrough that skips it. */
+/** A kept save the game wrote right after the prologue, waiting on chapter 2's first mission. The game's own list
+ *  counts the prologue as chapter 1. A save further into chapter 2 would skip missions, so it doesn't count. */
 function afterPrologue(): StoryPoint | undefined {
-  return points().filter(p => (p.chapter ?? 0) >= 1).sort((a, b) => (a.percent ?? 0) - (b.percent ?? 0))[0]
+  const first = chapterStart(2)?.id
+  if (!first) return undefined
+  return points().filter(p => p.upNext === first).sort((a, b) => (a.percent ?? 0) - (b.percent ?? 0))[0]
 }
 
 /** The newest autosave, or the newest save when there is none. */
@@ -699,7 +702,7 @@ async function moveStory(missionId: string, skip: boolean): Promise<void> {
 
 /** Whether "New game without the prologue" has something to start from. */
 export function noPrologueAvailable(): boolean {
-  return (storyReady() && !!chapterStart(1)) || !!afterPrologue()
+  return (storyReady() && !!chapterStart(2)) || !!afterPrologue()
 }
 
 async function switchTo(dataDir: string, name: string, list: SaveProfile[]): Promise<void> {
@@ -783,7 +786,7 @@ export async function runStoryPointAction(name: string, trigger?: HTMLElement): 
     // A save the game itself wrote after the prologue starts there for real; one made from nothing only has the
     // story position, and the game plays the prologue again from it.
     const kept = afterPrologue()
-    const start = kept || !storyReady() ? undefined : chapterStart(1)
+    const start = kept || !storyReady() ? undefined : chapterStart(2)
     if (kept) await runStoryPointAction('point-start', Object.assign(document.createElement('button'), { dataset: { point: kept.id } }))
     else if (start) await newSaveAt(start, t('New game, no prologue'))
   } else if (name === 'point-start' && point) {
