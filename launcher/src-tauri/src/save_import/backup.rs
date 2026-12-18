@@ -180,6 +180,43 @@ fn finish(title: &Path, backup: &Backup) {
     }
 }
 
+/// Every file under DIR, by path and contents, so two trees with the same saves compare equal.
+fn tree_digest(dir: &Path) -> Result<[u8; 32]> {
+    use sha2::{Digest, Sha256};
+    fn walk(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
+        for entry in fs::read_dir(dir).with_context(|| format!("Reading {}", dir.display()))? {
+            let path = entry?.path();
+            if fs::symlink_metadata(&path)?.is_dir() {
+                walk(root, &path, files)?;
+            } else {
+                files.push(path.strip_prefix(root)?.to_path_buf());
+            }
+        }
+        Ok(())
+    }
+    let mut files = Vec::new();
+    walk(dir, dir, &mut files)?;
+    files.sort();
+    let mut hash = Sha256::new();
+    for rel in files {
+        let bytes = fs::read(dir.join(&rel))?;
+        hash.update(rel.to_string_lossy().replace('\\', "/").as_bytes());
+        hash.update([0]);
+        hash.update((bytes.len() as u64).to_le_bytes());
+        hash.update(&bytes);
+    }
+    Ok(hash.finalize().into())
+}
+
+/// The newest backup when it already holds exactly these saves: a second copy would add nothing.
+fn same_as_newest(title: &Path, current: &Path) -> Option<Backup> {
+    let newest = list(title).ok()?.into_iter().find(|b| b.id.starts_with(PREFIX))?;
+    if !regular_directory(&newest.path).ok()? {
+        return None;
+    }
+    (tree_digest(&newest.path).ok()? == tree_digest(current).ok()?).then_some(newest)
+}
+
 pub(super) fn snapshot(title: &Path, reason: Reason) -> Result<Backup> {
     let current = title.join("saves");
     ensure!(
@@ -187,6 +224,16 @@ pub(super) fn snapshot(title: &Path, reason: Reason) -> Result<Backup> {
         "No saves to back up at {}",
         current.display()
     );
+    if let Some(mut same) = same_as_newest(title, &current) {
+        // Play backups age out after a few launches; one standing in for a longer-kept kind takes that kind.
+        let wanted = reason.description();
+        if same.reason == Reason::Play.description() && wanted != same.reason {
+            let record = Record { id: same.id.clone(), reason: wanted.clone(), slots: same.slots };
+            fs::write(title.join(&same.id).join(RECORD), serde_json::to_vec(&record)?)?;
+            same.reason = wanted;
+        }
+        return Ok(same);
+    }
     let backup = prepare(title, reason, story_slots(&current).0, Some(&current))?;
     finish(title, &backup);
     Ok(backup)
@@ -335,6 +382,23 @@ fn retention_only_removes_managed_backups_outside_both_protections() {
     assert!(!recent.exists());
     assert!(before_import.exists() && before_restore.exists());
     assert_eq!(list(title).unwrap().len(), KEEP + 4);
+}
+
+#[test]
+fn a_backup_of_unchanged_saves_is_not_made_twice() {
+    let temp = tempfile::tempdir().unwrap();
+    let title = temp.path();
+    fs::create_dir_all(title.join("saves/sub")).unwrap();
+    fs::write(title.join("saves/sub/a.bin"), b"one").unwrap();
+    let first = snapshot(title, Reason::Play).unwrap();
+    let again = snapshot(title, Reason::Manual).unwrap();
+    assert_eq!(first.id, again.id);
+    assert_eq!(again.reason, Reason::Manual.description());
+    assert_eq!(list(title).unwrap()[0].reason, Reason::Manual.description());
+    fs::write(title.join("saves/sub/a.bin"), b"two").unwrap();
+    let changed = snapshot(title, Reason::Play).unwrap();
+    assert_ne!(changed.id, first.id);
+    assert_eq!(list(title).unwrap().len(), 2);
 }
 
 #[test]

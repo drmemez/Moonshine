@@ -204,13 +204,14 @@ fn deleting_a_backup_removes_only_that_backup() {
     write(&title.join(LEGACY), b"saves");
     let first = backup::snapshot(title, Reason::Manual).unwrap();
     std::thread::sleep(Duration::from_millis(2));
+    write(&title.join(LEGACY), b"saves 2");
     let second = backup::snapshot(title, Reason::Manual).unwrap();
     backup::delete(title, &first.id).unwrap();
     let left = backup::list(title).unwrap();
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].id, second.id);
     assert!(!title.join(&first.id).exists());
-    assert_eq!(fs::read(title.join(LEGACY)).unwrap(), b"saves");
+    assert_eq!(fs::read(title.join(LEGACY)).unwrap(), b"saves 2");
     for id in [first.id.as_str(), "../saves", "saves", ""] {
         assert!(backup::delete(title, id).is_err(), "{id}");
     }
