@@ -108,6 +108,17 @@ pub enum Target {
     /// tick where Reflex is off (`larp_gpu::framequeue::ask`): 0 off, 1 or
     /// 2. Default follows `LARP_FRAME_QUEUE`.
     FrameQueue,
+    /// How strong one of the pad's sticks is (`larp_hle` `gameinput::sticks`).
+    StickSensitivity(Stick),
+    /// How one of the pad's sticks answers small moves: 0 linear, 1 quadratic.
+    StickCurve(Stick),
+}
+
+/// One of the pad's sticks ([`Target::StickSensitivity`], [`Target::StickCurve`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stick {
+    Left,
+    Right,
 }
 
 impl Target {
@@ -139,7 +150,12 @@ impl Target {
             Target::RainFix => Some("Moonshine's"),
             Target::PerfAlerts => Some("auto"),
             Target::MenuFps | Target::BackgroundFps | Target::FrameQueue => Some("Moonshine's"),
-            Target::DrawScale | Target::CrowdDensity | Target::TrafficDensity | Target::PanelScale => Some("100%"),
+            Target::StickCurve(_) => Some("linear"),
+            Target::DrawScale
+            | Target::CrowdDensity
+            | Target::TrafficDensity
+            | Target::PanelScale
+            | Target::StickSensitivity(_) => Some("100%"),
         }
     }
 
@@ -174,7 +190,9 @@ impl Target {
             | Target::PerfAlerts
             | Target::MenuFps
             | Target::BackgroundFps
-            | Target::FrameQueue => false,
+            | Target::FrameQueue
+            | Target::StickSensitivity(_)
+            | Target::StickCurve(_) => false,
         }
     }
 }
@@ -395,6 +413,23 @@ const PERF_ALERTS: &[Choice] = &[c("auto", 1.0), c("always", 2.0), c("off", 0.0)
 const QUIET_CAPS: &[Choice] = &[c("off", 0.0), c("30", 30.0), c("45", 45.0), c("60", 60.0), c("90", 90.0), c("120", 120.0)];
 
 const FRAME_QUEUES: &[Choice] = &[c("off", 0.0), c("1", 1.0), c("2", 2.0)];
+const STICK_SCALES: &[Choice] = &[
+    c("25%", 0.25),
+    c("50%", 0.50),
+    c("60%", 0.60),
+    c("70%", 0.70),
+    c("80%", 0.80),
+    c("90%", 0.90),
+    c("100%", 1.0),
+    c("110%", 1.10),
+    c("120%", 1.20),
+    c("130%", 1.30),
+    c("140%", 1.40),
+    c("150%", 1.50),
+    c("175%", 1.75),
+    c("200%", 2.0),
+];
+const STICK_CURVES: &[Choice] = &[c("linear", 0.0), c("quadratic", 1.0)];
 
 const DENSITY_SCALE: &[Choice] = &[
     c("0%", 0.0),
@@ -992,6 +1027,46 @@ pub const SETTINGS: &[Setting] = &[
         when: When::Now,
         env: None,
     },
+    Setting {
+        key: "left_stick_sensitivity",
+        page: Page::Picture,
+        label: "Left stick sensitivity",
+        about: "Controller only. Below 100%, a full push reduces movement and steering.",
+        target: Target::StickSensitivity(Stick::Left),
+        choices: STICK_SCALES,
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "left_stick_curve",
+        page: Page::Picture,
+        label: "Left stick curve",
+        about: "Controller only. Quadratic softens small moves and keeps the full push.",
+        target: Target::StickCurve(Stick::Left),
+        choices: STICK_CURVES,
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "right_stick_sensitivity",
+        page: Page::Picture,
+        label: "Right stick sensitivity",
+        about: "Controller only. Below 100%, a full push turns the camera more slowly.",
+        target: Target::StickSensitivity(Stick::Right),
+        choices: STICK_SCALES,
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "right_stick_curve",
+        page: Page::Picture,
+        label: "Right stick curve",
+        about: "Controller only. Quadratic softens small moves and keeps the full push.",
+        target: Target::StickCurve(Stick::Right),
+        choices: STICK_CURVES,
+        when: When::Now,
+        env: None,
+    },
     untested("desired_fps", "Desired frame rate", "A frame rate value the game stores but does not appear to use. Leave it on Auto and use FPS cap instead.", 0x49c, Kind::U32, &[c("30", 30.0), c("40", 40.0), c("60", 60.0)], When::Now),
     untested("directional_shadow_quality", "Sun shadow quality", "Detail of shadows cast by the sun. Lower raises FPS in open areas.", 0x4a0, Kind::I32, QUALITY, When::Reset),
     untested("global_illumination_quality", "Global illumination quality", "How accurately light bounces around a scene. Lower raises FPS; indoor lighting looks flatter.", 0x4a8, Kind::I32, QUALITY, When::Reset),
@@ -1175,6 +1250,24 @@ mod tests {
         assert_eq!(def.target.layer_default(), Some("Moonshine's"));
         assert!(!def.target.in_block() && !def.at_launch() && !def.ini_only());
         assert!(def.label.len() < 32 && lines(def.about, 74) <= 2);
+    }
+
+    #[test]
+    fn each_stick_has_a_live_sensitivity_and_curve_that_default_to_no_change() {
+        for (key, target, choices, default) in [
+            ("left_stick_sensitivity", Target::StickSensitivity(Stick::Left), STICK_SCALES, "100%"),
+            ("left_stick_curve", Target::StickCurve(Stick::Left), STICK_CURVES, "linear"),
+            ("right_stick_sensitivity", Target::StickSensitivity(Stick::Right), STICK_SCALES, "100%"),
+            ("right_stick_curve", Target::StickCurve(Stick::Right), STICK_CURVES, "linear"),
+        ] {
+            let def = SETTINGS.iter().find(|s| s.key == key).unwrap();
+            assert_eq!((def.page, def.target, def.when), (Page::Picture, target, When::Now), "{key}");
+            assert_eq!(def.choices, choices, "{key}");
+            assert_eq!(def.target.layer_default(), Some(default), "{key}");
+            assert!(def.choices.iter().any(|c| c.text == default), "{key}");
+            assert!(!def.target.in_block() && !def.at_launch() && !def.ini_only(), "{key}");
+            assert!(def.label.len() < 32 && lines(def.about, 74) <= 2, "{key}");
+        }
     }
 
     #[test]

@@ -145,7 +145,7 @@ fn open_page(s: &mut State, column: f32) -> bool {
 }
 
 fn count(s: &State, page: usize) -> usize {
-    if page == CONTROLS_PAGE { control_rows().len() } else { on_page(s, page).len() }
+    if page == CONTROLS_PAGE { control_rows(s).len() } else { on_page(s, page).len() }
 }
 
 fn slider(s: &State, page: usize, index: usize) -> bool {
