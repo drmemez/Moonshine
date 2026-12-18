@@ -8,6 +8,29 @@ in the VODKA builds it is forked from, are kept in
 
 ## [Unreleased]
 
+## [2.1.0-beta.3] - 2026-12-18
+
+### Added
+
+- Settings profiles on the Play page, under the performance modes. Save every setting as it is now under a name (the game settings plus the console data, resolution, DLSS preset, ray tracing, frame queue, caps and memory budgets), then switch back to it in one click. Profiles can be updated with the current settings, renamed and deleted; up to 50 are kept with the app's settings.
+
+### Changed
+
+- Presets and performance modes fit the card's video memory, not only its speed:
+  - 4 GB cards (GTX 1050 Ti, GTX 1650 and similar): the Series S data, streamed textures two levels down, the upscaler on Performance, draw distance 70% and crowds and traffic 50%, in every mode.
+  - 6 GB cards: the Series S data, streamed textures one level down, and Balanced in place of Quality or Native upscaling.
+  - 8 GB cards: the Series X presets keep their look with streamed textures one level down, and Ultra upscales at Quality in place of native.
+  - 10 GB and more: unchanged.
+
+### Fixed
+
+- GTX cards (GTX 10 and GTX 16 series) were treated as RTX cards: presets picked DLSS for them, which needs an RTX card. They now get FSR, the DLSS-only settings are greyed out on them, and Reflex stays available.
+
+### Notes
+
+- The 4, 6 and 8 GB tuning has not been run on real 4, 6 or 8 GB cards. To try a smaller card's limits on a bigger one, set Settings → Advanced → Video memory limit (about 3500 MB for a 4 GB card, 7000 MB for an 8 GB card): the layer then keeps to that budget the way such a card would.
+- Whether a 4 GB card holds a steady frame rate depends on its speed too; the modes cap entry cards at 60 FPS or lower.
+
 ## [2.1.0-beta.2] - 2026-12-17
 
 ### Added
