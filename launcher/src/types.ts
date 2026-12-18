@@ -143,6 +143,13 @@ export interface Config {
   theme: Theme
   appearance: Appearance
   language: Language
+  settingsProfiles?: SettingsProfile[]
+}
+
+export interface SettingsProfile {
+  name: string
+  launch: Partial<LaunchOptions>
+  settings: Values
 }
 
 export interface Definition {

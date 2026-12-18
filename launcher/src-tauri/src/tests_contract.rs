@@ -76,6 +76,7 @@ fn empty_config_has_the_windows_wire_defaults() {
         "themeMigrated": false,
         "moonshineTheme": false,
         "moonlightTheme": false,
+        "settingsProfiles": [],
         "theme": {"preset": "moonlight", "colors": {}},
         "appearance": {"layout": "top", "density": "comfortable", "bannerArt": true, "openOn": "play"},
         "paths": {

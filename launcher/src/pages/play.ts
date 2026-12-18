@@ -35,6 +35,7 @@ import { renderFitHint } from '../vram-fit'
 import { playSummary, renderSessionSummary } from './play-hero'
 import { firstRunSubtitle, renderFirstRunSetup, showFirstRun, updateFirstRunActions } from './first-run'
 import { renderModeCards } from './modes'
+import { renderSettingsProfiles } from './settings-profiles'
 import { refreshSetupTuning, renderHardwarePanel, renderTuningRow } from './tuning'
 import { renderProfilePicker } from './save-profiles'
 
@@ -271,7 +272,7 @@ function renderQuickGraphicsInner(): string {
       ${note}
     </div>`
   void tuning
-  return `${renderFitHint()}${renderHardwarePanel()}${renderModeCards()}
+  return `${renderFitHint()}${renderHardwarePanel()}${renderModeCards()}${renderSettingsProfiles()}
   <section class="quick-more" id="quick-more" aria-labelledby="quick-more-heading">
     <h3 class="quick-more-title" id="quick-more-heading">${tx('Fine-tune')}</h3>
     <p class="quick-hint">${tx('Change the preset, resolution, upscaler, frame generation or FPS cap one at a time. The mode above then shows as your own settings.')}</p>

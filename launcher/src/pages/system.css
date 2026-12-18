@@ -117,6 +117,18 @@
 .quick-more-title { font-size: 14px; font-weight: 600; margin: 4px 0 2px; }
 .quick-more > .quick-grid { margin-block-start: 10px; }
 
+.setprof { margin-block-start: 14px; border-block-start: 1px solid var(--border); padding-block-start: 10px; }
+.setprof-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.setprof-head > div { flex: 1 1 320px; }
+.setprof-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.setprof-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface, transparent); }
+.setprof-row.on { border-color: var(--accent); }
+.setprof-copy { display: grid; gap: 2px; min-width: 0; flex: 1 1 240px; }
+.setprof-copy small { color: var(--fg-muted); }
+.setprof-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.setprof-empty { color: var(--fg-muted); margin: 10px 0 0; font-size: 13px; }
+
 .about-card .about-credits { margin: 8px 0 0; padding-left: 18px; color: var(--fg-muted); font-size: 13px; line-height: 1.6; }
 .about-card .about-credits small { color: var(--fg-subtle); }
 .about-card .link-btn { margin-left: 4px; }

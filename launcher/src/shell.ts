@@ -1,4 +1,5 @@
 import { runStoryPointAction } from './pages/story-points'
+import { runSettingsProfileAction } from './pages/settings-profiles'
 import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
 import { refreshControllers } from './controllers'
@@ -608,6 +609,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     case 'optimizer':
       startOptimizer(Number(triggerBtn?.dataset.target ?? 0))
+      break
+    case 'setprof-save':
+    case 'setprof-apply':
+    case 'setprof-update':
+    case 'setprof-rename':
+    case 'setprof-remove':
+      void runSettingsProfileAction(name, triggerBtn ?? undefined)
       break
     case 'pc-tuning': {
       const goal = triggerBtn?.dataset.goal ?? ''

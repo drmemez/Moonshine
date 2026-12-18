@@ -304,7 +304,29 @@ pub struct Config {
     /// And for Moonlight, the default since the layouts arrived.
     #[serde(rename = "moonlightTheme")]
     pub moonlight_theme: bool,
+    /// Named sets of settings the player saved, put back in one click.
+    #[serde(rename = "settingsProfiles")]
+    pub settings_profiles: Vec<SettingsProfile>,
 }
+
+/// One saved set: the launch options that shape the picture and every
+/// game setting as it was when saved.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(default)]
+pub struct SettingsProfile {
+    pub name: String,
+    pub launch: serde_json::Map<String, serde_json::Value>,
+    pub settings: std::collections::BTreeMap<String, String>,
+}
+
+/// The launch options a settings profile keeps. The rest (paths, editions,
+/// language, controller) belong to the install, not to a look.
+pub const PROFILE_LAUNCH_KEYS: &[&str] = &[
+    "console", "resolution", "dlssPreset", "dlssInt8", "rt", "mipBias", "anisotropy", "menuFps",
+    "backgroundFps", "frameQueue", "antiLag2", "allowTearing", "vsync", "asyncCompute",
+    "streamBudget", "cardBudget", "keptMipsMb", "ultrawide",
+];
+const MOST_PROFILES: usize = 50;
 
 impl Default for Config {
     fn default() -> Self {
@@ -321,6 +343,7 @@ impl Default for Config {
             theme_migrated: false,
             moonshine_theme: false,
             moonlight_theme: false,
+            settings_profiles: Vec::new(),
         }
     }
 }
@@ -449,6 +472,7 @@ impl Config {
     pub fn validate(&self) -> Result<()> {
         #[cfg(target_os = "linux")]
         self.linux.overrides()?;
+        self.validate_settings_profiles()?;
         let options = &self.launch;
         ensure!(
             matches!(options.console.as_str(), "series-x" | "series-s"),
@@ -603,6 +627,32 @@ pub fn data_dir(path: &Path) -> Result<PathBuf> {
 
 /// A custom runner may have any name, including in the title directory.
 /// Check both the saved name and the file it points at before launching (#1456).
+impl Config {
+    fn validate_settings_profiles(&self) -> Result<()> {
+        let profiles = &self.settings_profiles;
+        ensure!(profiles.len() <= MOST_PROFILES, "Keep at most {MOST_PROFILES} settings profiles");
+        let mut names = std::collections::HashSet::new();
+        for profile in profiles {
+            let name = profile.name.trim();
+            ensure!(!name.is_empty() && name.chars().count() <= 40, "Give the settings profile a name of 1 to 40 characters");
+            ensure!(name == profile.name, "Settings profile names cannot start or end with spaces");
+            ensure!(names.insert(name.to_lowercase()), "Two settings profiles are named {name}");
+            ensure!(
+                profile.launch.keys().all(|key| PROFILE_LAUNCH_KEYS.contains(&key.as_str())),
+                "The settings profile {name} holds an option it cannot keep"
+            );
+            ensure!(
+                profile.settings.len() <= 200
+                    && profile.settings.iter().all(|(key, value)| {
+                        SETTINGS.iter().any(|def| def.key == key) && !value.is_empty() && value.len() <= 64
+                    }),
+                "The settings profile {name} holds a setting the game does not have"
+            );
+        }
+        Ok(())
+    }
+}
+
 pub fn validate_runner_target(path: &Path) -> Result<()> {
     let resolved = path.canonicalize().ok();
     check_runner_names(path, resolved.as_deref())
@@ -715,6 +765,37 @@ pub fn migrate_core_exe(paths: &mut Paths, beside: Option<&Path>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_profiles_keep_only_named_picture_options_and_known_settings() {
+        let profile = |name: &str| SettingsProfile {
+            name: name.into(),
+            launch: serde_json::json!({ "console": "series-s", "resolution": "1920x1080" })
+                .as_object()
+                .unwrap()
+                .clone(),
+            settings: [("texture_detail".to_string(), "2 levels down".to_string())].into(),
+        };
+        let mut config = Config { settings_profiles: vec![profile("City"), profile("Recording")], ..Config::default() };
+        assert!(config.validate_settings_profiles().is_ok());
+        let json = serde_json::to_string(&config).unwrap();
+        assert!(json.contains("\"settingsProfiles\""));
+        assert_eq!(serde_json::from_str::<Config>(&json).unwrap().settings_profiles, config.settings_profiles);
+        assert_eq!(serde_json::from_str::<Config>("{}").unwrap().settings_profiles, Vec::new());
+
+        config.settings_profiles[1].name = "city".into();
+        assert!(config.validate_settings_profiles().is_err());
+        config.settings_profiles[1].name = " Padded".into();
+        assert!(config.validate_settings_profiles().is_err());
+        config.settings_profiles[1].name = "Recording".into();
+        config.settings_profiles[1].launch.insert("gameDir".into(), "C:/elsewhere".into());
+        assert!(config.validate_settings_profiles().is_err());
+        config.settings_profiles[1] = profile("Recording");
+        config.settings_profiles[1].settings.insert("not_a_setting".into(), "on".into());
+        assert!(config.validate_settings_profiles().is_err());
+        config.settings_profiles = (0..=MOST_PROFILES).map(|n| profile(&format!("Set {n}"))).collect();
+        assert!(config.validate_settings_profiles().is_err());
+    }
 
     #[test]
     fn runner_check_uses_both_selected_and_resolved_names() {
