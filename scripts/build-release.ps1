@@ -388,6 +388,25 @@ foreach ($source in $sources) {
     }
 }
 
+# The launcher's PC check compares the installed folder against this fingerprint, so a stale one flags every
+# correct install as damaged.
+$sha = [Security.Cryptography.SHA256]::Create()
+$pack = New-Object IO.MemoryStream
+$ordered = [string[]]$shaderFiles.Keys
+[Array]::Sort($ordered, [StringComparer]::Ordinal)
+foreach ($name in $ordered) {
+    $bytes = [Text.Encoding]::UTF8.GetBytes($name)
+    $pack.Write($bytes, 0, $bytes.Length)
+    $pack.WriteByte(0)
+    $digest = $sha.ComputeHash([IO.File]::ReadAllBytes($shaderFiles[$name].FullName))
+    $pack.Write($digest, 0, $digest.Length)
+}
+$packHash = -join ($sha.ComputeHash($pack.ToArray()) | ForEach-Object { $_.ToString('x2') })
+$pcsetup = Get-Content -Raw -LiteralPath (Join-Path $repo 'launcher\src-tauri\src\pcsetup.rs')
+if ($pcsetup -notmatch [regex]::Escape("const SHADER_PACK_SHA256: &str = `"$packHash`";")) {
+    throw "SHADER_PACK_SHA256 in launcher/src-tauri/src/pcsetup.rs is stale: set it to $packHash and rebuild."
+}
+
 $package = 'moonshine-win64'
 $zipName = "$package.zip"
 $setupName = 'Moonshine-Setup.exe'
