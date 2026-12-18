@@ -1,6 +1,6 @@
 import { open } from '@tauri-apps/plugin-dialog'
 import {
-  armInGame, gameLinkStatus, installGameLink, passInGame, storySteps, storyTool, type GameLink, type StoryStep,
+  armInGame, finishedInGame, gameLinkStatus, goToStartInGame, installGameLink, passInGame, revealInGame, storySteps, storyTool, switchCharacterInGame, type GameLink, type StoryStep,
   importStoryPoints, listStoryPoints, listStorySaves, newStorySave, readSaveStory, removeStoryPoint, setSaveStory, startProfileFromPoint,
   type StoryMission, type StoryPoint, type StorySave, type StoryTimeline, type StoryView,
 } from '../api/save-editor'
@@ -39,7 +39,7 @@ interface StoryState {
   link?: GameLink
   checking?: boolean
   /** A jump the game is running now. */
-  jumping?: { mission: string; title: string; since: number }
+  jumping?: { mission: string; title: string; since: number; armed: string[]; finished: Set<string> }
   /** What the last story tool printed. */
   toolOut?: { title: string; lines: string[] }
 }
@@ -413,7 +413,10 @@ function renderTools(disabled: string): string {
   const offers = offered.length
     ? `<ul class="sp-offers">${offered.map(s => `<li>
         <span class="sp-mission-title"><bdi>${esc(stepTitle(s.node))}</bdi> <span class="runtime-tag">${esc(stepChapter(s))}</span>${s.selfStart ? ` <span class="runtime-tag">${tx('Starts by itself')}</span>` : ''}</span>
-        <button type="button" class="btn sm" data-action="story-live-pass" data-mission="${s.node}"${disabled}>${tx('Pass')}</button>
+        <span class="sp-mission-act">
+          ${s.start ? `<button type="button" class="btn sm" data-action="story-go-start" data-mission="${s.node}"${disabled}>${tx('Go to start')}</button>` : ''}
+          <button type="button" class="btn sm" data-action="story-live-pass" data-mission="${s.node}"${disabled}>${tx('Pass')}</button>
+        </span>
       </li>`).join('')}</ul>`
     : `<p class="save-empty">${tx('No named mission is on offer right now. Missions show here once the game offers them.')}</p>`
   const selfStart = steps.filter(s => s.selfStart && s.title)
@@ -430,6 +433,11 @@ function renderTools(disabled: string): string {
         <button type="button" class="btn sm" data-action="story-live-arm" data-mission="${s.node}"${disabled}>${tx('Arm')}</button>
       </li>`).join('')}</ul>
     </details>
+    <h4>${tx('Character')}</h4>
+    <p class="runtime-detail sp-muted">${tx('Switch between Jason and Lucia the way the game does, once the story has both of them. Do it on foot, in free roam.')}</p>
+    <div class="runtime-actions">
+      <button type="button" class="btn sm" data-action="story-switch"${disabled}>${tx('Switch to the other character')}</button>
+    </div>
     <div class="runtime-actions">
       <button type="button" class="btn sm" data-action="story-tool" data-tool="armed"${disabled}>${tx('Show armed missions')}</button>
       <button type="button" class="btn sm danger" data-action="story-tool" data-tool="clear"${disabled}>${tx('Clear armed missions')}</button>
@@ -527,8 +535,10 @@ async function goInGame(missionId: string): Promise<void> {
     <p>${tx('Stay in free roam with the game unpaused: the story only moves on while you can walk around. It can take a few minutes.')}</p>
     <p>${tx('This only goes forward. To go back to an earlier mission, use This save or A new save. Your saves are backed up first.')}</p>`
   if (!await confirmAction(t('Go to {0} in the game', mission.title), body, t('Go there'))) return
+  let finished = new Set<string>()
   const started = await change(async dataDir => {
     await backupSaves(dataDir)
+    finished = new Set(await finishedInGame().catch(() => [] as string[]))
     return armInGame(before)
   }, true)
   if (!started) return
@@ -537,7 +547,7 @@ async function goInGame(missionId: string): Promise<void> {
     await checkLink()
     return
   }
-  story.jumping = { mission: mission.id, title: mission.title, since: Date.now() }
+  story.jumping = { mission: mission.id, title: mission.title, since: Date.now(), armed: before.map(nodeOf), finished }
   views.renderPane()
   void watchMove()
 }
@@ -566,9 +576,15 @@ async function watchMove(): Promise<void> {
       continue
     }
     story.jumping = undefined
-    if (!gone) await armInGame([]).catch(() => undefined)
+    let revealed = 0
+    if (!gone) {
+      await armInGame([]).catch(() => undefined)
+      revealed = await revealPassed(move.armed, move.finished)
+    }
     if (there) {
-      story.done = t('The game is at {0}. Wait for the save icon in the corner so the game writes its save, then play on.', move.title)
+      story.done = revealed
+        ? t('The game is at {0}, and the map and mission list are filled in for the {1} missions passed on the way. Wait for the save icon in the corner so the game writes its save, then play on.', move.title, revealed)
+        : t('The game is at {0}. Wait for the save icon in the corner so the game writes its save, then play on.', move.title)
       setNotice(story.done)
     } else if (gone) {
       setNotice(t('The game closed before the move to {0} finished.', move.title), true)
@@ -586,6 +602,32 @@ function nodeOf(id: string): string {
   return id.startsWith('m') ? nodeHex(id) : id
 }
 
+/** The map and mission entries for the armed steps the game finished during a move. */
+async function revealPassed(armed: string[], before: Set<string>): Promise<number> {
+  try {
+    const now = new Set(await finishedInGame())
+    const passed = armed.filter(n => now.has(n) && !before.has(n))
+    return passed.length ? await revealInGame(state.config, passed) : 0
+  } catch {
+    return 0
+  }
+}
+
+async function switchNow(): Promise<void> {
+  if (!linkReady()) return
+  const answer = await change(() => switchCharacterInGame(), true)
+  if (!answer) return
+  setNotice(answer.ok ? t('You are the other character now.') : t('The game did not switch you: {0}', answer.lines.at(-1) ?? ''), !answer.ok)
+}
+
+async function goToStart(id: string): Promise<void> {
+  if (!id || !linkReady()) return
+  const title = stepTitle(nodeOf(id))
+  const answer = await change(() => goToStartInGame(steps.find(s => s.node === nodeOf(id))?.title || title), true)
+  if (!answer) return
+  setNotice(answer.ok ? t('You are at the start of {0}.', title) : t('The game did not move you: {0}', answer.lines.at(-1) ?? ''), !answer.ok)
+}
+
 async function passNow(id: string): Promise<void> {
   if (!id || !linkReady()) return
   const mission = { title: stepTitle(nodeOf(id)) }
@@ -597,6 +639,7 @@ async function passNow(id: string): Promise<void> {
     return passInGame(id)
   }, true)
   if (!answer) return
+  if (answer.ok) await revealInGame(state.config, [nodeOf(id)]).catch(() => 0)
   setNotice(answer.ok ? t('{0} is passed. The game moves on and saves on its own.', mission.title) : t('The game did not pass it: {0}', answer.lines.at(-1) ?? ''), !answer.ok)
   await checkLink()
 }
@@ -689,6 +732,10 @@ export async function runStoryPointAction(name: string, trigger?: HTMLElement): 
       story.link = link
       setNotice(t('The game link is ready. Start the game with Play and load a save.'))
     }
+  } else if (name === 'story-switch') {
+    await switchNow()
+  } else if (name === 'story-go-start') {
+    await goToStart(trigger?.dataset.mission ?? '')
   } else if (name === 'story-live-arm') {
     await armNow(trigger?.dataset.mission ?? '')
   } else if (name === 'story-tool') {

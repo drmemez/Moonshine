@@ -2333,4 +2333,12 @@ export default {
   "The game did not arm it: {0}": "게임이 예약하지 않았습니다: {0}",
   "Armed missions": "예약된 미션",
   "Armed missions cleared": "예약을 지웠습니다",
+  "Go to start": "시작 지점으로",
+  "Switch between Jason and Lucia the way the game does, once the story has both of them. Do it on foot, in free roam.": "스토리에 두 사람이 모두 등장한 뒤, 게임과 같은 방식으로 제이슨과 루시아를 전환합니다. 자유 이동 중 도보 상태에서 하세요.",
+  "Switch to the other character": "다른 캐릭터로 전환",
+  "The game is at {0}, and the map and mission list are filled in for the {1} missions passed on the way. Wait for the save icon in the corner so the game writes its save, then play on.": "게임이 {0}에 있으며, 진행 중 통과한 {1}개 미션의 지도와 미션 목록이 채워졌습니다. 모서리의 저장 아이콘이 나타나 게임이 저장할 때까지 기다린 뒤 계속하세요.",
+  "You are the other character now.": "이제 다른 캐릭터입니다.",
+  "The game did not switch you: {0}": "게임이 전환하지 않았습니다: {0}",
+  "You are at the start of {0}.": "{0}의 시작 지점에 있습니다.",
+  "The game did not move you: {0}": "게임이 이동시키지 않았습니다: {0}",
 } satisfies Record<string, string>

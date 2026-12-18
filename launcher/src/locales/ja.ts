@@ -2280,4 +2280,12 @@ export default {
   "The game did not arm it: {0}": "ゲームは予約しませんでした: {0}",
   "Armed missions": "予約中のミッション",
   "Armed missions cleared": "予約を解除しました",
+  "Go to start": "開始地点へ",
+  "Switch between Jason and Lucia the way the game does, once the story has both of them. Do it on foot, in free roam.": "ストーリーに二人が揃ったら、ゲームと同じ方法でジェイソンとルシアを切り替えます。フリーロームで徒歩のときに行ってください。",
+  "Switch to the other character": "もう一人に切り替え",
+  "The game is at {0}, and the map and mission list are filled in for the {1} missions passed on the way. Wait for the save icon in the corner so the game writes its save, then play on.": "ゲームは {0} にいます。途中でクリアした {1} 件のミッションについて、マップとミッション一覧を反映しました。隅のセーブアイコンが出てゲームがセーブするまで待ってから続けてください。",
+  "You are the other character now.": "もう一人に切り替わりました。",
+  "The game did not switch you: {0}": "ゲームは切り替えませんでした: {0}",
+  "You are at the start of {0}.": "{0} の開始地点にいます。",
+  "The game did not move you: {0}": "ゲームは移動させませんでした: {0}",
 } satisfies Record<string, string>

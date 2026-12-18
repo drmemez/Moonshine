@@ -2317,4 +2317,12 @@ export default {
   "The game did not arm it: {0}": "游戏未能预约：{0}",
   "Armed missions": "已预约任务",
   "Armed missions cleared": "已清除预约任务",
+  "Go to start": "前往起点",
+  "Switch between Jason and Lucia the way the game does, once the story has both of them. Do it on foot, in free roam.": "剧情中两人都出现后，按游戏的方式在杰森和露西亚之间切换。请在自由漫游时步行进行。",
+  "Switch to the other character": "切换到另一名角色",
+  "The game is at {0}, and the map and mission list are filled in for the {1} missions passed on the way. Wait for the save icon in the corner so the game writes its save, then play on.": "游戏已在 {0}，途中通过的 {1} 个任务的地图和任务列表已补全。等角落出现存档图标、游戏写入存档后再继续游玩。",
+  "You are the other character now.": "你现在是另一名角色。",
+  "The game did not switch you: {0}": "游戏未切换角色：{0}",
+  "You are at the start of {0}.": "你已在 {0} 的起点。",
+  "The game did not move you: {0}": "游戏未移动你：{0}",
 } satisfies Record<string, string>

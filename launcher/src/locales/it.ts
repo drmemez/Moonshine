@@ -2201,4 +2201,12 @@ export default {
   "The game did not arm it: {0}": "Il gioco non l'ha armata: {0}",
   "Armed missions": "Missioni armate",
   "Armed missions cleared": "Missioni armate rimosse",
+  "Go to start": "Vai all'inizio",
+  "Switch between Jason and Lucia the way the game does, once the story has both of them. Do it on foot, in free roam.": "Passa tra Jason e Lucia come fa il gioco, quando la storia li ha entrambi. A piedi, in modalità libera.",
+  "Switch to the other character": "Passa all'altro personaggio",
+  "The game is at {0}, and the map and mission list are filled in for the {1} missions passed on the way. Wait for the save icon in the corner so the game writes its save, then play on.": "Il gioco è a {0}, e la mappa e l'elenco missioni sono completati per le {1} missioni superate lungo la strada. Aspetta l'icona di salvataggio nell'angolo perché il gioco salvi, poi continua.",
+  "You are the other character now.": "Ora sei l'altro personaggio.",
+  "The game did not switch you: {0}": "Il gioco non ti ha cambiato: {0}",
+  "You are at the start of {0}.": "Sei all'inizio di {0}.",
+  "The game did not move you: {0}": "Il gioco non ti ha spostato: {0}",
 } satisfies Record<string, string>

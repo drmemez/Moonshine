@@ -231,6 +231,12 @@ impl Story {
         &self.missions
     }
 
+    /// The content name hash of a story step (joaat of the mission id), which the game's discovery and
+    /// stats messages for a passed mission are keyed on.
+    pub fn content_name(&self, node: u32) -> Option<u32> {
+        self.graph.content.get(&node).map(|c| c.name).filter(|&n| n != 0)
+    }
+
     fn title_of(&self, x: u32) -> Option<String> {
         let c = self.graph.content.get(&x)?;
         let key = TITLE_KEYS.iter().find(|(n, _)| *n == c.name).map_or(c.name, |&(_, k)| k);

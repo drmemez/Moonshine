@@ -2201,4 +2201,12 @@ export default {
   "The game did not arm it: {0}": "Oyun kurmadı: {0}",
   "Armed missions": "Kurulu görevler",
   "Armed missions cleared": "Kurulu görevler temizlendi",
+  "Go to start": "Başlangıca git",
+  "Switch between Jason and Lucia the way the game does, once the story has both of them. Do it on foot, in free roam.": "Hikâyede ikisi de olduğunda Jason ile Lucia arasında oyunun yaptığı gibi geçiş yap. Yaya ve serbest dolaşımda yap.",
+  "Switch to the other character": "Diğer karaktere geç",
+  "The game is at {0}, and the map and mission list are filled in for the {1} missions passed on the way. Wait for the save icon in the corner so the game writes its save, then play on.": "Oyun {0} noktasında; yol boyunca geçilen {1} görev için harita ve görev listesi dolduruldu. Oyunun kaydetmesi için köşedeki kayıt simgesini bekle, sonra oynamaya devam et.",
+  "You are the other character now.": "Artık diğer karaktersin.",
+  "The game did not switch you: {0}": "Oyun seni geçirmedi: {0}",
+  "You are at the start of {0}.": "{0} başlangıcındasın.",
+  "The game did not move you: {0}": "Oyun seni taşımadı: {0}",
 } satisfies Record<string, string>

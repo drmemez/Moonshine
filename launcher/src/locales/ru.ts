@@ -2371,4 +2371,12 @@ export default {
   "The game did not arm it: {0}": "Игра не взвела её: {0}",
   "Armed missions": "Взведённые миссии",
   "Armed missions cleared": "Взведённые миссии сброшены",
+  "Go to start": "К началу",
+  "Switch between Jason and Lucia the way the game does, once the story has both of them. Do it on foot, in free roam.": "Переключайтесь между Джейсоном и Люсией так же, как игра, когда в сюжете есть оба. Пешком, в свободной игре.",
+  "Switch to the other character": "Переключиться на другого персонажа",
+  "The game is at {0}, and the map and mission list are filled in for the {1} missions passed on the way. Wait for the save icon in the corner so the game writes its save, then play on.": "Игра на {0}; карта и список миссий заполнены для {1} миссий, пройденных по пути. Дождитесь значка сохранения в углу, чтобы игра сохранилась, и играйте дальше.",
+  "You are the other character now.": "Теперь вы играете за другого персонажа.",
+  "The game did not switch you: {0}": "Игра не переключила вас: {0}",
+  "You are at the start of {0}.": "Вы у начала {0}.",
+  "The game did not move you: {0}": "Игра не переместила вас: {0}",
 } satisfies Record<string, string>

@@ -232,7 +232,20 @@ export interface StoryStep {
   order: number
   /** Starts the moment it comes on, so it has to be armed before the pass that leads to it. */
   selfStart: boolean
+  /** Where the mission starts in the world, when known. */
+  start?: [number, number, number] | null
 }
+
+/** The story steps the running game has finished, 8 hex digits each. */
+export const finishedInGame = () => invoke<string[]>('live_story_finished')
+
+/** Sends the map and mission-entry messages for passed steps; returns how many got them. */
+export const revealInGame = (config: Config, missions: string[]) =>
+  invoke<number>('live_story_reveal', { config, missions })
+
+export const switchCharacterInGame = () => invoke<GameAnswer>('live_switch_character')
+
+export const goToStartInGame = (title: string) => invoke<GameAnswer>('live_go_to_start', { title })
 
 export const storySteps = () => invoke<StoryStep[]>('live_story_list')
 

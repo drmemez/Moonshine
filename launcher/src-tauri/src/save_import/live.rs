@@ -16,6 +16,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 use tauri::State;
 
+mod starts;
 mod storylist;
 
 const PIPE: &str = r"\\.\pipe\ViceHook";
@@ -251,6 +252,21 @@ fn node_of(mission: &str) -> Result<String> {
     Ok(format!("{n:08X}"))
 }
 
+/// Story steps ViceHook sends the discovery and stats messages for itself when it passes them (its `contentName`
+/// table, the chain from Lab Fees to chapter 2). The launcher sends them for every other step.
+const NAMED_BY_VICEHOOK: [u32; 20] = [
+    0xBE16EF50, 0x3A0F4AB6, 0x8D1D5CB9, 0x2BDCBCCF, 0xCF59487D, 0x82F71C77, 0x76020812, 0x286E9662, 0x018E507B,
+    0xEA7EAE22, 0xCD5BE500, 0x9958F01A, 0x8A13EAEB, 0xC0247E09, 0x25012A4D, 0xC86B8CD3, 0x57992DCC, 0x9FD70CAD,
+    0x553AED00, 0xA03CE927,
+];
+/// What the game's own story jump sends for a passed mission (17CA1D94 f_124BBA): the Discovery bit, which fills in
+/// the map and the mission's entry, then the stats bus, whose result follows a frame later.
+const DISCOVERY: &str = "0xF7049FB4CE6EA969";
+const STATS_PASS: &str = "0xB3482A05B38622A2";
+const STATS_RESULT: &str = "0xD247C0815238CA93";
+/// CHANGE_PLAYER_PED: the game's own lead switch moves the player into the other lead this way.
+const CHANGE_PLAYER_PED: &str = "_0x0AB768C90340657C";
+
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StoryStep {
@@ -262,6 +278,8 @@ pub(crate) struct StoryStep {
     order: u16,
     /// It starts the moment its node comes on, so it has to be armed before the pass that leads to it.
     self_start: bool,
+    /// Where the mission starts in the world, when known.
+    start: Option<[f32; 3]>,
 }
 
 /// Every story step in story order, the list the in-game tools work from.
@@ -276,8 +294,101 @@ pub(crate) fn live_story_list() -> Vec<StoryStep> {
             chapter,
             order,
             self_start,
+            start: start_of(title),
         })
         .collect()
+}
+
+fn start_of(title: &str) -> Option<[f32; 3]> {
+    if title.is_empty() {
+        return None;
+    }
+    starts::STARTS.iter().find(|s| s.0.eq_ignore_ascii_case(title)).map(|&(_, x, y, z)| [x, y, z])
+}
+
+/// The story steps the game has finished, 8 hex digits each.
+#[tauri::command]
+pub(crate) async fn live_story_finished() -> crate::Reply<Vec<String>> {
+    read(|| {
+        let answer = call("flow finished 100000")?;
+        ensure!(answer.ok, "{}", answer.lines.last().cloned().unwrap_or_default());
+        Ok(active_nodes(&answer.lines))
+    })
+    .await
+}
+
+/// Sends the discovery and stats messages for passed story steps ViceHook doesn't name, so the map and the
+/// mission entries fill in as if each had been played. Returns how many steps got them.
+#[tauri::command]
+pub(crate) async fn live_story_reveal(config: Config, missions: Vec<String>) -> crate::Reply<usize> {
+    read(move || {
+        let story = crate::story::load(&config.paths.game_dir)?;
+        let names = reveal_names(&missions, |node| story.content_name(node))?;
+        for &name in &names {
+            call(&format!("call {DISCOVERY} {name} 7"))?;
+            call(&format!("call {STATS_PASS} {name}"))?;
+        }
+        if !names.is_empty() {
+            // The stats result goes a frame after the pass message, as the game's jump sends it.
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        for &name in &names {
+            call(&format!("call {STATS_RESULT} {name} 1 0"))?;
+        }
+        Ok(names.len())
+    })
+    .await
+}
+
+fn reveal_names(missions: &[String], name_of: impl Fn(u32) -> Option<u32>) -> Result<Vec<u32>> {
+    let mut names = Vec::new();
+    for m in missions {
+        let node = u32::from_str_radix(&node_of(m)?, 16)?;
+        if NAMED_BY_VICEHOOK.contains(&node) {
+            continue;
+        }
+        if let Some(name) = name_of(node) {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+    }
+    Ok(names)
+}
+
+/// `$N` of a console answer such as `$4 = entity 1:2`, and whether it is an empty entity.
+fn result_ref(answer: &Answer) -> Option<(String, bool)> {
+    let line = answer.lines.iter().rev().find(|l| l.starts_with('$'))?;
+    let (id, value) = line.split_once(" = ")?;
+    Some((id.trim().to_owned(), value.trim() == "none"))
+}
+
+/// Puts the player in the other lead, the way the game's own lead switch does.
+#[tauri::command]
+pub(crate) async fn live_switch_character() -> crate::Reply<Answer> {
+    read(|| {
+        let in_car = call("IS_PED_IN_ANY_VEHICLE me false false false")?;
+        ensure!(
+            !in_car.lines.iter().any(|l| l.ends_with("= true")),
+            "Get out of the vehicle first, then switch."
+        );
+        let (other, none) = result_ref(&call("VI_GET_SECONDARY_PLAYER_PED")?)
+            .context("The game did not say where the other character is.")?;
+        ensure!(!none, "The other character isn't in the world right now. The story brings them in when a mission needs them.");
+        let (player, _) = result_ref(&call("GET_PLAYER_INDEX")?).context("The game did not give the player.")?;
+        call(&format!("{CHANGE_PLAYER_PED} {player} {other} false true false"))
+    })
+    .await
+}
+
+/// Puts the player at a mission's start point.
+#[tauri::command]
+pub(crate) async fn live_go_to_start(title: String) -> crate::Reply<Answer> {
+    read(move || {
+        let [x, y, z] = start_of(&title).with_context(|| format!("Moonshine doesn't know where {title} starts."))?;
+        call(&format!("SET_ENTITY_COORDS me {x} {y} {z} false false false false -1.0"))
+    })
+    .await
 }
 
 /// Read-only story tools: the flow's state, the armed list; and clearing what is armed.
@@ -415,6 +526,16 @@ mod tests {
         assert!(list.windows(2).all(|w| w[0].order < w[1].order));
         let breakfast = list.iter().find(|s| s.title == "Breakfast Run").unwrap();
         assert_eq!((breakfast.node.as_str(), breakfast.order), ("2C0933CE", 104));
+        assert!(breakfast.start.is_some());
+        assert_eq!(start_of("breakfast run"), Some([-5366.9, 3480.4, 66.8]));
+        assert_eq!(start_of(""), None);
+        // ViceHook names the chapter 2 chain itself; the rest come from the content database, once each.
+        let names = reveal_names(&["A03CE927".into(), "m738800590".into(), "2C0933CE".into()], |n| Some(n ^ 1)).unwrap();
+        assert_eq!(names, vec![0x2C0933CE ^ 1]);
+        let a = Answer { ok: true, lines: vec!["VI_GET_SECONDARY_PLAYER_PED".into(), "$7 = entity 1a:2".into()] };
+        assert_eq!(result_ref(&a), Some(("$7".into(), false)));
+        let none = Answer { ok: true, lines: vec!["$8 = none".into()] };
+        assert_eq!(result_ref(&none), Some(("$8".into(), true)));
         assert!(node_of("x1").is_err());
     }
 

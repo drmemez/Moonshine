@@ -2201,4 +2201,12 @@ export default {
   "The game did not arm it: {0}": "لم تجهّزها اللعبة: {0}",
   "Armed missions": "المهام المجهزة",
   "Armed missions cleared": "تم مسح المهام المجهزة",
+  "Go to start": "الذهاب إلى البداية",
+  "Switch between Jason and Lucia the way the game does, once the story has both of them. Do it on foot, in free roam.": "بدّل بين جيسون ولوسيا كما تفعل اللعبة، بعد أن تضم القصة كليهما. افعل ذلك سيرًا على الأقدام وفي اللعب الحر.",
+  "Switch to the other character": "التبديل إلى الشخصية الأخرى",
+  "The game is at {0}, and the map and mission list are filled in for the {1} missions passed on the way. Wait for the save icon in the corner so the game writes its save, then play on.": "اللعبة عند {0}، وتم ملء الخريطة وقائمة المهام لـ {1} مهمة تم اجتيازها في الطريق. انتظر أيقونة الحفظ في الزاوية حتى تكتب اللعبة حفظها، ثم تابع اللعب.",
+  "You are the other character now.": "أنت الآن الشخصية الأخرى.",
+  "The game did not switch you: {0}": "لم تبدّلك اللعبة: {0}",
+  "You are at the start of {0}.": "أنت عند بداية {0}.",
+  "The game did not move you: {0}": "لم تنقلك اللعبة: {0}",
 } satisfies Record<string, string>
