@@ -1,6 +1,6 @@
 import { open } from '@tauri-apps/plugin-dialog'
 import {
-  gameLinkStatus, installGameLink, jumpInGame, passInGame, type GameLink,
+  armInGame, gameLinkStatus, installGameLink, passInGame, type GameLink,
   importStoryPoints, listStoryPoints, listStorySaves, newStorySave, readSaveStory, removeStoryPoint, setSaveStory, startProfileFromPoint,
   type StoryMission, type StoryPoint, type StorySave, type StoryTimeline, type StoryView,
 } from '../api/save-editor'
@@ -243,6 +243,7 @@ function renderLink(disabled: string): string {
       <div class="sp-link-copy">
         <strong>${tx('Moving the story to {0}…', story.jumping.title)}</strong>
         <small>${tx('The game is passing the missions before it ({0} s). Keep the game unpaused and stay in free roam until this says it is done.', secs)}</small>
+        ${(() => { const at = missions().filter(runningNow).map(m => m.title); return at.length ? `<small>${tx('Now at: {0}', at.join(', '))}</small>` : '' })()}
       </div>
     </div>`
   }
@@ -459,13 +460,19 @@ async function newSaveAt(mission: StoryMission, name = mission.title): Promise<v
 async function goInGame(missionId: string): Promise<void> {
   const mission = missions().find(m => m.id === missionId)
   if (!mission || !story || !linkReady()) return
-  const body = `<p>${tx('The game moves its story to {0}. The missions before it are passed the way the game passes them, and the game saves on its own when it is done.', mission.title)}</p>
-    <p>${tx('Stay in free roam, not in a mission or cutscene, and keep the game unpaused until Moonshine says it is done. Your saves are backed up first.')}</p>
-    <p>${tx('Money and some mission stats can come out different from playing those missions. The save editor can set them.')}</p>`
+  if (runningNow(mission)) {
+    setNotice(t('The game is already at {0}.', mission.title))
+    return
+  }
+  // Every main mission before the target: the ones already passed never come on again, so they are left alone.
+  const before = missions().filter(m => !m.optional && m.order < mission.order).map(m => m.id)
+  const body = `<p>${tx('Each main mission before {0} is passed in the game the moment it comes up, the way finishing it would, until {0} is up next. The game runs its own story steps for each one and saves on its own.', mission.title)}</p>
+    <p>${tx('Stay in free roam with the game unpaused: the story only moves on while you can walk around. It can take a few minutes.')}</p>
+    <p>${tx('This only goes forward. To go back to an earlier mission, use This save or A new save. Your saves are backed up first.')}</p>`
   if (!await confirmAction(t('Go to {0} in the game', mission.title), body, t('Go there'))) return
   const started = await change(async dataDir => {
     await backupSaves(dataDir)
-    return jumpInGame(mission.id)
+    return armInGame(before)
   })
   if (!started) return
   if (!started.ok) {
@@ -475,32 +482,44 @@ async function goInGame(missionId: string): Promise<void> {
   }
   story.jumping = { mission: mission.id, title: mission.title, since: Date.now() }
   views.renderPane()
-  void watchJump()
+  void watchMove()
 }
 
-async function watchJump(): Promise<void> {
-  const jump = story?.jumping
-  if (!jump || !story) return
-  const limit = 10 * 60 * 1000
-  while (story?.jumping === jump) {
+/** Follows a move until the target is up next, nothing has moved for a while, or the game closes. */
+async function watchMove(): Promise<void> {
+  const move = story?.jumping
+  if (!move || !story) return
+  const quiet = 5 * 60 * 1000
+  const limit = 30 * 60 * 1000
+  let seen = ''
+  let changed = Date.now()
+  while (story?.jumping === move) {
     await new Promise(r => setTimeout(r, 2000))
-    if (story?.jumping !== jump) return
+    if (story?.jumping !== move) return
     let link: GameLink | undefined
     try { link = await gameLinkStatus(state.config) } catch { link = undefined }
     if (link) story.link = link
-    const settled = link?.connected && link.storyReady && !link.busy
-    const late = Date.now() - jump.since > limit
-    if (settled || late || (link && !link.connected)) {
-      story.jumping = undefined
-      const there = !!link?.active.includes(nodeHex(jump.mission))
-      if (settled && there) {
-        story.done = t('The game is at {0}. Wait for the save icon in the corner so the game writes its save, then play on.', jump.title)
-        setNotice(story.done)
-      } else if (link && !link.connected) {
-        setNotice(t('The game closed before the move to {0} finished.', jump.title), true)
-      } else {
-        setNotice(t('The move to {0} ended, but the game is not showing that mission yet. If you were in a mission or cutscene, finish it, load your save and try again.', jump.title), true)
-      }
+    const now = link?.active.join(' ') ?? ''
+    if (now !== seen) { seen = now; changed = Date.now() }
+    const there = !!link?.active.includes(nodeHex(move.mission))
+    const gone = !!link && !link.connected
+    const stuck = Date.now() - changed > quiet || Date.now() - move.since > limit
+    if (!there && !gone && !stuck) {
+      if (state.tab === 'Saves') views.renderPane()
+      continue
+    }
+    story.jumping = undefined
+    if (!gone) await armInGame([]).catch(() => undefined)
+    if (there) {
+      story.done = t('The game is at {0}. Wait for the save icon in the corner so the game writes its save, then play on.', move.title)
+      setNotice(story.done)
+    } else if (gone) {
+      setNotice(t('The game closed before the move to {0} finished.', move.title), true)
+    } else {
+      const at = missions().filter(m => link?.active.includes(nodeHex(m.id))).map(m => m.title)
+      setNotice(at.length
+        ? t('The story stopped moving at {0}. Finish or start that part in the game, then try again.', at.join(', '))
+        : t('The move to {0} ended, but the game is not showing that mission yet. If you were in a mission or cutscene, finish it, load your save and try again.', move.title), true)
     }
     if (state.tab === 'Saves') views.renderPane()
   }

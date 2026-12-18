@@ -19,10 +19,15 @@ in the VODKA builds it is forked from, are kept in
 ### Changed
 
 - The game's own loading screen shows by default. The toggle is now Skip Intro and Loading Screen; existing installs switch to the new default once.
+- Saves → Story and missions → In the game: Go here in game now passes each main mission on the way, in order, as the game reaches it (missions that start by themselves included), instead of the game's story jump. The jump dropped older finished story steps, reset per-mission stats and could leave the cash at $0; passing mission by mission runs the game's own steps for each one. The page shows which mission the game is at while it moves, and says where it stopped if the story stops moving for five minutes.
 
 ### Fixed
 
 - After a graphics driver update, shader preparation counted the old driver's pipelines as ready, and the new driver then refused each one in play, so they compiled during gameplay. Pipelines are now kept per card and driver: an update prepares them again, the cache from before is carried over once, and other drivers' pipelines are removed after 14 days unused (the newest is kept for a driver rollback).
+
+### Notes
+
+- Going here in game only moves forward; earlier missions go through This save or A new save. Whether the game also switches to the chapter's character and reveals that chapter's part of the map on the way has not been seen in game yet.
 
 ### From VODKA 0.7.7
 

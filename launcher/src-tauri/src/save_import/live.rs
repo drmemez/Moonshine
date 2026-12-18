@@ -296,14 +296,21 @@ pub(crate) async fn live_story_install(state: State<'_, Launcher>, config: Confi
     .await
 }
 
-/// Runs the game's own story jump to a mission. It goes on over many frames: poll `live_story_status` for `busy`.
+/// Hands the game every mission on the way to a target, to pass each one the moment it is active and waiting,
+/// missions that start by themselves included. ViceHook's notes: passing missions in order left a clean save the
+/// game wrote itself (Lab Fees to chapter 2), where its `flow jump` dropped older finished steps, reset
+/// per-mission stats and could leave the cash at $0. An empty list clears what is armed.
 #[tauri::command]
-pub(crate) async fn live_story_jump(mission: String) -> crate::Reply<Answer> {
-    read(move || {
-        let node = node_of(&mission)?;
-        call(&format!("flow jump {node}"))
-    })
-    .await
+pub(crate) async fn live_story_arm(missions: Vec<String>) -> crate::Reply<Answer> {
+    read(move || call(&arm_line(&missions)?)).await
+}
+
+fn arm_line(missions: &[String]) -> Result<String> {
+    if missions.is_empty() {
+        return Ok("flow arm clear".into());
+    }
+    let nodes = missions.iter().map(|m| node_of(m)).collect::<Result<Vec<_>>>()?;
+    Ok(format!("flow arm {}", nodes.join(" ")))
 }
 
 /// Passes a mission that is running now, as finishing it would.
@@ -349,6 +356,9 @@ mod tests {
         assert_eq!(busy_of(&lines(&["controller 7FF  busy 0  +57 0"])), Some(false));
         assert_eq!(busy_of(&lines(&["no controller"])), None);
         assert_eq!(node_of("m738800590").unwrap(), "2C0933CE");
+        assert_eq!(arm_line(&[]).unwrap(), "flow arm clear");
+        assert_eq!(arm_line(&["m738800590".into(), "m1".into()]).unwrap(), "flow arm 2C0933CE 00000001");
+        assert!(arm_line(&["x".into()]).is_err());
         assert!(node_of("x1").is_err());
     }
 

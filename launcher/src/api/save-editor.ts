@@ -222,8 +222,9 @@ export const gameLinkStatus = (config: Config) =>
 export const installGameLink = (config: Config) =>
   invoke<GameLink>('live_story_install', { config })
 
-export const jumpInGame = (mission: string) =>
-  invoke<GameAnswer>('live_story_jump', { mission })
+/** Passes each of these missions in the running game as soon as it is active; an empty list clears them. */
+export const armInGame = (missions: string[]) =>
+  invoke<GameAnswer>('live_story_arm', { missions })
 
 export const passInGame = (mission: string) =>
   invoke<GameAnswer>('live_story_pass', { mission })

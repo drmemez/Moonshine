@@ -850,7 +850,7 @@ fn main() {
             save_import::editor::commands::list_story_points,
             save_import::live::live_story_status,
             save_import::live::live_story_install,
-            save_import::live::live_story_jump,
+            save_import::live::live_story_arm,
             save_import::live::live_story_pass,
             save_import::editor::commands::read_save_story,
             save_import::editor::commands::set_save_story,
