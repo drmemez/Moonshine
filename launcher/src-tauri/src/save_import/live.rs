@@ -9,6 +9,7 @@ use crate::Launcher;
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -419,8 +420,9 @@ pub(crate) struct StoryStep {
 const PATIENCE: Duration = Duration::from_secs(4);
 const STEP_LIMIT: Duration = Duration::from_secs(40);
 
-/// Takes the story from `from` (active, just jumped to) to `to` through every step in between, so the game runs
-/// what a jump would skip: the lead switch, the schedules, the place. A step that keeps waiting gets its exit
+/// Takes the story from `from` (active, just jumped to) to `to` through every step that has to finish first, so the
+/// game runs what a jump would skip: the lead switch, the schedules, the place. A join waits for all its branches,
+/// so every branch that leads into `to` is followed, not only the shortest. A step that keeps waiting gets its exits
 /// posted, as it does itself when it completes.
 #[tauri::command]
 pub(crate) async fn live_story_drive(config: Config, from: String, to: String) -> crate::Reply<Answer> {
@@ -428,45 +430,75 @@ pub(crate) async fn live_story_drive(config: Config, from: String, to: String) -
         let story = crate::story::load(&config.paths.game_dir)?;
         let from = u32::from_str_radix(&node_of(&from)?, 16)?;
         let to = u32::from_str_radix(&node_of(&to)?, 16)?;
-        let route = story.route(from, to).context("The game's story has no way from that mission to this one.")?;
-        report("working", "", Some(&format!("{} steps to take the game through", route.len())));
-        drive(&route, to, active_now)
+        let needed = story.needed(from, to);
+        ensure!(!needed.is_empty(), "The game's story has no way from that mission to this one.");
+        report("working", "", Some(&format!("{} steps lead into it", needed.len())));
+        drive(from, &needed, to, active_set)
     })
     .await
 }
 
-fn active_now(node: u32) -> Result<bool> {
-    Ok(call(&format!("flow node {node:08X}"))?.ok)
+fn active_set() -> Result<HashSet<u32>> {
+    let answer = call("flow active 3000")?;
+    ensure!(answer.ok, "{}", answer.lines.last().cloned().unwrap_or_default());
+    Ok(active_nodes(&answer.lines).iter().filter_map(|h| u32::from_str_radix(h, 16).ok()).collect())
 }
 
-fn drive(route: &[(u32, u32)], to: u32, active: impl Fn(u32) -> Result<bool>) -> Result<Answer> {
+fn drive(
+    from: u32,
+    needed: &[(u32, Vec<u32>)],
+    to: u32,
+    active: impl Fn() -> Result<HashSet<u32>>,
+) -> Result<Answer> {
     let mut lines = Vec::new();
-    for (i, &(node, port)) in route.iter().enumerate() {
-        let next = route.get(i + 1).map_or(to, |r| r.0);
-        report("working", "", Some(&format!("Step {} of {}: {node:08X}", i + 1, route.len())));
-        let since = std::time::Instant::now();
-        let mut posted = false;
-        while !active(next)? {
-            let waited = since.elapsed();
-            if !posted && active(node)? && (i == 0 || waited >= PATIENCE) {
-                // The mission left behind is passed as a mission end passes it, when it takes one.
-                let passed = i == 0 && call(&format!("flow pass {node:08X} 0"))?.ok;
-                if !passed {
+    let mut first_seen: HashMap<u32, std::time::Instant> = HashMap::new();
+    let mut posted: HashSet<u32> = HashSet::new();
+    let mut moved = std::time::Instant::now();
+    let mut last: Vec<u32> = Vec::new();
+    let total = needed.len();
+    loop {
+        let now = active()?;
+        if now.contains(&to) {
+            report("working", "", Some(&format!("Reached the mission after {} of {total} steps were moved on", posted.len())));
+            return Ok(Answer { ok: true, lines });
+        }
+        let mut waiting: Vec<u32> = needed.iter().map(|n| n.0).filter(|n| now.contains(n)).collect();
+        waiting.sort_unstable();
+        if waiting != last {
+            last = waiting.clone();
+            moved = std::time::Instant::now();
+        }
+        first_seen.retain(|n, _| now.contains(n));
+        for (node, ports) in needed {
+            if !now.contains(node) || posted.contains(node) {
+                continue;
+            }
+            let since = *first_seen.entry(*node).or_insert_with(std::time::Instant::now);
+            if *node != from && since.elapsed() < PATIENCE {
+                continue;
+            }
+            // The mission left behind is passed as a mission end passes it, when it takes one.
+            let passed = *node == from && call(&format!("flow pass {node:08X} 0"))?.ok;
+            if !passed {
+                for port in ports {
                     let answer = call(&format!("flow post {node:08X} 0x{port:08X}"))?;
                     if paused(&answer.lines) {
                         bail!(MISSION_RUNNING);
                     }
                 }
-                let done = format!("{node:08X} {}", if passed { "passed" } else { "moved on" });
-                report("working", "", Some(&done));
-                lines.push(done);
-                posted = true;
             }
-            ensure!(waited < STEP_LIMIT, "The story stopped at step {node:08X} and did not go on.");
-            std::thread::sleep(Duration::from_millis(250));
+            posted.insert(*node);
+            let done = format!("{node:08X} {} ({} of {total})", if passed { "passed" } else { "moved on" }, posted.len());
+            report("working", "", Some(&done));
+            lines.push(done);
         }
+        ensure!(
+            moved.elapsed() < STEP_LIMIT,
+            "The story stopped at {} and did not go on.",
+            last.iter().map(|n| format!("{n:08X}")).collect::<Vec<_>>().join(", ")
+        );
+        std::thread::sleep(Duration::from_millis(1000));
     }
-    Ok(Answer { ok: true, lines })
 }
 
 /// Every story step in story order, the list the in-game tools work from.
@@ -779,7 +811,7 @@ mod tests {
 
     #[test]
     fn a_drive_that_the_game_runs_by_itself_takes_no_step_for_it() {
-        let answer = drive(&[(0xA, 1), (0xB, 2)], 0xC, |_| Ok(true)).unwrap();
+        let answer = drive(0xA, &[(0xA, vec![1]), (0xB, vec![2])], 0xC, || Ok(HashSet::from([0xC]))).unwrap();
         assert!(answer.ok);
         assert!(answer.lines.is_empty());
     }

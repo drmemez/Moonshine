@@ -261,6 +261,49 @@ impl Story {
             .collect()
     }
 
+    /// Every step that has to finish for `to` to come on after `from`: the steps reachable from `from` that lead into
+    /// `to`, joins' other branches included, each with the exits it leaves by into that set.
+    pub fn needed(&self, from: u32, to: u32) -> Vec<(u32, Vec<u32>)> {
+        let g = &self.graph;
+        let mut reach = HashSet::from([from]);
+        let mut queue = vec![from];
+        while let Some(x) = queue.pop() {
+            for &y in g.succs.get(&x).into_iter().flatten() {
+                if reach.insert(y) {
+                    queue.push(y);
+                }
+            }
+        }
+        let mut need = HashSet::from([to]);
+        let mut queue = vec![to];
+        while let Some(x) = queue.pop() {
+            for &(source, _) in g.preds.get(&x).into_iter().flatten() {
+                if reach.contains(&source) && need.insert(source) {
+                    queue.push(source);
+                }
+            }
+        }
+        let mut out: Vec<(u32, Vec<u32>)> = need
+            .iter()
+            .filter(|&&n| n != to)
+            .map(|&n| {
+                let mut ports: Vec<u32> = g
+                    .succs
+                    .get(&n)
+                    .into_iter()
+                    .flatten()
+                    .filter(|t| need.contains(t))
+                    .flat_map(|t| g.preds[t].iter().filter(|&&(s, _)| s == n).map(|&(_, p)| p))
+                    .collect();
+                ports.sort_unstable();
+                ports.dedup();
+                (n, ports)
+            })
+            .collect();
+        out.sort_unstable();
+        out
+    }
+
     pub fn content_name(&self, node: u32) -> Option<u32> {
         self.graph.content.get(&node).map(|c| c.name).filter(|&n| n != 0)
     }
