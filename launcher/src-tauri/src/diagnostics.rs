@@ -10,7 +10,13 @@ use crate::{
 };
 use redact::Redactor;
 use serde::Serialize;
-use std::{collections::VecDeque, fmt::Write, path::Path};
+use std::{
+    collections::VecDeque,
+    fmt::Write,
+    fs,
+    io::{Read, Seek, SeekFrom, Write as _},
+    path::{Path, PathBuf},
+};
 use tauri::{State, async_runtime};
 
 // The repository disables blank issues. Use the bug form's actual field IDs.
@@ -181,6 +187,67 @@ pub(crate) async fn build_diagnostics(
     })
     .await
     .map_err(|_| "Could not build diagnostics.".to_owned())
+}
+
+/// How much of each log a support file keeps, from the end.
+const SUPPORT_LOG_BYTES: u64 = 1 << 20;
+
+/// The last `limit` bytes of a text file, from the first whole line.
+fn tail_text(path: &Path, limit: u64) -> Option<String> {
+    let mut file = fs::File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    let start = len.saturating_sub(limit);
+    file.seek(SeekFrom::Start(start)).ok()?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).ok()?;
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    if start == 0 {
+        return Some(text);
+    }
+    text.split_once('\n').map(|(_, rest)| rest.to_owned())
+}
+
+/// One zip with the report and the ends of the launcher and crash logs,
+/// every line passed through the same redaction as copied diagnostics.
+fn support_zip(config: &Config, base: &Path, history: &History, hw: &hardware::Hardware) -> anyhow::Result<PathBuf> {
+    let scrub = Redactor::new(&config.paths, base);
+    let logs = base.join("logs");
+    fs::create_dir_all(&logs)?;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
+    let path = logs.join(format!("moonshine-support-{stamp}.zip"));
+    let mut zip = zip::ZipWriter::new(fs::File::create(&path)?);
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    zip.start_file("diagnostics.txt", options)?;
+    zip.write_all(report(config, base, history, MAX_LINES, hw).as_bytes())?;
+    let data = &config.paths.data_dir;
+    let sources = [
+        ("moonshine.log", Some(logs.join("moonshine.log"))),
+        ("crashes.log", data.is_absolute().then(|| data.join(crate::save_import::TITLE).join("crashes.log"))),
+    ];
+    for (name, source) in sources {
+        let Some(text) = source.and_then(|path| tail_text(&path, SUPPORT_LOG_BYTES)) else {
+            continue;
+        };
+        zip.start_file(name, options)?;
+        for line in text.lines() {
+            writeln!(zip, "{}", scrub.line(line))?;
+        }
+    }
+    zip.finish()?;
+    Ok(path)
+}
+
+#[tauri::command]
+pub(crate) async fn save_support_file(state: State<'_, Launcher>, config: Config) -> Reply<String> {
+    let base = state.base.clone();
+    let history = state.runner.history.lock().unwrap().clone();
+    async_runtime::spawn_blocking(move || {
+        let path = support_zip(&config, &base, &history, &hardware::for_diagnostics()).map_err(|e| format!("{e:#}"))?;
+        crate::open_directory(path.parent().unwrap_or(&base)).map_err(|e| format!("{e:#}"))?;
+        Ok(path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
+    })
+    .await
+    .map_err(|_| "Could not save the support file.".to_owned())?
 }
 
 fn runtime_version<'a>(build: Option<&str>, launcher_build: &str, version: &'a str) -> &'a str {

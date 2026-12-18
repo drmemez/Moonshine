@@ -675,6 +675,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       setNotice(t('Copied runtime directory path.'))
       break
     }
+    case 'support-file':
     case 'copy-diagnostics':
     case 'report-issue':
     case 'jump-latest':

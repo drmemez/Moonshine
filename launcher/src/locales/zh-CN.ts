@@ -2279,4 +2279,7 @@ export default {
   "Right stick sensitivity": "右摇杆灵敏度",
   "Right stick curve": "右摇杆曲线",
   "Before playing": "游戏前",
+  "Save support file": "保存支持文件",
+  "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "一个包含诊断信息和日志的 zip，求助时发送。个人路径和用户名会被移除。",
+  "Saved {0} in the logs folder": "已将 {0} 保存到日志文件夹",
 } satisfies Record<string, string>

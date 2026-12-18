@@ -1,4 +1,4 @@
-import { copyDiagnostics, reportIssue, type DiagnosticLogLine, type DiagnosticStatus } from '../api/diagnostics'
+import { copyDiagnostics, reportIssue, saveSupportFile, type DiagnosticLogLine, type DiagnosticStatus } from '../api/diagnostics'
 import { backendText } from '../backend-text'
 import { defaultUpscalerMode, icons, launchFields } from '../controls'
 import { flashCopied, setNotice } from '../feedback'
@@ -178,6 +178,7 @@ let pendingFrame: number | undefined
 function renderLogActions(): string {
   return `<div class="console-actions log-header-actions">
     <button type="button" class="btn sm primary" data-action="copy-diagnostics">${icons.copy}<span>${tx('Copy diagnostics')}</span></button>
+    <button type="button" class="btn sm" data-action="support-file" title="${tx('One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.')}"><span>${tx('Save support file')}</span></button>
     <button type="button" class="btn sm" data-action="open-logs">${icons.folder}<span>${tx('Open Logs Folder')}</span></button>
   </div>`
 }
@@ -391,6 +392,20 @@ let diagnosticsError: typeof state.notice
 
 async function runLogAction(name: string, triggerBtn?: HTMLButtonElement): Promise<void> {
   switch (name) {
+    case 'support-file':
+      try {
+        const name = await saveSupportFile(state.config)
+        el('diagnostics-toast')?.remove()
+        const toast = document.createElement('div')
+        toast.id = 'diagnostics-toast'
+        toast.setAttribute('role', 'status')
+        document.body.append(toast)
+        toast.textContent = t('Saved {0} in the logs folder', name)
+        window.setTimeout(() => toast.remove(), 4200)
+      } catch (error) {
+        setNotice(error, true)
+      }
+      break
     case 'copy-diagnostics':
     case 'report-issue':
       el('diagnostics-toast')?.remove()

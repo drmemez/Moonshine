@@ -31,6 +31,11 @@ export async function copyDiagnostics(config: Config, linesPerSource = 40): Prom
   await navigator.clipboard.writeText(await buildDiagnostics(config, linesPerSource))
 }
 
+/** Writes one zip of the report and the log ends, private paths removed, and opens its folder. */
+export function saveSupportFile(config: Config): Promise<string> {
+  return invoke<string>('save_support_file', { config })
+}
+
 export function reportIssue(): Promise<void> {
   return invoke<void>('open_link', { name: 'report-issue' })
 }

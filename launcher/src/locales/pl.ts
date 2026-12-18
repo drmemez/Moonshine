@@ -2163,4 +2163,7 @@ export default {
   "Right stick sensitivity": "Czułość prawej gałki",
   "Right stick curve": "Krzywa prawej gałki",
   "Before playing": "Przed grą",
+  "Save support file": "Zapisz plik pomocy",
+  "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "Jeden plik zip z diagnostyką i logami do wysłania, gdy prosisz o pomoc. Ścieżki osobiste i nazwa użytkownika są usuwane.",
+  "Saved {0} in the logs folder": "Zapisano {0} w folderze logów",
 } satisfies Record<string, string>

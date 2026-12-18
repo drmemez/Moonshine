@@ -2163,4 +2163,7 @@ export default {
   "Right stick sensitivity": "Sağ çubuk hassasiyeti",
   "Right stick curve": "Sağ çubuk eğrisi",
   "Before playing": "Oynamadan önce",
+  "Save support file": "Destek dosyasını kaydet",
+  "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "Yardım isterken gönderilecek, tanılama ve günlükleri içeren tek bir zip. Kişisel yollar ve kullanıcı adın kaldırılır.",
+  "Saved {0} in the logs folder": "{0} günlük klasörüne kaydedildi",
 } satisfies Record<string, string>

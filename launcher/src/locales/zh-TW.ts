@@ -2319,4 +2319,7 @@ export default {
   "Right stick sensitivity": "右搖桿靈敏度",
   "Right stick curve": "右搖桿曲線",
   "Before playing": "遊戲前",
+  "Save support file": "儲存支援檔案",
+  "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "一個包含診斷資訊與記錄的 zip，求助時傳送。個人路徑與使用者名稱會被移除。",
+  "Saved {0} in the logs folder": "已將 {0} 儲存到記錄資料夾",
 } satisfies Record<string, string>

@@ -2295,4 +2295,7 @@ export default {
   "Right stick sensitivity": "오른쪽 스틱 감도",
   "Right stick curve": "오른쪽 스틱 곡선",
   "Before playing": "플레이 전",
+  "Save support file": "지원 파일 저장",
+  "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "도움을 요청할 때 보낼 진단 정보와 로그를 담은 zip 파일입니다. 개인 경로와 사용자 이름은 제거됩니다.",
+  "Saved {0} in the logs folder": "{0}을(를) 로그 폴더에 저장했습니다",
 } satisfies Record<string, string>

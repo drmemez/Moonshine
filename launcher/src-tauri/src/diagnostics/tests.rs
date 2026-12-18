@@ -305,3 +305,32 @@ fn source_tails_are_bounded_independent_and_chronological() {
             .contains("omitted")
     );
 }
+
+#[test]
+fn a_support_file_holds_the_report_and_log_ends_without_private_paths() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path().join("launcher");
+    let mut config = Config::default();
+    config.paths.data_dir = temp.path().join("data");
+    let title = config.paths.data_dir.join(crate::save_import::TITLE);
+    fs::create_dir_all(&title).unwrap();
+    fs::create_dir_all(base.join("logs")).unwrap();
+    let private = config.paths.data_dir.join("secret.sav").display().to_string();
+    fs::write(title.join("crashes.log"), format!("crash near {private}\n")).unwrap();
+    let mut long = "dropped half line".to_owned();
+    long.push_str(&"x\n".repeat((SUPPORT_LOG_BYTES as usize) / 2 + 8));
+    long.push_str("last line\n");
+    fs::write(base.join("logs").join("moonshine.log"), &long).unwrap();
+    let path = support_zip(&config, &base, &History::default(), &hardware_fixture()).unwrap();
+    let mut zip = zip::ZipArchive::new(fs::File::open(path).unwrap()).unwrap();
+    let mut read = |name: &str| {
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut zip.by_name(name).unwrap(), &mut text).unwrap();
+        text
+    };
+    assert!(read("diagnostics.txt").starts_with("Moonshine diagnostics"));
+    let crashes = read("crashes.log");
+    assert!(crashes.contains("<DATA>") && !crashes.contains(&private), "{crashes}");
+    let log = read("moonshine.log");
+    assert!(log.ends_with("last line\n") && !log.contains("dropped half line"));
+}

@@ -2163,4 +2163,7 @@ export default {
   "Right stick sensitivity": "حساسية العصا اليمنى",
   "Right stick curve": "منحنى العصا اليمنى",
   "Before playing": "قبل اللعب",
+  "Save support file": "حفظ ملف الدعم",
+  "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "ملف zip واحد يضم التشخيص والسجلات لإرساله عند طلب المساعدة. تُزال المسارات الشخصية واسم المستخدم.",
+  "Saved {0} in the logs folder": "تم حفظ {0} في مجلد السجلات",
 } satisfies Record<string, string>

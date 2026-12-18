@@ -2333,4 +2333,7 @@ export default {
   "Right stick sensitivity": "Чувствительность правого стика",
   "Right stick curve": "Кривая правого стика",
   "Before playing": "Перед игрой",
+  "Save support file": "Сохранить файл для поддержки",
+  "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "Один zip с диагностикой и журналами, чтобы отправить при обращении за помощью. Личные пути и имя пользователя удаляются.",
+  "Saved {0} in the logs folder": "{0} сохранён в папке журналов",
 } satisfies Record<string, string>

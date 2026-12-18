@@ -803,6 +803,7 @@ fn main() {
             start_process,
             stop_process,
             diagnostics::build_diagnostics,
+            diagnostics::save_support_file,
             runtime_status,
             runtimes::open_runtime_folder,
             first_run::resolve_game_path,

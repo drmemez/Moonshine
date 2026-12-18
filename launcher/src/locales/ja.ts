@@ -2242,4 +2242,7 @@ export default {
   "Right stick sensitivity": "右スティックの感度",
   "Right stick curve": "右スティックのカーブ",
   "Before playing": "プレイ前",
+  "Save support file": "サポートファイルを保存",
+  "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "助けを求めるときに送る、診断とログをまとめた zip です。個人のパスとユーザー名は取り除かれます。",
+  "Saved {0} in the logs folder": "{0} をログフォルダーに保存しました",
 } satisfies Record<string, string>
