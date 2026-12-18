@@ -10,12 +10,13 @@ in the VODKA builds it is forked from, are kept in
 
 ### Changed
 
-- Go here in game asks who to start as (Lucia, Jason, or whoever you are now) and remembers it per mission. Breakfast Run starts as Lucia.
-- After the jump lands, Moonshine switches to that character, puts you at the mission's start point, and then the game saves there. The message says where your pre-move backup is.
+- Go here in game knows who each mission is played as: 72 missions are played by one lead only (Breakfast Run is Lucia, Dealer's Choice is Jason, and so on), and the dialog picks that lead. Missions either lead can play keep whoever you are. You can change the pick, and it is remembered per mission.
+- After the jump lands, Moonshine switches to that lead, so the other one goes where the story has them (Jason back in bed before Breakfast Run), puts you at the mission's start point from the game's own mission data, and then the game saves there. The message says where your pre-move backup is.
+- Missions that start by themselves are left alone after the jump: no switch, no move, so their opening plays as the game sets it up.
 
 ### Notes
 
-- Moonshine knows which character only some missions start with; for the rest, pick it in the dialog. The start point is known for the missions in the game's own mission start data.
+- Which lead plays each mission comes from GTABase's mission pages. The start points come from the game's mission start data, which has one for 149 missions; a mission without one is not moved.
 
 ## [2.1.0-beta.8] - 2026-12-18
 

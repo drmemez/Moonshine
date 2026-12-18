@@ -5,6 +5,7 @@ import {
   type StoryMission, type StoryPoint, type StorySave, type StoryTimeline, type StoryView,
 } from '../api/save-editor'
 import { backendText } from '../backend-text'
+import { leadKey, MISSION_LEADS } from './story-leads'
 import { confirmAction } from '../confirm'
 import { setNotice } from '../feedback'
 import { getLanguage, t } from '../i18n'
@@ -538,7 +539,7 @@ async function goInGame(missionId: string): Promise<void> {
   const before = at
     ? steps.filter(s => s.order < at.order).map(s => s.node)
     : missions().filter(m => !m.optional && m.order < mission.order).map(m => m.id)
-  leadPick = leadFor(mission.id)
+  leadPick = leadFor(mission)
   const option = (value: string, label: string) =>
     `<label class="sp-lead"><input type="radio" name="story-lead" value="${value}"${leadPick === value ? ' checked' : ''}> ${label}</label>`
   const body = `<p>${tx('The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds.', mission.title)}</p>
@@ -570,7 +571,7 @@ async function goInGame(missionId: string): Promise<void> {
     await checkLink()
     return
   }
-  story.jumping = { mission: mission.id, title: mission.title, since: Date.now(), armed: before.map(nodeOf), finished, midMission, lead: lead === 'jason' || lead === 'lucia' ? lead : undefined, start: !!at?.start }
+  story.jumping = { mission: mission.id, title: mission.title, since: Date.now(), armed: before.map(nodeOf), finished, midMission, lead: (lead === 'jason' || lead === 'lucia') && !at?.selfStart ? lead : undefined, start: !!at?.start && !at.selfStart }
   views.renderPane()
   void watchMove()
 }
@@ -607,8 +608,15 @@ async function watchMove(): Promise<void> {
       const placed: string[] = []
       if (move.lead) {
         const who = move.lead === 'lucia' ? 'Lucia' : 'Jason'
-        const switched = await setLeadInGame(move.lead).then(a => a.ok, e => { placed.push(t('Could not switch to {0}: {1}', who, backendText(String(e)))); return false })
-        if (switched) placed.push(t('You are {0}.', who))
+        const lead = move.lead
+        const trySwitch = () => setLeadInGame(lead).then(a => ({ ok: a.ok, error: '' }), e => ({ ok: false, error: String(e) }))
+        let switched = await trySwitch()
+        if (!switched.ok) {
+          // Right after a jump the other lead can still be streaming in.
+          await new Promise(r => setTimeout(r, 4000))
+          switched = await trySwitch()
+        }
+        placed.push(switched.ok ? t('You are {0}.', who) : t('Could not switch to {0}: {1}', who, backendText(switched.error)))
         // The game moves the new lead's camera and streaming over a moment; a teleport before that can land short.
         await new Promise(r => setTimeout(r, 2500))
       }
@@ -698,19 +706,14 @@ async function passNow(id: string): Promise<void> {
   await checkLink()
 }
 
-/** Who each main mission starts with, where it is known; the rest default to whoever is playing. */
-const KNOWN_LEADS: Record<string, Lead> = {
-  '2C0933CE': 'lucia', // Breakfast Run
-}
-
 let leadPick = ''
 
-function leadFor(missionId: string): string {
+function leadFor(mission: { id: string; title: string }): string {
   try {
-    const kept = localStorage.getItem(`moonshine.storyLead.${missionId}`)
+    const kept = localStorage.getItem(`moonshine.storyLead.${mission.id}`)
     if (kept !== null) return kept
   } catch { /* storage unavailable */ }
-  return KNOWN_LEADS[nodeHex(missionId)] ?? ''
+  return MISSION_LEADS[leadKey(mission.title)] ?? ''
 }
 
 function rememberLead(missionId: string, lead: string): void {
