@@ -2383,4 +2383,12 @@ export default {
   "{0} is the last mission: there is nothing after it to jump to.": "{0} 是最後一個任務：之後沒有可跳轉的內容。",
   "The game is saving: wait for the save icon in the corner.": "遊戲正在存檔：請等待角落出現存檔圖示。",
   "The game did not save: {0}": "遊戲未存檔：{0}",
+  "The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds.": "遊戲會像章節選擇那樣，把自身劇情跳轉到 {0}：之前的內容都會準備好，{0} 可以開始。只需幾秒。",
+  "Then you are put at the start of {0} as the character you pick here, and the game saves there.": "然後會以你在這裡選擇的角色把你放到 {0} 的起點，遊戲會在那裡存檔。",
+  "Start as": "開始角色",
+  "Whoever I am now": "目前角色",
+  "The jump can reset your cash and some mission stats; set them again in the save editor afterwards. Your saves are backed up first, so you can go back.": "跳轉可能會重置你的現金和部分任務統計，之後可在存檔編輯器中重新設定。會先備份你的存檔，所以可以回退。",
+  "Could not switch to {0}: {1}": "無法切換到 {0}：{1}",
+  "You are {0}.": "你現在是 {0}。",
+  "Your saves from before the move are under Backups, as \"Before a story move\".": "移動前的存檔在「備份」中，名為「劇情移動前」。",
 } satisfies Record<string, string>

@@ -2343,4 +2343,12 @@ export default {
   "{0} is the last mission: there is nothing after it to jump to.": "{0} 是最后一个任务：之后没有可跳转的内容。",
   "The game is saving: wait for the save icon in the corner.": "游戏正在存档：请等待角落出现存档图标。",
   "The game did not save: {0}": "游戏未存档：{0}",
+  "The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds.": "游戏会像章节选择那样，把自身剧情跳转到 {0}：之前的内容都会准备好，{0} 可以开始。只需几秒。",
+  "Then you are put at the start of {0} as the character you pick here, and the game saves there.": "然后会以你在这里选择的角色把你放到 {0} 的起点，游戏会在那里存档。",
+  "Start as": "开始角色",
+  "Whoever I am now": "当前角色",
+  "The jump can reset your cash and some mission stats; set them again in the save editor afterwards. Your saves are backed up first, so you can go back.": "跳转可能会重置你的现金和部分任务统计，之后可在存档编辑器中重新设置。会先备份你的存档，所以可以回退。",
+  "Could not switch to {0}: {1}": "无法切换到 {0}：{1}",
+  "You are {0}.": "你现在是 {0}。",
+  "Your saves from before the move are under Backups, as \"Before a story move\".": "移动前的存档在“备份”中，名为“剧情移动前”。",
 } satisfies Record<string, string>

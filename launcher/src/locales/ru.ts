@@ -2397,4 +2397,12 @@ export default {
   "{0} is the last mission: there is nothing after it to jump to.": "{0} — последняя миссия: после неё переходить некуда.",
   "The game is saving: wait for the save icon in the corner.": "Игра сохраняется: дождитесь значка в углу.",
   "The game did not save: {0}": "Игра не сохранилась: {0}",
+  "The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds.": "Игра сама переносит сюжет к {0}, как это сделал бы выбор главы: всё до неё подготовлено, и {0} доступна. Это занимает несколько секунд.",
+  "Then you are put at the start of {0} as the character you pick here, and the game saves there.": "Затем вы окажетесь у начала {0} за выбранного здесь персонажа, и игра сохранится там.",
+  "Start as": "Начать за",
+  "Whoever I am now": "Текущий персонаж",
+  "The jump can reset your cash and some mission stats; set them again in the save editor afterwards. Your saves are backed up first, so you can go back.": "Переход может сбросить наличные и часть статистики миссий; потом задайте их снова в редакторе сохранений. Сначала делается резервная копия сохранений, так что можно вернуться.",
+  "Could not switch to {0}: {1}": "Не удалось переключиться на {0}: {1}",
+  "You are {0}.": "Вы играете за {0}.",
+  "Your saves from before the move are under Backups, as \"Before a story move\".": "Сохранения до перехода лежат в разделе «Резервные копии» как «Перед переходом по сюжету».",
 } satisfies Record<string, string>

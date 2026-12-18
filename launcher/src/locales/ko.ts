@@ -2359,4 +2359,12 @@ export default {
   "{0} is the last mission: there is nothing after it to jump to.": "{0}은(는) 마지막 미션입니다. 그 뒤로 건너뛸 곳이 없습니다.",
   "The game is saving: wait for the save icon in the corner.": "게임이 저장 중입니다. 모서리의 저장 아이콘을 기다리세요.",
   "The game did not save: {0}": "게임이 저장하지 않았습니다: {0}",
+  "The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds.": "게임이 챕터 선택처럼 자체 스토리를 {0}(으)로 건너뜁니다. 그 이전의 모든 것이 준비되고 {0}을(를) 시작할 수 있게 됩니다. 몇 초 걸립니다.",
+  "Then you are put at the start of {0} as the character you pick here, and the game saves there.": "그다음 여기서 고른 캐릭터로 {0}의 시작 지점에 놓이고, 게임이 그곳에서 저장합니다.",
+  "Start as": "시작 캐릭터",
+  "Whoever I am now": "지금 캐릭터",
+  "The jump can reset your cash and some mission stats; set them again in the save editor afterwards. Your saves are backed up first, so you can go back.": "건너뛰기로 현금과 일부 미션 통계가 초기화될 수 있으니, 이후 세이브 편집기에서 다시 설정하세요. 먼저 세이브가 백업되므로 되돌릴 수 있습니다.",
+  "Could not switch to {0}: {1}": "{0}(으)로 전환하지 못했습니다: {1}",
+  "You are {0}.": "이제 {0}입니다.",
+  "Your saves from before the move are under Backups, as \"Before a story move\".": "이동 전 세이브는 백업에 \"스토리 이동 전\"으로 남아 있습니다.",
 } satisfies Record<string, string>

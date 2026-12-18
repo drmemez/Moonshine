@@ -2227,4 +2227,12 @@ export default {
   "{0} is the last mission: there is nothing after it to jump to.": "{0} هي المهمة الأخيرة: لا يوجد بعدها ما يمكن القفز إليه.",
   "The game is saving: wait for the save icon in the corner.": "اللعبة تحفظ: انتظر أيقونة الحفظ في الزاوية.",
   "The game did not save: {0}": "لم تحفظ اللعبة: {0}",
+  "The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds.": "تنقل اللعبة قصتها إلى {0} كما يفعل اختيار الفصول فيها: يُجهَّز كل ما قبلها وتصبح {0} متاحة. يستغرق ذلك بضع ثوانٍ.",
+  "Then you are put at the start of {0} as the character you pick here, and the game saves there.": "ثم توضع عند بداية {0} بالشخصية التي تختارها هنا، وتحفظ اللعبة هناك.",
+  "Start as": "البدء بصفة",
+  "Whoever I am now": "من أنا الآن",
+  "The jump can reset your cash and some mission stats; set them again in the save editor afterwards. Your saves are backed up first, so you can go back.": "قد تعيد القفزة ضبط أموالك وبعض إحصاءات المهام؛ اضبطها مجددًا في محرر الحفظ بعد ذلك. يُنسخ حفظك احتياطيًا أولًا، لذا يمكنك العودة.",
+  "Could not switch to {0}: {1}": "تعذّر التبديل إلى {0}: {1}",
+  "You are {0}.": "أنت الآن {0}.",
+  "Your saves from before the move are under Backups, as \"Before a story move\".": "حفظك من قبل النقل موجود في النسخ الاحتياطية باسم \"قبل تحريك القصة\".",
 } satisfies Record<string, string>

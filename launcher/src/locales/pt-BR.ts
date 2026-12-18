@@ -2227,4 +2227,12 @@ export default {
   "{0} is the last mission: there is nothing after it to jump to.": "{0} é a última missão: não há nada depois para onde pular.",
   "The game is saving: wait for the save icon in the corner.": "O jogo está salvando: espere o ícone de salvamento no canto.",
   "The game did not save: {0}": "O jogo não salvou: {0}",
+  "The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds.": "O jogo pula a própria história para {0}, como a seleção de capítulos faria: tudo antes fica preparado e {0} fica disponível. Leva alguns segundos.",
+  "Then you are put at the start of {0} as the character you pick here, and the game saves there.": "Depois você é colocado no início de {0} com o personagem escolhido aqui, e o jogo salva lá.",
+  "Start as": "Começar como",
+  "Whoever I am now": "Quem eu sou agora",
+  "The jump can reset your cash and some mission stats; set them again in the save editor afterwards. Your saves are backed up first, so you can go back.": "O pulo pode zerar seu dinheiro e algumas estatísticas de missão; ajuste-os de novo no editor de saves depois. Seus saves são copiados antes, então você pode voltar.",
+  "Could not switch to {0}: {1}": "Não foi possível trocar para {0}: {1}",
+  "You are {0}.": "Você é {0}.",
+  "Your saves from before the move are under Backups, as \"Before a story move\".": "Seus saves de antes do pulo estão em Backups, como \"Antes de mover a história\".",
 } satisfies Record<string, string>

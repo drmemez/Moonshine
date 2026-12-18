@@ -2227,4 +2227,12 @@ export default {
   "{0} is the last mission: there is nothing after it to jump to.": "{0} ist die letzte Mission: Danach gibt es nichts, wohin gesprungen werden kann.",
   "The game is saving: wait for the save icon in the corner.": "Das Spiel speichert: warte auf das Speichersymbol in der Ecke.",
   "The game did not save: {0}": "Das Spiel hat nicht gespeichert: {0}",
+  "The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds.": "Das Spiel springt mit seiner eigenen Story zu {0}, wie es seine Kapitelauswahl täte: Alles davor wird eingerichtet und {0} wird angeboten. Das dauert ein paar Sekunden.",
+  "Then you are put at the start of {0} as the character you pick here, and the game saves there.": "Dann wirst du als die hier gewählte Figur an den Start von {0} gesetzt, und das Spiel speichert dort.",
+  "Start as": "Starten als",
+  "Whoever I am now": "Wen ich gerade spiele",
+  "The jump can reset your cash and some mission stats; set them again in the save editor afterwards. Your saves are backed up first, so you can go back.": "Der Sprung kann dein Bargeld und einige Missionswerte zurücksetzen; stell sie danach im Spielstand-Editor wieder ein. Deine Spielstände werden vorher gesichert, du kannst also zurück.",
+  "Could not switch to {0}: {1}": "Wechsel zu {0} nicht möglich: {1}",
+  "You are {0}.": "Du bist {0}.",
+  "Your saves from before the move are under Backups, as \"Before a story move\".": "Deine Spielstände von vor dem Sprung liegen unter Sicherungen, als „Vor einem Story-Sprung“.",
 } satisfies Record<string, string>

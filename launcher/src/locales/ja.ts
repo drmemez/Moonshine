@@ -2306,4 +2306,12 @@ export default {
   "{0} is the last mission: there is nothing after it to jump to.": "{0} は最後のミッションです。その後にジャンプ先はありません。",
   "The game is saving: wait for the save icon in the corner.": "ゲームがセーブ中です。隅のセーブアイコンを待ってください。",
   "The game did not save: {0}": "ゲームはセーブしませんでした: {0}",
+  "The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds.": "ゲームはチャプター選択と同じように、自分のストーリーを {0} へジャンプします。それ以前の内容が整い、{0} が受けられる状態になります。数秒かかります。",
+  "Then you are put at the start of {0} as the character you pick here, and the game saves there.": "その後、ここで選んだキャラクターで {0} の開始地点に置かれ、そこでゲームがセーブします。",
+  "Start as": "開始するキャラクター",
+  "Whoever I am now": "今のキャラクター",
+  "The jump can reset your cash and some mission stats; set them again in the save editor afterwards. Your saves are backed up first, so you can go back.": "ジャンプで所持金や一部のミッション統計がリセットされることがあります。その後セーブエディターで設定し直してください。先にセーブがバックアップされるので、元に戻せます。",
+  "Could not switch to {0}: {1}": "{0} に切り替えられませんでした: {1}",
+  "You are {0}.": "{0} になりました。",
+  "Your saves from before the move are under Backups, as \"Before a story move\".": "移動前のセーブは「バックアップ」に「ストーリー移動の前」として残っています。",
 } satisfies Record<string, string>

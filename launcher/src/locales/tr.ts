@@ -2227,4 +2227,12 @@ export default {
   "{0} is the last mission: there is nothing after it to jump to.": "{0} son görev: sonrasında atlanacak bir şey yok.",
   "The game is saving: wait for the save icon in the corner.": "Oyun kaydediyor: köşedeki kayıt simgesini bekle.",
   "The game did not save: {0}": "Oyun kaydetmedi: {0}",
+  "The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds.": "Oyun, bölüm seçiminin yapacağı gibi kendi hikâyesini {0} görevine atlatır: öncesindeki her şey hazırlanır ve {0} başlatılabilir olur. Birkaç saniye sürer.",
+  "Then you are put at the start of {0} as the character you pick here, and the game saves there.": "Ardından burada seçtiğin karakterle {0} başlangıcına konursun ve oyun orada kaydeder.",
+  "Start as": "Şununla başla",
+  "Whoever I am now": "Şu anki karakterim",
+  "The jump can reset your cash and some mission stats; set them again in the save editor afterwards. Your saves are backed up first, so you can go back.": "Atlama paranı ve bazı görev istatistiklerini sıfırlayabilir; sonrasında kayıt düzenleyicide yeniden ayarla. Önce kayıtların yedeklenir, böylece geri dönebilirsin.",
+  "Could not switch to {0}: {1}": "{0} karakterine geçilemedi: {1}",
+  "You are {0}.": "Artık {0} sensin.",
+  "Your saves from before the move are under Backups, as \"Before a story move\".": "Atlamadan önceki kayıtların Yedekler altında \"Hikâye taşımadan önce\" olarak duruyor.",
 } satisfies Record<string, string>

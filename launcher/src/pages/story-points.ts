@@ -1,6 +1,6 @@
 import { open } from '@tauri-apps/plugin-dialog'
 import {
-  armInGame, finishedInGame, jumpInGame, MISSION_RUNNING, saveInGame, gameLinkStatus, goToStartInGame, installGameLink, passInGame, revealInGame, storySteps, storyTool, switchCharacterInGame, type GameLink, type StoryStep,
+  armInGame, finishedInGame, jumpInGame, MISSION_RUNNING, saveInGame, setLeadInGame, type Lead, gameLinkStatus, goToStartInGame, installGameLink, passInGame, revealInGame, storySteps, storyTool, switchCharacterInGame, type GameLink, type StoryStep,
   importStoryPoints, listStoryPoints, listStorySaves, newStorySave, readSaveStory, removeStoryPoint, setSaveStory, startProfileFromPoint,
   type StoryMission, type StoryPoint, type StorySave, type StoryTimeline, type StoryView,
 } from '../api/save-editor'
@@ -39,7 +39,7 @@ interface StoryState {
   link?: GameLink
   checking?: boolean
   /** A jump the game is running now. */
-  jumping?: { mission: string; title: string; since: number; armed: string[]; finished: Set<string>; midMission: boolean }
+  jumping?: { mission: string; title: string; since: number; armed: string[]; finished: Set<string>; midMission: boolean; lead?: Lead; start: boolean }
   /** What the last story tool printed. */
   toolOut?: { title: string; lines: string[] }
 }
@@ -538,10 +538,16 @@ async function goInGame(missionId: string): Promise<void> {
   const before = at
     ? steps.filter(s => s.order < at.order).map(s => s.node)
     : missions().filter(m => !m.optional && m.order < mission.order).map(m => m.id)
-  const body = `<p>${tx('The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds, then the game autosaves.', mission.title)}</p>
-    <p>${tx('Be in free roam with the game unpaused, not in a mission or cutscene. The jump can reset your cash and some mission stats; set them again in the save editor afterwards.')}</p>
-    <p>${tx('Your saves are backed up first, so you can go back.')}</p>`
+  leadPick = leadFor(mission.id)
+  const option = (value: string, label: string) =>
+    `<label class="sp-lead"><input type="radio" name="story-lead" value="${value}"${leadPick === value ? ' checked' : ''}> ${label}</label>`
+  const body = `<p>${tx('The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds.', mission.title)}</p>
+    <p>${tx('Then you are put at the start of {0} as the character you pick here, and the game saves there.', mission.title)}</p>
+    <fieldset class="sp-leads"><legend>${tx('Start as')}</legend>${option('lucia', 'Lucia')}${option('jason', 'Jason')}${option('', tx('Whoever I am now'))}</fieldset>
+    <p>${tx('The jump can reset your cash and some mission stats; set them again in the save editor afterwards. Your saves are backed up first, so you can go back.')}</p>`
   if (!await confirmAction(t('Go to {0} in the game', mission.title), body, t('Go there'))) return
+  const lead = leadPick
+  rememberLead(mission.id, lead)
   let finished = new Set<string>()
   let midMission = false
   const started = await change(async dataDir => {
@@ -564,7 +570,7 @@ async function goInGame(missionId: string): Promise<void> {
     await checkLink()
     return
   }
-  story.jumping = { mission: mission.id, title: mission.title, since: Date.now(), armed: before.map(nodeOf), finished, midMission }
+  story.jumping = { mission: mission.id, title: mission.title, since: Date.now(), armed: before.map(nodeOf), finished, midMission, lead: lead === 'jason' || lead === 'lucia' ? lead : undefined, start: !!at?.start }
   views.renderPane()
   void watchMove()
 }
@@ -598,11 +604,26 @@ async function watchMove(): Promise<void> {
       await revealPassed(move.armed, move.finished)
     }
     if (there) {
+      const placed: string[] = []
+      if (move.lead) {
+        const who = move.lead === 'lucia' ? 'Lucia' : 'Jason'
+        const switched = await setLeadInGame(move.lead).then(a => a.ok, e => { placed.push(t('Could not switch to {0}: {1}', who, backendText(String(e)))); return false })
+        if (switched) placed.push(t('You are {0}.', who))
+        // The game moves the new lead's camera and streaming over a moment; a teleport before that can land short.
+        await new Promise(r => setTimeout(r, 2500))
+      }
+      if (move.start) {
+        const moved = await goToStartInGame(move.title).then(a => a.ok, () => false)
+        if (moved) placed.push(t('You are at the start of {0}.', move.title))
+        await new Promise(r => setTimeout(r, 1500))
+      }
       const saved = await saveInGame().then(a => a.ok, () => false)
       story.done = [
         t('The game is at {0}.', move.title),
+        ...placed,
         saved ? t('It is saving there now: wait for the save icon in the corner.') : t('Save the game from its pause menu to keep it.'),
         move.midMission ? t('Then load that save to leave the mission you were in.') : '',
+        t('Your saves from before the move are under Backups, as "Before a story move".'),
       ].filter(Boolean).join(' ')
       setNotice(story.done)
     } else if (gone) {
@@ -675,6 +696,25 @@ async function passNow(id: string): Promise<void> {
   if (answer.ok) await revealInGame(state.config, [nodeOf(id)]).catch(() => 0)
   setNotice(answer.ok ? t('{0} is passed. The game moves on and saves on its own.', mission.title) : t('The game did not pass it: {0}', answer.lines.at(-1) ?? ''), !answer.ok)
   await checkLink()
+}
+
+/** Who each main mission starts with, where it is known; the rest default to whoever is playing. */
+const KNOWN_LEADS: Record<string, Lead> = {
+  '2C0933CE': 'lucia', // Breakfast Run
+}
+
+let leadPick = ''
+
+function leadFor(missionId: string): string {
+  try {
+    const kept = localStorage.getItem(`moonshine.storyLead.${missionId}`)
+    if (kept !== null) return kept
+  } catch { /* storage unavailable */ }
+  return KNOWN_LEADS[nodeHex(missionId)] ?? ''
+}
+
+function rememberLead(missionId: string, lead: string): void {
+  try { localStorage.setItem(`moonshine.storyLead.${missionId}`, lead) } catch { /* storage unavailable */ }
 }
 
 /** The first main mission after a story step, in the game's own order. */
@@ -859,6 +899,10 @@ export async function runStoryPointAction(name: string, trigger?: HTMLElement): 
 
 document.addEventListener('change', event => {
   const input = event.target
+  if (input instanceof HTMLInputElement && input.name === 'story-lead') {
+    leadPick = input.value
+    return
+  }
   if (input instanceof HTMLInputElement && input.hasAttribute('data-story-sides') && story) {
     story.sides = input.checked
     return

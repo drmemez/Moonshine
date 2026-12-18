@@ -2227,4 +2227,12 @@ export default {
   "{0} is the last mission: there is nothing after it to jump to.": "{0} to ostatnia misja: nie ma nic dalej, do czego można przeskoczyć.",
   "The game is saving: wait for the save icon in the corner.": "Gra się zapisuje: poczekaj na ikonę zapisu w rogu.",
   "The game did not save: {0}": "Gra się nie zapisała: {0}",
+  "The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds.": "Gra przeskakuje własną fabułę do {0}, tak jak zrobiłby to wybór rozdziału: wszystko wcześniej zostaje przygotowane, a {0} jest dostępna. Trwa to kilka sekund.",
+  "Then you are put at the start of {0} as the character you pick here, and the game saves there.": "Potem trafiasz na start {0} jako postać wybrana tutaj, a gra tam się zapisuje.",
+  "Start as": "Zacznij jako",
+  "Whoever I am now": "Obecna postać",
+  "The jump can reset your cash and some mission stats; set them again in the save editor afterwards. Your saves are backed up first, so you can go back.": "Przeskok może wyzerować gotówkę i część statystyk misji; ustaw je potem ponownie w edytorze zapisów. Najpierw tworzona jest kopia zapisów, więc możesz wrócić.",
+  "Could not switch to {0}: {1}": "Nie udało się przełączyć na {0}: {1}",
+  "You are {0}.": "Grasz jako {0}.",
+  "Your saves from before the move are under Backups, as \"Before a story move\".": "Twoje zapisy sprzed przeskoku są w Kopiach zapasowych jako „Przed przesunięciem fabuły”.",
 } satisfies Record<string, string>

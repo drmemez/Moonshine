@@ -363,20 +363,57 @@ fn result_ref(answer: &Answer) -> Option<(String, bool)> {
     Some((id.trim().to_owned(), value.trim() == "none"))
 }
 
+/// The two leads' character hashes, as `VI_GET_PLAYER_CHARACTER_HASH` gives them and story saves keep them.
+const JASON: u32 = 0x072B_3FF4;
+const LUCIA: u32 = 0xD058_819F;
+
+/// The value of the last `$N = value` line, an int the console prints signed.
+fn result_hash(answer: &Answer) -> Option<u32> {
+    let line = answer.lines.iter().rev().find(|l| l.starts_with('$'))?;
+    let value = line.split_once(" = ")?.1.trim();
+    match value.strip_prefix("0x") {
+        Some(hex) => u32::from_str_radix(hex, 16).ok(),
+        None => value.parse::<i64>().ok().map(|v| v as u32),
+    }
+}
+
+fn lead_now() -> Result<u32> {
+    let (player, _) = result_ref(&call("GET_PLAYER_INDEX")?).context("The game did not give the player.")?;
+    result_hash(&call(&format!("VI_GET_PLAYER_CHARACTER_HASH {player}"))?).context("The game did not say who you are playing.")
+}
+
+fn switch_lead() -> Result<Answer> {
+    let in_car = call("IS_PED_IN_ANY_VEHICLE me false false false")?;
+    ensure!(
+        !in_car.lines.iter().any(|l| l.ends_with("= true")),
+        "Get out of the vehicle first, then switch."
+    );
+    let (other, none) = result_ref(&call("VI_GET_SECONDARY_PLAYER_PED")?)
+        .context("The game did not say where the other character is.")?;
+    ensure!(!none, "The other character isn't in the world right now. The story brings them in when a mission needs them.");
+    let (player, _) = result_ref(&call("GET_PLAYER_INDEX")?).context("The game did not give the player.")?;
+    call(&format!("{CHANGE_PLAYER_PED} {player} {other} false true false"))
+}
+
 /// Puts the player in the other lead, the way the game's own lead switch does.
 #[tauri::command]
 pub(crate) async fn live_switch_character() -> crate::Reply<Answer> {
-    read(|| {
-        let in_car = call("IS_PED_IN_ANY_VEHICLE me false false false")?;
-        ensure!(
-            !in_car.lines.iter().any(|l| l.ends_with("= true")),
-            "Get out of the vehicle first, then switch."
-        );
-        let (other, none) = result_ref(&call("VI_GET_SECONDARY_PLAYER_PED")?)
-            .context("The game did not say where the other character is.")?;
-        ensure!(!none, "The other character isn't in the world right now. The story brings them in when a mission needs them.");
-        let (player, _) = result_ref(&call("GET_PLAYER_INDEX")?).context("The game did not give the player.")?;
-        call(&format!("{CHANGE_PLAYER_PED} {player} {other} false true false"))
+    read(switch_lead).await
+}
+
+/// Makes `lead` ("jason" or "lucia") the player, switching only when the other one is playing.
+#[tauri::command]
+pub(crate) async fn live_set_lead(lead: String) -> crate::Reply<Answer> {
+    read(move || {
+        let want = match lead.as_str() {
+            "jason" => JASON,
+            "lucia" => LUCIA,
+            _ => bail!("{lead} is not one of the leads"),
+        };
+        if lead_now()? == want {
+            return Ok(Answer { ok: true, lines: vec![format!("already {lead}")] });
+        }
+        switch_lead()
     })
     .await
 }
@@ -555,6 +592,10 @@ mod tests {
         assert_eq!(busy_of(&lines(&["controller 7FF  busy 1  +57 0  +58 0  IsRunning true"])), Some(true));
         assert_eq!(busy_of(&lines(&["controller 7FF  busy 0  +57 0"])), Some(false));
         assert_eq!(busy_of(&lines(&["no controller"])), None);
+        let answer = |line: &str| Answer { ok: true, lines: lines(&[line]) };
+        assert_eq!(result_hash(&answer("$1 = 120274932")), Some(JASON));
+        assert_eq!(result_hash(&answer("$2 = -799506017")), Some(LUCIA));
+        assert_eq!(result_hash(&answer("$3 = 0xD058819F")), Some(LUCIA));
         assert!(paused(&lines(&["node 1", "the runner is paused (a mission is probably in progress): refused, nothing done"])));
         assert!(!paused(&lines(&["code 99 is not valid for a 0x5CCD7730 node: it would store a result and post no port; refused, nothing done"])));
         assert_eq!(node_of("m738800590").unwrap(), "2C0933CE");
