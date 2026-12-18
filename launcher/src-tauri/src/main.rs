@@ -858,6 +858,8 @@ fn main() {
             save_import::live::live_switch_character,
             save_import::live::live_go_to_start,
             save_import::live::live_story_pass,
+            save_import::live::live_story_jump,
+            save_import::live::live_save_now,
             save_import::editor::commands::read_save_story,
             save_import::editor::commands::set_save_story,
             save_import::editor::commands::new_story_save,

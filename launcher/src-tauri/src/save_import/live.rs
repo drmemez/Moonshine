@@ -473,14 +473,54 @@ fn arm_line(missions: &[String]) -> Result<String> {
     Ok(format!("flow arm {}", nodes.join(" ")))
 }
 
-/// Passes a mission that is running now, as finishing it would.
+/// The page recognises this answer and offers to jump past the running mission instead.
+const MISSION_RUNNING: &str = "A mission is running in the game.";
+
+/// A mission in progress pauses the story runner. ViceHook checks that before anything else in a pass, so a pass
+/// with a result code no node takes is answered "paused" or refused for its code, and changes nothing either way.
+fn mission_running() -> Result<bool> {
+    let list = call("flow active 5")?;
+    let Some(node) = active_nodes(&list.lines).into_iter().next() else {
+        return Ok(false);
+    };
+    let probe = call(&format!("flow pass {node} 99"))?;
+    Ok(paused(&probe.lines))
+}
+
+fn paused(lines: &[String]) -> bool {
+    lines.iter().any(|l| l.contains("runner is paused"))
+}
+
+/// Passes a mission on offer now, as finishing it would.
 #[tauri::command]
 pub(crate) async fn live_story_pass(mission: String) -> crate::Reply<Answer> {
     read(move || {
         let node = node_of(&mission)?;
+        ensure!(!mission_running()?, MISSION_RUNNING);
         call(&format!("flow pass {node} 0"))
     })
     .await
+}
+
+/// The game's own story jump to a mission: it runs over a few seconds of frames, sets up everything before it the
+/// way the game's chapter select would, and leaves the mission on offer. Passing every mission on the way can't do
+/// that, because most missions only start when the player walks into them. From inside a mission the jump still
+/// lands, but the old mission's script can keep running until the save the jump leaves behind is loaded, so that
+/// needs `anyway`.
+#[tauri::command]
+pub(crate) async fn live_story_jump(mission: String, anyway: bool) -> crate::Reply<Answer> {
+    read(move || {
+        let node = node_of(&mission)?;
+        ensure!(anyway || !mission_running()?, MISSION_RUNNING);
+        call(&format!("flow jump {node}"))
+    })
+    .await
+}
+
+/// The game's own autosave, as its free-roam autosave queues it.
+#[tauri::command]
+pub(crate) async fn live_save_now() -> crate::Reply<Answer> {
+    read(|| call("_QUEUE_SAVEGAME_OPERATION 0")).await
 }
 
 #[cfg(test)]
@@ -515,6 +555,8 @@ mod tests {
         assert_eq!(busy_of(&lines(&["controller 7FF  busy 1  +57 0  +58 0  IsRunning true"])), Some(true));
         assert_eq!(busy_of(&lines(&["controller 7FF  busy 0  +57 0"])), Some(false));
         assert_eq!(busy_of(&lines(&["no controller"])), None);
+        assert!(paused(&lines(&["node 1", "the runner is paused (a mission is probably in progress): refused, nothing done"])));
+        assert!(!paused(&lines(&["code 99 is not valid for a 0x5CCD7730 node: it would store a result and post no port; refused, nothing done"])));
         assert_eq!(node_of("m738800590").unwrap(), "2C0933CE");
         assert_eq!(arm_line(&[]).unwrap(), "flow arm clear");
         assert_eq!(arm_line(&["m738800590".into(), "m1".into()]).unwrap(), "flow arm 2C0933CE 00000001");

@@ -258,3 +258,13 @@ export const armInGame = (missions: string[]) =>
 
 export const passInGame = (mission: string) =>
   invoke<GameAnswer>('live_story_pass', { mission })
+
+/** The game's own story jump to a mission. Without `anyway` it is refused while a mission runs. */
+export const jumpInGame = (mission: string, anyway = false) =>
+  invoke<GameAnswer>('live_story_jump', { mission, anyway })
+
+/** Queues the game's own autosave. */
+export const saveInGame = () => invoke<GameAnswer>('live_save_now')
+
+/** The refusal live_story_jump and live_story_pass give while a mission runs. */
+export const MISSION_RUNNING = 'A mission is running in the game.'

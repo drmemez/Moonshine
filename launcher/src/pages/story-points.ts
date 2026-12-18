@@ -1,6 +1,6 @@
 import { open } from '@tauri-apps/plugin-dialog'
 import {
-  armInGame, finishedInGame, gameLinkStatus, goToStartInGame, installGameLink, passInGame, revealInGame, storySteps, storyTool, switchCharacterInGame, type GameLink, type StoryStep,
+  armInGame, finishedInGame, jumpInGame, MISSION_RUNNING, saveInGame, gameLinkStatus, goToStartInGame, installGameLink, passInGame, revealInGame, storySteps, storyTool, switchCharacterInGame, type GameLink, type StoryStep,
   importStoryPoints, listStoryPoints, listStorySaves, newStorySave, readSaveStory, removeStoryPoint, setSaveStory, startProfileFromPoint,
   type StoryMission, type StoryPoint, type StorySave, type StoryTimeline, type StoryView,
 } from '../api/save-editor'
@@ -39,7 +39,7 @@ interface StoryState {
   link?: GameLink
   checking?: boolean
   /** A jump the game is running now. */
-  jumping?: { mission: string; title: string; since: number; armed: string[]; finished: Set<string> }
+  jumping?: { mission: string; title: string; since: number; armed: string[]; finished: Set<string>; midMission: boolean }
   /** What the last story tool printed. */
   toolOut?: { title: string; lines: string[] }
 }
@@ -263,7 +263,7 @@ function renderLink(disabled: string): string {
     return `<div class="sp-link busy" role="status">
       <div class="sp-link-copy">
         <strong>${tx('Moving the story to {0}…', story.jumping.title)}</strong>
-        <small>${tx('The game is passing the missions before it ({0} s). Keep the game unpaused and stay in free roam until this says it is done.', secs)}</small>
+        <small>${tx('The game is jumping its story there ({0} s). Keep the game unpaused until this says it is done.', secs)}</small>
         ${(() => { const at = missions().filter(runningNow).map(m => m.title); return at.length ? `<small>${tx('Now at: {0}', at.join(', '))}</small>` : '' })()}
       </div>
     </div>`
@@ -441,6 +441,11 @@ function renderTools(disabled: string): string {
     <div class="runtime-actions">
       <button type="button" class="btn sm" data-action="story-switch"${disabled}>${tx('Switch to the other character')}</button>
     </div>
+    <h4>${tx('Save')}</h4>
+    <p class="runtime-detail sp-muted">${tx('Makes the game write its autosave now, wherever the story is.')}</p>
+    <div class="runtime-actions">
+      <button type="button" class="btn sm" data-action="story-save-now"${disabled}>${tx('Save the game now')}</button>
+    </div>
     <div class="runtime-actions">
       <button type="button" class="btn sm" data-action="story-tool" data-tool="armed"${disabled}>${tx('Show armed missions')}</button>
       <button type="button" class="btn sm danger" data-action="story-tool" data-tool="clear"${disabled}>${tx('Clear armed missions')}</button>
@@ -528,21 +533,30 @@ async function goInGame(missionId: string): Promise<void> {
     setNotice(t('The game is already at {0}.', mission.title))
     return
   }
-  // Every story step before the target in the game's own order, side missions and missions that start by
-  // themselves included; ones already passed never come on again, so arming them does nothing.
+  // Every story step before the target in the game's own order, for the map entries afterwards.
   const at = steps.find(s => s.node === nodeHex(mission.id))
   const before = at
     ? steps.filter(s => s.order < at.order).map(s => s.node)
     : missions().filter(m => !m.optional && m.order < mission.order).map(m => m.id)
-  const body = `<p>${tx('Every mission before {0}, side missions included, is passed in the game the moment it comes up, the way finishing it would, until {0} is up next. Missions that start by themselves are passed on the frame they start. The game runs its own story steps for each one and saves on its own.', mission.title)}</p>
-    <p>${tx('Stay in free roam with the game unpaused: the story only moves on while you can walk around. It can take a few minutes.')}</p>
-    <p>${tx('This only goes forward. To go back to an earlier mission, use This save or A new save. Your saves are backed up first.')}</p>`
+  const body = `<p>${tx('The game jumps its own story to {0}, the way its chapter select would: everything before it is set up and {0} is on offer. It takes a few seconds, then the game autosaves.', mission.title)}</p>
+    <p>${tx('Be in free roam with the game unpaused, not in a mission or cutscene. The jump can reset your cash and some mission stats; set them again in the save editor afterwards.')}</p>
+    <p>${tx('Your saves are backed up first, so you can go back.')}</p>`
   if (!await confirmAction(t('Go to {0} in the game', mission.title), body, t('Go there'))) return
   let finished = new Set<string>()
+  let midMission = false
   const started = await change(async dataDir => {
     await backupSavesInGame(dataDir)
     finished = new Set(await finishedInGame().catch(() => [] as string[]))
-    return armInGame(before)
+    try {
+      return await jumpInGame(mission.id)
+    } catch (error) {
+      if (!String(error).includes(MISSION_RUNNING)) throw error
+      const anyway = `<p>${tx('You are in a mission or cutscene. The game can still jump to {0}, and it saves when it gets there.', mission.title)}</p>
+        <p>${tx('The mission you are in may keep going on screen. Load the save the jump writes, from the pause menu, to leave it behind.')}</p>`
+      if (!await confirmAction(t('Jump from inside a mission'), anyway, t('Jump anyway'))) return undefined
+      midMission = true
+      return jumpInGame(mission.id, true)
+    }
   }, true)
   if (!started) return
   if (!started.ok) {
@@ -550,7 +564,7 @@ async function goInGame(missionId: string): Promise<void> {
     await checkLink()
     return
   }
-  story.jumping = { mission: mission.id, title: mission.title, since: Date.now(), armed: before.map(nodeOf), finished }
+  story.jumping = { mission: mission.id, title: mission.title, since: Date.now(), armed: before.map(nodeOf), finished, midMission }
   views.renderPane()
   void watchMove()
 }
@@ -571,7 +585,7 @@ async function watchMove(): Promise<void> {
     if (link) story.link = link
     const now = link?.active.join(' ') ?? ''
     if (now !== seen) { seen = now; changed = Date.now() }
-    const there = !!link?.active.includes(nodeHex(move.mission))
+    const there = !!link?.active.includes(nodeHex(move.mission)) && !link.busy
     const gone = !!link && !link.connected
     const stuck = Date.now() - changed > quiet || Date.now() - move.since > limit
     if (!there && !gone && !stuck) {
@@ -579,15 +593,17 @@ async function watchMove(): Promise<void> {
       continue
     }
     story.jumping = undefined
-    let revealed = 0
     if (!gone) {
       await armInGame([]).catch(() => undefined)
-      revealed = await revealPassed(move.armed, move.finished)
+      await revealPassed(move.armed, move.finished)
     }
     if (there) {
-      story.done = revealed
-        ? t('The game is at {0}, and the map and mission list are filled in for the {1} missions passed on the way. Wait for the save icon in the corner so the game writes its save, then play on.', move.title, revealed)
-        : t('The game is at {0}. Wait for the save icon in the corner so the game writes its save, then play on.', move.title)
+      const saved = await saveInGame().then(a => a.ok, () => false)
+      story.done = [
+        t('The game is at {0}.', move.title),
+        saved ? t('It is saving there now: wait for the save icon in the corner.') : t('Save the game from its pause menu to keep it.'),
+        move.midMission ? t('Then load that save to leave the mission you were in.') : '',
+      ].filter(Boolean).join(' ')
       setNotice(story.done)
     } else if (gone) {
       setNotice(t('The game closed before the move to {0} finished.', move.title), true)
@@ -637,14 +653,44 @@ async function passNow(id: string): Promise<void> {
   const body = `<p>${tx('{0} counts as passed, the way finishing it would, and the story goes on to what comes after it.', mission.title)}</p>
     <p>${tx('Do it from free roam, before the mission starts. Your saves are backed up first.')}</p>`
   if (!await confirmAction(t('Pass {0} in the game', mission.title), body, t('Pass it'))) return
+  let running = false
   const answer = await change(async dataDir => {
     await backupSavesInGame(dataDir)
-    return passInGame(id)
+    try {
+      return await passInGame(id)
+    } catch (error) {
+      if (!String(error).includes(MISSION_RUNNING)) throw error
+      running = true
+      return undefined
+    }
   }, true)
+  if (running) {
+    // A mission on screen can't be handed a result, but the story can jump past it to what comes next.
+    const next = missionAfter(nodeOf(id))
+    if (next) await goInGame(next.id)
+    else setNotice(t('{0} is the last mission: there is nothing after it to jump to.', mission.title), true)
+    return
+  }
   if (!answer) return
   if (answer.ok) await revealInGame(state.config, [nodeOf(id)]).catch(() => 0)
   setNotice(answer.ok ? t('{0} is passed. The game moves on and saves on its own.', mission.title) : t('The game did not pass it: {0}', answer.lines.at(-1) ?? ''), !answer.ok)
   await checkLink()
+}
+
+/** The first main mission after a story step, in the game's own order. */
+function missionAfter(node: string): StoryMission | undefined {
+  const at = steps.find(s => s.node === node)
+  if (!at) return undefined
+  const main = new Map(missions().filter(m => !m.optional).map(m => [nodeHex(m.id), m]))
+  for (const s of steps) if (s.order > at.order && main.has(s.node)) return main.get(s.node)
+  return undefined
+}
+
+async function saveNow(): Promise<void> {
+  if (!linkReady()) return
+  const answer = await change(() => saveInGame(), true)
+  if (!answer) return
+  setNotice(answer.ok ? t('The game is saving: wait for the save icon in the corner.') : t('The game did not save: {0}', answer.lines.at(-1) ?? ''), !answer.ok)
 }
 
 async function armNow(id: string): Promise<void> {
@@ -735,6 +781,8 @@ export async function runStoryPointAction(name: string, trigger?: HTMLElement): 
       story.link = link
       setNotice(t('The game link is ready. Start the game with Play and load a save.'))
     }
+  } else if (name === 'story-save-now') {
+    await saveNow()
   } else if (name === 'story-switch') {
     await switchNow()
   } else if (name === 'story-go-start') {
@@ -783,6 +831,11 @@ export async function runStoryPointAction(name: string, trigger?: HTMLElement): 
     })
     await refreshStoryPoints()
   } else if (name === 'point-skip-prologue') {
+    const first = chapterStart(2)
+    if (first && linkReady()) {
+      await goInGame(first.id)
+      return
+    }
     // A save the game itself wrote after the prologue starts there for real; one made from nothing only has the
     // story position, and the game plays the prologue again from it.
     const kept = afterPrologue()

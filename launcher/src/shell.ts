@@ -737,6 +737,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'story-live-pass':
     case 'story-live-arm':
     case 'story-switch':
+    case 'story-save-now':
     case 'story-go-start':
     case 'story-tool':
     case 'story-target':
