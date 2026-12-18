@@ -6,6 +6,22 @@ All notable changes to Moonshine are listed here. The format follows
 in the VODKA builds it is forked from, are kept in
 [docs/vodka-changelog.md](docs/vodka-changelog.md).
 
+## [2.1.0-beta.10] - 2026-12-18
+
+### Fixed
+
+- Switching character, moving to a mission's start, saving the game and the map entries after a move did nothing. ViceHook refuses game functions that come in through its pipe, because the pipe runs outside the game's scripts. Moonshine now hands those calls to ViceHook's console script, which runs inside the game, and reads the answers back from its log. Only ViceHook's own story commands still go over the pipe.
+
+### Changed
+
+- Go here in game now works the way ViceMenu's story page does. The game jumps to the main mission just before the one you picked, and then that mission is passed, as "Missions on offer: pass one" does. The game plays its own hand-off into your mission: its cutscene, the character and the place. If the mission before can't be passed because it starts by itself, the game jumps straight to your mission instead.
+
+### Experimental
+
+- Story moves in game (Go here, Pass, Skip prologue, Save now, Switch character, Go to start) are experimental. They run the game's own story code through ViceHook, on game build 1.0.2.1 only. Your saves are backed up before every move, as "Before a story move".
+- Which lead plays each mission comes from GTABase's mission pages, not from the game files.
+- Each game call now goes through a file that ViceHook checks twice a second, so a move takes a few seconds longer than the jump alone.
+
 ## [2.1.0-beta.9] - 2026-12-18
 
 ### Changed
