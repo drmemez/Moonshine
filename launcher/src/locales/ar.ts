@@ -2154,4 +2154,6 @@ export default {
   "Delete the settings profile {0}?": "حذف ملف الإعدادات {0}؟",
   "Only the saved profile goes. The settings you are using now stay as they are.": "يُحذف الملف المحفوظ فقط. تبقى الإعدادات التي تستخدمها الآن كما هي.",
   "Deleted {0}.": "تم حذف {0}.",
+  "Skip Intro and Loading Screen": "تخطي المقدمة وشاشة التحميل",
+  "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "عند الإيقاف تظهر مقاطع الشعارات وشاشة تحميل اللعبة. عند التشغيل تبدأ مباشرة من القائمة.",
 } satisfies Record<string, string>

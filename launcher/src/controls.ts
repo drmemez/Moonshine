@@ -265,8 +265,8 @@ export const launchFields: LaunchFieldMeta[] = [
   },
   {
     key: 'skipIntro',
-    label: 'Skip Intro Movies',
-    description: 'Skips the logo videos when the game starts.',
+    label: 'Skip Intro and Loading Screen',
+    description: "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.",
     control: 'toggle',
   },
   {

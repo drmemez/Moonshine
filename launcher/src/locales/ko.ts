@@ -2286,4 +2286,6 @@ export default {
   "Delete the settings profile {0}?": "설정 프로필 {0}을(를) 삭제할까요?",
   "Only the saved profile goes. The settings you are using now stay as they are.": "저장된 프로필만 삭제됩니다. 지금 쓰는 설정은 그대로 유지됩니다.",
   "Deleted {0}.": "{0}을(를) 삭제했습니다.",
+  "Skip Intro and Loading Screen": "인트로와 로딩 화면 건너뛰기",
+  "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "끄면 로고 영상과 게임 자체 로딩 화면이 나옵니다. 켜면 바로 메뉴에서 시작합니다.",
 } satisfies Record<string, string>

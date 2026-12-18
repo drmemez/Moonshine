@@ -123,7 +123,6 @@ fn default_play_command() {
             "--console",
             "series-s",
             "--",
-            "-skipToIIS",
         ],
         play(),
     );

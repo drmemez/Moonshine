@@ -2324,4 +2324,6 @@ export default {
   "Delete the settings profile {0}?": "Удалить профиль настроек {0}?",
   "Only the saved profile goes. The settings you are using now stay as they are.": "Удаляется только сохранённый профиль. Текущие настройки остаются как есть.",
   "Deleted {0}.": "{0} удалён.",
+  "Skip Intro and Loading Screen": "Пропускать заставки и экран загрузки",
+  "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "Выкл.: показываются заставки и собственный экран загрузки игры. Вкл.: игра сразу открывает меню.",
 } satisfies Record<string, string>

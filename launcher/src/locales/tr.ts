@@ -2154,4 +2154,6 @@ export default {
   "Delete the settings profile {0}?": "{0} ayar profili silinsin mi?",
   "Only the saved profile goes. The settings you are using now stay as they are.": "Yalnızca kayıtlı profil silinir. Şu an kullandığınız ayarlar olduğu gibi kalır.",
   "Deleted {0}.": "{0} silindi.",
+  "Skip Intro and Loading Screen": "Girişi ve yükleme ekranını atla",
+  "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "Kapalıyken logo videoları ve oyunun kendi yükleme ekranı gösterilir. Açıkken doğrudan menüden başlar.",
 } satisfies Record<string, string>

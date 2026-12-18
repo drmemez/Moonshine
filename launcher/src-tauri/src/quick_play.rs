@@ -238,7 +238,7 @@ mod tests {
     fn saved_play_migrates_only_after_admission_and_propagates_errors() {
         let dir = tempfile::tempdir().unwrap();
         let state = Launcher::new(dir.path().to_owned());
-        let mut config = Config::default();
+        let mut config = Config { loading_screen_shown: true, ..Config::default() };
         for skip in [false, true] {
             config.launch.skip_intro = skip;
             config.save(dir.path()).unwrap();

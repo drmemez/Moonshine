@@ -156,7 +156,7 @@ impl Default for LaunchOptions {
         Self {
             console: "series-s".into(),
             resolution: DEFAULT.into(),
-            skip_intro: true,
+            skip_intro: false,
             stream_budget: None,
             card_budget: None,
             kept_mips_mb: None,
@@ -304,6 +304,10 @@ pub struct Config {
     /// And for Moonlight, the default since the layouts arrived.
     #[serde(rename = "moonlightTheme")]
     pub moonlight_theme: bool,
+    /// Set once the game's own loading screen became the default, so a
+    /// later choice to skip it is kept.
+    #[serde(rename = "loadingScreenShown")]
+    pub loading_screen_shown: bool,
     /// Named sets of settings the player saved, put back in one click.
     #[serde(rename = "settingsProfiles")]
     pub settings_profiles: Vec<SettingsProfile>,
@@ -343,6 +347,7 @@ impl Default for Config {
             theme_migrated: false,
             moonshine_theme: false,
             moonlight_theme: false,
+            loading_screen_shown: false,
             settings_profiles: Vec::new(),
         }
     }
@@ -354,6 +359,7 @@ impl Config {
             theme_migrated: true,
             moonshine_theme: true,
             moonlight_theme: true,
+            loading_screen_shown: true,
             ..crate::platform::initial(base)
         }
     }
@@ -433,6 +439,12 @@ impl Config {
                         dirty = true;
                     }
                     config.moonlight_theme = true;
+                }
+                if !config.loading_screen_shown {
+                    // Kept in memory only: the next save writes both, so a
+                    // plain read still leaves the file as it was.
+                    config.launch.skip_intro = false;
+                    config.loading_screen_shown = true;
                 }
                 if !config.appearance.is_valid() {
                     config.appearance = Appearance::default();
@@ -982,6 +994,18 @@ mod tests {
             assert_ne!(loaded.theme.preset, "moonlight", "{kept}");
             assert!(loaded.moonlight_theme);
         }
+    }
+
+    #[test]
+    fn the_loading_screen_comes_back_once_and_a_later_skip_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("launcher-config.json");
+        fs::write(&file, r#"{"launch": {"skipIntro": true}}"#).unwrap();
+        let mut loaded = Config::load(dir.path()).unwrap();
+        assert!(!loaded.launch.skip_intro && loaded.loading_screen_shown);
+        loaded.launch.skip_intro = true;
+        loaded.save(dir.path()).unwrap();
+        assert!(Config::load(dir.path()).unwrap().launch.skip_intro);
     }
 
     #[test]

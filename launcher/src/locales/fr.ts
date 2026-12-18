@@ -2310,4 +2310,6 @@ export default {
   "Delete the settings profile {0}?": "Supprimer le profil de réglages {0} ?",
   "Only the saved profile goes. The settings you are using now stay as they are.": "Seul le profil enregistré est supprimé. Vos réglages actuels restent tels quels.",
   "Deleted {0}.": "{0} supprimé.",
+  "Skip Intro and Loading Screen": "Passer l'intro et l'écran de chargement",
+  "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "Désactivé affiche les vidéos de logos et l'écran de chargement du jeu. Activé démarre directement au menu.",
 } satisfies Record<string, string>

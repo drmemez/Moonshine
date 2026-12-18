@@ -76,6 +76,7 @@ fn empty_config_has_the_windows_wire_defaults() {
         "themeMigrated": false,
         "moonshineTheme": false,
         "moonlightTheme": false,
+        "loadingScreenShown": false,
         "settingsProfiles": [],
         "theme": {"preset": "moonlight", "colors": {}},
         "appearance": {"layout": "top", "density": "comfortable", "bannerArt": true, "openOn": "play"},
@@ -84,7 +85,7 @@ fn empty_config_has_the_windows_wire_defaults() {
             "bindings": "", "shaderReplace": "", "modsDir": ""
         },
         "launch": {
-            "console": "series-s", "resolution": "default", "skipIntro": true,
+            "console": "series-s", "resolution": "default", "skipIntro": false,
             "streamBudget": null, "cardBudget": null, "keptMipsMb": null,
             "ultimateEdition": false, "viceCityPack": false,
             "dlssPreset": "default", "dlssInt8": "off", "rt": "hardware", "mipBias": null, "anisotropy": 0,

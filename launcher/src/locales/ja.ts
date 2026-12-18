@@ -2233,4 +2233,6 @@ export default {
   "Delete the settings profile {0}?": "設定プロファイル {0} を削除しますか？",
   "Only the saved profile goes. The settings you are using now stay as they are.": "削除されるのは保存したプロファイルだけです。今使っている設定はそのままです。",
   "Deleted {0}.": "{0} を削除しました。",
+  "Skip Intro and Loading Screen": "イントロとロード画面をスキップ",
+  "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "オフではロゴ動画とゲーム本来のロード画面を表示します。オンではメニューから直接始まります。",
 } satisfies Record<string, string>

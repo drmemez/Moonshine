@@ -2310,4 +2310,6 @@ export default {
   "Delete the settings profile {0}?": "刪除設定設定檔 {0}？",
   "Only the saved profile goes. The settings you are using now stay as they are.": "只刪除儲存的設定檔。你現在使用的設定保持不變。",
   "Deleted {0}.": "已刪除 {0}。",
+  "Skip Intro and Loading Screen": "跳過開場與載入畫面",
+  "Off shows the logo videos and the game's own loading screen. On starts straight at the menu.": "關閉時顯示標誌影片和遊戲本身的載入畫面。開啟時直接從選單開始。",
 } satisfies Record<string, string>
