@@ -6,6 +6,24 @@ All notable changes to Moonshine are listed here. The format follows
 in the VODKA builds it is forked from, are kept in
 [docs/vodka-changelog.md](docs/vodka-changelog.md).
 
+## [2.1.0-beta.12] - 2026-12-18
+
+### Added
+
+- Moonshine's own panel at the top of the game shows what a story move is doing while it runs, from the backup and the jump to each step, the switch, the move to the start and the save. It's yellow while it works, green when it's done and red if it stopped, and stays up 12 seconds after. A backup being put back shows there too. It comes from Moonshine's runtime, so no other mod is needed.
+- The Story and missions page shows the same log under the timer while a move runs, then a green "Done" box (or a red one saying where it stopped) until the next move.
+
+### Fixed
+
+- Go here in game stopped after the jump, at about 7 seconds. The step-by-step move was never given the game folder, so it was refused before the first step.
+- Switching to the mission's character waits until the game says the other lead is ready, for up to 10 seconds, and switches the way the game's own switch does.
+
+### Experimental
+
+- Story moves in game (Go here, Pass, Skip prologue, Save now, Switch character, Go to start) are experimental. They run the game's own story code through ViceHook, on game build 1.0.2.1 only. Your saves are backed up before every move, as "Before a story move".
+- A step that is moved on for you doesn't play out: a text or call on the way is skipped, as a jump skips it.
+- The switch needs the other lead in the world. Right after a move the story usually brings them in. If not, the page says so.
+
 ## [2.1.0-beta.11] - 2026-12-18
 
 ### Fixed
