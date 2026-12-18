@@ -233,6 +233,34 @@ impl Story {
 
     /// The content name hash of a story step (joaat of the mission id), which the game's discovery and
     /// stats messages for a passed mission are keyed on.
+    /// The steps from `from` to `to` by the shortest chain of start links, each with the exit it leaves by toward the
+    /// next. `to` itself is not in it.
+    pub fn route(&self, from: u32, to: u32) -> Option<Vec<(u32, u32)>> {
+        let g = &self.graph;
+        let mut prev = HashMap::from([(from, from)]);
+        let mut queue = std::collections::VecDeque::from([from]);
+        while let Some(x) = queue.pop_front() {
+            if x == to {
+                break;
+            }
+            for &y in g.succs.get(&x).into_iter().flatten() {
+                if let std::collections::hash_map::Entry::Vacant(e) = prev.entry(y) {
+                    e.insert(x);
+                    queue.push_back(y);
+                }
+            }
+        }
+        prev.get(&to)?;
+        let mut path = vec![to];
+        while *path.last()? != from {
+            path.push(prev[path.last()?]);
+        }
+        path.reverse();
+        path.windows(2)
+            .map(|w| g.preds.get(&w[1])?.iter().find(|&&(s, _)| s == w[0]).map(|&(_, port)| (w[0], port)))
+            .collect()
+    }
+
     pub fn content_name(&self, node: u32) -> Option<u32> {
         self.graph.content.get(&node).map(|c| c.name).filter(|&n| n != 0)
     }

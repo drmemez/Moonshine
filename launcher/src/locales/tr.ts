@@ -2235,4 +2235,5 @@ export default {
   "Could not switch to {0}: {1}": "{0} karakterine geçilemedi: {1}",
   "You are {0}.": "Artık {0} sensin.",
   "Your saves from before the move are under Backups, as \"Before a story move\".": "Atlamadan önceki kayıtların Yedekler altında \"Hikâye taşımadan önce\" olarak duruyor.",
+  "The story stopped on the way to {0}: {1}": "Hikâye {0} yolunda durdu: {1}",
 } satisfies Record<string, string>

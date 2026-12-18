@@ -2405,4 +2405,5 @@ export default {
   "Could not switch to {0}: {1}": "Не удалось переключиться на {0}: {1}",
   "You are {0}.": "Вы играете за {0}.",
   "Your saves from before the move are under Backups, as \"Before a story move\".": "Сохранения до перехода лежат в разделе «Резервные копии» как «Перед переходом по сюжету».",
+  "The story stopped on the way to {0}: {1}": "Сюжет остановился на пути к {0}: {1}",
 } satisfies Record<string, string>

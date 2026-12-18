@@ -2391,4 +2391,5 @@ export default {
   "Could not switch to {0}: {1}": "無法切換到 {0}：{1}",
   "You are {0}.": "你現在是 {0}。",
   "Your saves from before the move are under Backups, as \"Before a story move\".": "移動前的存檔在「備份」中，名為「劇情移動前」。",
+  "The story stopped on the way to {0}: {1}": "劇情在前往 {0} 的途中停下了：{1}",
 } satisfies Record<string, string>

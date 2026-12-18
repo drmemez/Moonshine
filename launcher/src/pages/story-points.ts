@@ -1,6 +1,6 @@
 import { open } from '@tauri-apps/plugin-dialog'
 import {
-  armInGame, finishedInGame, jumpInGame, MISSION_RUNNING, saveInGame, setLeadInGame, type Lead, gameLinkStatus, goToStartInGame, installGameLink, passInGame, revealInGame, storySteps, storyTool, switchCharacterInGame, type GameLink, type StoryStep,
+  armInGame, finishedInGame, jumpInGame, MISSION_RUNNING, saveInGame, setLeadInGame, type Lead, gameLinkStatus, goToStartInGame, installGameLink, driveInGame, passInGame, revealInGame, storySteps, storyTool, switchCharacterInGame, type GameLink, type StoryStep,
   importStoryPoints, listStoryPoints, listStorySaves, newStorySave, readSaveStory, removeStoryPoint, setSaveStory, startProfileFromPoint,
   type StoryMission, type StoryPoint, type StorySave, type StoryTimeline, type StoryView,
 } from '../api/save-editor'
@@ -589,7 +589,7 @@ async function watchMove(): Promise<void> {
   let seen = ''
   let changed = Date.now()
   while (story?.jumping === move) {
-    await new Promise(r => setTimeout(r, 2000))
+    await new Promise(r => setTimeout(r, 3000))
     if (story?.jumping !== move) return
     let link: GameLink | undefined
     try { link = await gameLinkStatus(state.config) } catch { link = undefined }
@@ -600,20 +600,23 @@ async function watchMove(): Promise<void> {
     const gone = !!link && !link.connected
     const stuck = Date.now() - changed > quiet || Date.now() - move.since > limit
     if (there && move.then) {
-      // Landed on the mission before: pass it the way ViceMenu's "Missions on offer: pass one" does.
+      // Landed on the mission before: the game now runs every step from it to the target itself, the ones a jump
+      // skips (the lead switch, the schedules, the place). Steps that wait on the player are moved on for it.
       const next = move.then
       move.then = undefined
-      const passed = await passInGame(move.mission).then(a => a.ok, () => false)
       const from = move.mission
+      if (state.tab === 'Saves') views.renderPane()
+      try {
+        await driveInGame(from, next.id)
+      } catch (error) {
+        story.jumping = undefined
+        setNotice(t('The story stopped on the way to {0}: {1}', next.title, String(error)), true)
+        return
+      }
+      move.armed = [...move.armed, nodeOf(from)]
       move.mission = next.id
       move.title = next.title
       changed = Date.now()
-      if (!passed) {
-        // The mission before started by itself, or a mission is running: jump straight to the target instead.
-        await jumpInGame(next.id, true).catch(() => undefined)
-      } else {
-        move.armed = [...move.armed, nodeOf(from)]
-      }
       if (state.tab === 'Saves') views.renderPane()
       continue
     }

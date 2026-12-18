@@ -2235,4 +2235,5 @@ export default {
   "Could not switch to {0}: {1}": "تعذّر التبديل إلى {0}: {1}",
   "You are {0}.": "أنت الآن {0}.",
   "Your saves from before the move are under Backups, as \"Before a story move\".": "حفظك من قبل النقل موجود في النسخ الاحتياطية باسم \"قبل تحريك القصة\".",
+  "The story stopped on the way to {0}: {1}": "توقفت القصة في الطريق إلى {0}: {1}",
 } satisfies Record<string, string>

@@ -347,6 +347,58 @@ pub(crate) struct StoryStep {
     start: Option<[f32; 3]>,
 }
 
+/// How long a step on the way may wait by itself before its exit is taken for it: the game's own steps (a switch,
+/// a schedule, a join) finish within a few frames, and the ones still waiting after this are gates such as a drive,
+/// a text or the time of day.
+const PATIENCE: Duration = Duration::from_secs(4);
+const STEP_LIMIT: Duration = Duration::from_secs(40);
+
+/// Takes the story from `from` (active, just jumped to) to `to` through every step in between, so the game runs
+/// what a jump would skip: the lead switch, the schedules, the place. A step that keeps waiting gets its exit
+/// posted, as it does itself when it completes.
+#[tauri::command]
+pub(crate) async fn live_story_drive(config: Config, from: String, to: String) -> crate::Reply<Answer> {
+    read(move || {
+        let story = crate::story::load(&config.paths.game_dir)?;
+        let from = u32::from_str_radix(&node_of(&from)?, 16)?;
+        let to = u32::from_str_radix(&node_of(&to)?, 16)?;
+        let route = story.route(from, to).context("The game's story has no way from that mission to this one.")?;
+        drive(&route, to, active_now)
+    })
+    .await
+}
+
+fn active_now(node: u32) -> Result<bool> {
+    Ok(call(&format!("flow node {node:08X}"))?.ok)
+}
+
+fn drive(route: &[(u32, u32)], to: u32, active: impl Fn(u32) -> Result<bool>) -> Result<Answer> {
+    let mut lines = Vec::new();
+    for (i, &(node, port)) in route.iter().enumerate() {
+        let next = route.get(i + 1).map_or(to, |r| r.0);
+        let since = std::time::Instant::now();
+        let mut posted = false;
+        while !active(next)? {
+            let waited = since.elapsed();
+            if !posted && active(node)? && (i == 0 || waited >= PATIENCE) {
+                // The mission left behind is passed as a mission end passes it, when it takes one.
+                let passed = i == 0 && call(&format!("flow pass {node:08X} 0"))?.ok;
+                if !passed {
+                    let answer = call(&format!("flow post {node:08X} 0x{port:08X}"))?;
+                    if paused(&answer.lines) {
+                        bail!(MISSION_RUNNING);
+                    }
+                }
+                lines.push(format!("{node:08X} {}", if passed { "passed" } else { "moved on" }));
+                posted = true;
+            }
+            ensure!(waited < STEP_LIMIT, "The story stopped at step {node:08X} and did not go on.");
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    }
+    Ok(Answer { ok: true, lines })
+}
+
 /// Every story step in story order, the list the in-game tools work from.
 #[tauri::command]
 pub(crate) fn live_story_list() -> Vec<StoryStep> {
@@ -520,7 +572,7 @@ fn status_now(config: &Config) -> LinkStatus {
     if !s.installed || !s.link_on {
         return s;
     }
-    match call("flow active 400") {
+    match call("flow active 3000") {
         Ok(a) => {
             s.connected = true;
             s.story_ready = a.ok;
@@ -642,6 +694,13 @@ mod tests {
         assert!(pipe_on(&flipped));
         assert!(flipped.contains("other = 2") && flipped.contains("menu = 1"));
         assert_eq!(flipped.matches("on = ").count(), 1);
+    }
+
+    #[test]
+    fn a_drive_that_the_game_runs_by_itself_takes_no_step_for_it() {
+        let answer = drive(&[(0xA, 1), (0xB, 2)], 0xC, |_| Ok(true)).unwrap();
+        assert!(answer.ok);
+        assert!(answer.lines.is_empty());
     }
 
     #[test]

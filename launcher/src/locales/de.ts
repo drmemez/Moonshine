@@ -2235,4 +2235,5 @@ export default {
   "Could not switch to {0}: {1}": "Wechsel zu {0} nicht möglich: {1}",
   "You are {0}.": "Du bist {0}.",
   "Your saves from before the move are under Backups, as \"Before a story move\".": "Deine Spielstände von vor dem Sprung liegen unter Sicherungen, als „Vor einem Story-Sprung“.",
+  "The story stopped on the way to {0}: {1}": "Die Story ist auf dem Weg zu {0} stehen geblieben: {1}",
 } satisfies Record<string, string>

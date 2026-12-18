@@ -2367,4 +2367,5 @@ export default {
   "Could not switch to {0}: {1}": "{0}(으)로 전환하지 못했습니다: {1}",
   "You are {0}.": "이제 {0}입니다.",
   "Your saves from before the move are under Backups, as \"Before a story move\".": "이동 전 세이브는 백업에 \"스토리 이동 전\"으로 남아 있습니다.",
+  "The story stopped on the way to {0}: {1}": "{0}(으)로 가는 도중 스토리가 멈췄습니다: {1}",
 } satisfies Record<string, string>

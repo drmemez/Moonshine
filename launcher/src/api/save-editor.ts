@@ -250,6 +250,10 @@ export const goToStartInGame = (title: string) => invoke<GameAnswer>('live_go_to
 export type Lead = 'jason' | 'lucia'
 
 /** Makes this lead the player, switching only when the other one is playing. */
+/** Runs the story through every step from a mission just jumped to up to the next one. */
+export const driveInGame = (from: string, to: string) =>
+  invoke<GameAnswer>('live_story_drive', { from, to })
+
 export const setLeadInGame = (lead: Lead) => invoke<GameAnswer>('live_set_lead', { lead })
 
 export const storySteps = () => invoke<StoryStep[]>('live_story_list')

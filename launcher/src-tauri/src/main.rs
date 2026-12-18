@@ -861,6 +861,7 @@ fn main() {
             save_import::live::live_story_jump,
             save_import::live::live_save_now,
             save_import::live::live_set_lead,
+            save_import::live::live_story_drive,
             save_import::editor::commands::read_save_story,
             save_import::editor::commands::set_save_story,
             save_import::editor::commands::new_story_save,
