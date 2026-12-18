@@ -797,7 +797,7 @@ pub fn alert_lines(cause: Cause) -> [String; 3] {
             MEMORY_FIX,
         ),
         Cause::Shaders { left } => (
-            format!("COMPILING SHADERS ({left} left) - brief stutters or pop-in until done"),
+            format!("PREPARING PIPELINES ({left} left) - brief stutters or pop-in possible"),
             "Tip: Clears automatically; prepare shaders in Moonshine to avoid this",
         ),
     };

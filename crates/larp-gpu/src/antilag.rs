@@ -102,7 +102,7 @@ static REFUSED: AtomicU64 = AtomicU64::new(0);
 
 fn load() -> Result<Api, String> {
     let host = crate::host::host().ok_or("no host device")?;
-    if !larp_shader::emit::host_is_amd() {
+    if crate::vendor::policy().vendor != crate::vendor::Vendor::Amd {
         return Err("it needs an AMD Radeon card".into());
     }
     use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};

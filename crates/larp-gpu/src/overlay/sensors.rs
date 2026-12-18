@@ -83,7 +83,7 @@ enum Sensor {
 
 impl Sensor {
     fn open() -> Option<Self> {
-        if larp_shader::emit::host_nvidia()
+        if crate::vendor::policy().vendor == crate::vendor::Vendor::Nvidia
             && let Some(nvml) = nvml::Nvml::open()
         {
             return Some(Self::Nvml(nvml));

@@ -27,6 +27,7 @@ in the VODKA builds it is forked from, are kept in
 
 ### Notes
 
+- The first launch after this update prepares shaders again, as it does after any VODKA update that changes the translator. Shaders already prepared are moved into the new per-card folder and kept.
 - Going here in game only moves forward; earlier missions go through This save or A new save. Whether the game also switches to the chapter's character and reveals that chapter's part of the map on the way has not been seen in game yet.
 
 ### From VODKA 0.7.7
