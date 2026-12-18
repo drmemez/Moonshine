@@ -20,6 +20,7 @@ pub mod advisor;
 mod font;
 pub mod perf;
 mod sensors;
+pub(crate) mod status;
 
 use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
