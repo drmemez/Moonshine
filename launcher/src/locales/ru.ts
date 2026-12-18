@@ -2336,4 +2336,7 @@ export default {
   "Save support file": "Сохранить файл для поддержки",
   "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "Один zip с диагностикой и журналами, чтобы отправить при обращении за помощью. Личные пути и имя пользователя удаляются.",
   "Saved {0} in the logs folder": "{0} сохранён в папке журналов",
+  "A profile has 15 save slots, the same ones the game shows under Load Game. Filled slots are listed below with their story progress.": "В профиле 15 ячеек сохранения — тех же, что игра показывает в «Загрузить игру». Занятые ячейки перечислены ниже с прогрессом сюжета.",
+  "Save slots in this profile": "Ячейки сохранения в этом профиле",
+  "How it works: pick a section on the left and change what you want. Changes wait in the bar at the bottom until you press Apply to save, which backs up the save first. Then load this save from the game’s Load Game menu.": "Как это работает: выберите раздел слева и измените что нужно. Изменения ждут на панели внизу, пока вы не нажмёте «Применить к сохранению» — перед этим делается резервная копия. Затем загрузите это сохранение через «Загрузить игру».",
 } satisfies Record<string, string>

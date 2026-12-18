@@ -2166,4 +2166,7 @@ export default {
   "Save support file": "Destek dosyasını kaydet",
   "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "Yardım isterken gönderilecek, tanılama ve günlükleri içeren tek bir zip. Kişisel yollar ve kullanıcı adın kaldırılır.",
   "Saved {0} in the logs folder": "{0} günlük klasörüne kaydedildi",
+  "A profile has 15 save slots, the same ones the game shows under Load Game. Filled slots are listed below with their story progress.": "Bir profilde, oyunun Oyun Yükle ekranında gösterdiği 15 kayıt yuvası vardır. Dolu yuvalar hikâye ilerlemesiyle birlikte aşağıda listelenir.",
+  "Save slots in this profile": "Bu profildeki kayıt yuvaları",
+  "How it works: pick a section on the left and change what you want. Changes wait in the bar at the bottom until you press Apply to save, which backs up the save first. Then load this save from the game’s Load Game menu.": "Nasıl çalışır: soldan bir bölüm seç ve istediğini değiştir. Değişiklikler, Kayda uygula'ya basana kadar alttaki çubukta bekler; uygulamadan önce kayıt yedeklenir. Sonra bu kaydı oyunun Oyun Yükle menüsünden yükle.",
 } satisfies Record<string, string>

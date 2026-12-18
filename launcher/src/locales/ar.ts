@@ -2166,4 +2166,7 @@ export default {
   "Save support file": "حفظ ملف الدعم",
   "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "ملف zip واحد يضم التشخيص والسجلات لإرساله عند طلب المساعدة. تُزال المسارات الشخصية واسم المستخدم.",
   "Saved {0} in the logs folder": "تم حفظ {0} في مجلد السجلات",
+  "A profile has 15 save slots, the same ones the game shows under Load Game. Filled slots are listed below with their story progress.": "لكل ملف تعريف 15 خانة حفظ، وهي نفسها التي تعرضها اللعبة في تحميل اللعبة. الخانات الممتلئة مدرجة أدناه مع تقدم القصة.",
+  "Save slots in this profile": "خانات الحفظ في ملف التعريف هذا",
+  "How it works: pick a section on the left and change what you want. Changes wait in the bar at the bottom until you press Apply to save, which backs up the save first. Then load this save from the game’s Load Game menu.": "طريقة العمل: اختر قسمًا من اليسار وغيّر ما تريد. تنتظر التغييرات في الشريط السفلي حتى تضغط تطبيق على الحفظ، والذي ينسخ الحفظ احتياطيًا أولًا. ثم حمّل هذا الحفظ من قائمة تحميل اللعبة.",
 } satisfies Record<string, string>

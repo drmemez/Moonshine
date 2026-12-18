@@ -2322,4 +2322,7 @@ export default {
   "Save support file": "儲存支援檔案",
   "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "一個包含診斷資訊與記錄的 zip，求助時傳送。個人路徑與使用者名稱會被移除。",
   "Saved {0} in the logs folder": "已將 {0} 儲存到記錄資料夾",
+  "A profile has 15 save slots, the same ones the game shows under Load Game. Filled slots are listed below with their story progress.": "每個設定檔有 15 個存檔位，與遊戲「讀取遊戲」中顯示的相同。已使用的存檔位及其劇情進度列在下方。",
+  "Save slots in this profile": "此設定檔中的存檔位",
+  "How it works: pick a section on the left and change what you want. Changes wait in the bar at the bottom until you press Apply to save, which backs up the save first. Then load this save from the game’s Load Game menu.": "使用方法：在左側選擇一個分類，修改你想改的內容。變更會在底部列中等待，直到你點擊「套用到存檔」，套用前會先備份存檔。然後在遊戲的「讀取遊戲」選單中讀取這個存檔。",
 } satisfies Record<string, string>

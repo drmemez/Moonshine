@@ -2245,4 +2245,7 @@ export default {
   "Save support file": "サポートファイルを保存",
   "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "助けを求めるときに送る、診断とログをまとめた zip です。個人のパスとユーザー名は取り除かれます。",
   "Saved {0} in the logs folder": "{0} をログフォルダーに保存しました",
+  "A profile has 15 save slots, the same ones the game shows under Load Game. Filled slots are listed below with their story progress.": "プロファイルには 15 個のセーブスロットがあり、ゲームの「ロード」に表示されるものと同じです。使用中のスロットはストーリー進行度とともに下に表示されます。",
+  "Save slots in this profile": "このプロファイルのセーブスロット",
+  "How it works: pick a section on the left and change what you want. Changes wait in the bar at the bottom until you press Apply to save, which backs up the save first. Then load this save from the game’s Load Game menu.": "使い方: 左のセクションを選び、変えたいところを変更します。変更は「セーブに適用」を押すまで下のバーで待機し、適用前にセーブがバックアップされます。その後、ゲームの「ロード」からこのセーブを読み込みます。",
 } satisfies Record<string, string>

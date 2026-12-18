@@ -15,6 +15,7 @@ import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
 import { freshRows, pickAll, pickRow, renderRows, stepsFor, type RowCategory, type RowsState } from './save-editor-rows'
+import { openedProfile } from './save-profiles'
 import { pickStorySave, refreshStoryPoints, slotName } from './story-points'
 import { saveDate } from './saves/confirm'
 import { group, openGroup } from './saves/group'
@@ -283,6 +284,23 @@ function storyCard(save: StorySave, ed: EditorState, disabled: string): string {
   </article>`
 }
 
+/** Every slot of the open profile, so it is plain which ones hold a save. */
+function slotMap(ed: EditorState): string {
+  const bySlot = new Map((ed.saves ?? []).map(s => [s.slot, s]))
+  const cells = Array.from({ length: 15 }, (_, i) => {
+    const save = bySlot.get(`SARC${String(i).padStart(4, '0')}`)
+    const name = t('Slot {0}', i + 1)
+    if (!save) return `<li class="se-slotmap-cell" title="${esc(`${name}: ${t('Empty')}`)}"><b>${i + 1}</b><small>${tx('Empty')}</small></li>`
+    const title = save.title.replace(/^\(Autosave\)\s*/, '')
+    return `<li class="se-slotmap-cell filled${save.autosave ? ' auto' : ''}" title="${esc(`${name}: ${title} · ${storyPercent(save.percent)}`)}">
+      <b>${i + 1}</b><small>${save.autosave ? tx('Autosave') : esc(storyPercent(save.percent))}</small></li>`
+  }).join('')
+  return `<div class="se-slotmap-wrap">
+    <p class="runtime-detail">${tx('A profile has 15 save slots, the same ones the game shows under Load Game. Filled slots are listed below with their story progress.')}</p>
+    <ol class="se-slotmap" aria-label="${tx('Save slots in this profile')}">${cells}</ol>
+  </div>`
+}
+
 /** Slot counts, the story picker and kept saves all follow the saves folder. */
 async function afterSlotChange(): Promise<void> {
   state.saveOverview = undefined
@@ -327,7 +345,7 @@ export function renderStorySavesSection(): string {
     ${ed.savesError ? `<p class="se-note warn">${esc(backendText(ed.savesError))}</p>`
       : !ed.saves ? `<p class="save-empty">${tx('Looking for story saves…')}</p>`
       : !ed.saves.length ? `<p class="save-empty">${tx('No story saves yet. Play until the game saves, then come back.')}</p>`
-      : `<div class="se-save-grid">${list.map(save => storyCard(save, ed, ed.status?.keyReady ? disabled : ' disabled')).join('')}</div>`}
+      : `${slotMap(ed)}<div class="se-save-grid">${list.map(save => storyCard(save, ed, ed.status?.keyReady ? disabled : ' disabled')).join('')}</div>`}
     ${ed.status?.keyReady ? `<p class="se-credit">${tx('The save key is stored in your data folder.')} <button type="button" class="link-btn danger" data-se="forget-key"${disabled}>${tx('Remove the save key')}</button></p>` : ''}
   </div>`, { headingId: 'story-saves-heading', tag: ed.saves?.length ? String(ed.saves.length) : undefined })
 }
@@ -876,10 +894,11 @@ export function renderSaveEditor(): string {
       <button type="button" class="btn sm ghost" data-se="close" id="se-back">${icons.revert}<span>${tx('All saves')}</span></button>
       <div class="se-head-title">
         <h2 id="se-heading" tabindex="-1"><bdi>${esc((save?.title ?? '').replace(/^\(Autosave\)\s*/, ''))}</bdi></h2>
-        <p class="runtime-detail">${save ? `${esc(slotName(save))} · ${esc(saveDate(save.savedAt))} · ${tx('Story progress {0}', storyPercent(save.percent))}` : ''}</p>
+        <p class="runtime-detail">${save ? `${openedProfile() ? `${esc(openedProfile()!.name)} · ` : ''}${esc(slotName(save))} · ${esc(saveDate(save.savedAt))} · ${tx('Story progress {0}', storyPercent(save.percent))}` : ''}</p>
       </div>
       ${ed.busy ? `<span class="runtime-detail" role="status">${esc(ed.busy)}</span>` : ''}
     </header>
+    <p class="se-howto">${tx('How it works: pick a section on the left and change what you want. Changes wait in the bar at the bottom until you press Apply to save, which backs up the save first. Then load this save from the game’s Load Game menu.')}</p>
     <div class="se-body">
       <nav class="se-nav" role="tablist" aria-label="${tx('Save editor sections')}">${nav}</nav>
       <section class="se-panel" role="tabpanel" aria-labelledby="se-tab-${ed.section}">${body}</section>

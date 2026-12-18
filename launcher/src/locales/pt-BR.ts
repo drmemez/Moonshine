@@ -2166,4 +2166,7 @@ export default {
   "Save support file": "Salvar arquivo de suporte",
   "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "Um zip com diagnóstico e logs para enviar ao pedir ajuda. Caminhos pessoais e seu nome de usuário são removidos.",
   "Saved {0} in the logs folder": "{0} salvo na pasta de logs",
+  "A profile has 15 save slots, the same ones the game shows under Load Game. Filled slots are listed below with their story progress.": "Um perfil tem 15 espaços de salvamento, os mesmos que o jogo mostra em Carregar jogo. Os ocupados aparecem abaixo com o progresso na história.",
+  "Save slots in this profile": "Espaços de salvamento deste perfil",
+  "How it works: pick a section on the left and change what you want. Changes wait in the bar at the bottom until you press Apply to save, which backs up the save first. Then load this save from the game’s Load Game menu.": "Como funciona: escolha uma seção à esquerda e mude o que quiser. As mudanças esperam na barra de baixo até você apertar Aplicar ao save, que faz um backup antes. Depois carregue este save em Carregar jogo.",
 } satisfies Record<string, string>

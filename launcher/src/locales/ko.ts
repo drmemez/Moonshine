@@ -2298,4 +2298,7 @@ export default {
   "Save support file": "지원 파일 저장",
   "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "도움을 요청할 때 보낼 진단 정보와 로그를 담은 zip 파일입니다. 개인 경로와 사용자 이름은 제거됩니다.",
   "Saved {0} in the logs folder": "{0}을(를) 로그 폴더에 저장했습니다",
+  "A profile has 15 save slots, the same ones the game shows under Load Game. Filled slots are listed below with their story progress.": "프로필에는 게임의 불러오기 화면과 같은 15개의 저장 슬롯이 있습니다. 사용 중인 슬롯은 스토리 진행도와 함께 아래에 표시됩니다.",
+  "Save slots in this profile": "이 프로필의 저장 슬롯",
+  "How it works: pick a section on the left and change what you want. Changes wait in the bar at the bottom until you press Apply to save, which backs up the save first. Then load this save from the game’s Load Game menu.": "사용 방법: 왼쪽에서 항목을 고르고 원하는 것을 바꾸세요. 변경 사항은 '저장 파일에 적용'을 누를 때까지 아래 막대에서 대기하며, 적용 전에 저장 파일을 백업합니다. 그다음 게임의 불러오기 메뉴에서 이 저장 파일을 불러오세요.",
 } satisfies Record<string, string>

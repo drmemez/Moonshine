@@ -2166,4 +2166,7 @@ export default {
   "Save support file": "Guardar archivo de soporte",
   "One zip with diagnostics and logs to send when asking for help. Personal paths and your user name are removed.": "Un zip con diagnóstico y registros para enviar al pedir ayuda. Se quitan las rutas personales y tu nombre de usuario.",
   "Saved {0} in the logs folder": "{0} guardado en la carpeta de registros",
+  "A profile has 15 save slots, the same ones the game shows under Load Game. Filled slots are listed below with their story progress.": "Un perfil tiene 15 ranuras de guardado, las mismas que el juego muestra en Cargar partida. Las ocupadas aparecen abajo con su progreso en la historia.",
+  "Save slots in this profile": "Ranuras de guardado de este perfil",
+  "How it works: pick a section on the left and change what you want. Changes wait in the bar at the bottom until you press Apply to save, which backs up the save first. Then load this save from the game’s Load Game menu.": "Cómo funciona: elige una sección a la izquierda y cambia lo que quieras. Los cambios esperan en la barra inferior hasta que pulses Aplicar al guardado, que antes hace una copia de seguridad. Luego carga este guardado desde Cargar partida en el juego.",
 } satisfies Record<string, string>
