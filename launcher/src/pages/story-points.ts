@@ -780,10 +780,12 @@ export async function runStoryPointAction(name: string, trigger?: HTMLElement): 
     })
     await refreshStoryPoints()
   } else if (name === 'point-skip-prologue') {
-    const start = storyReady() ? chapterStart(1) : undefined
-    const kept = start ? undefined : afterPrologue()
-    if (start) await newSaveAt(start, t('New game, no prologue'))
-    else if (kept) await runStoryPointAction('point-start', Object.assign(document.createElement('button'), { dataset: { point: kept.id } }))
+    // A save the game itself wrote after the prologue starts there for real; one made from nothing only has the
+    // story position, and the game plays the prologue again from it.
+    const kept = afterPrologue()
+    const start = kept || !storyReady() ? undefined : chapterStart(1)
+    if (kept) await runStoryPointAction('point-start', Object.assign(document.createElement('button'), { dataset: { point: kept.id } }))
+    else if (start) await newSaveAt(start, t('New game, no prologue'))
   } else if (name === 'point-start' && point) {
     const answer = await askProfileName(t('New profile from {0}', bareTitle(point.title)), bareTitle(point.title), t('Create'), false)
     if (!answer) return
