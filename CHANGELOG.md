@@ -6,6 +6,17 @@ All notable changes to Moonshine are listed here. The format follows
 in the VODKA builds it is forked from, are kept in
 [docs/vodka-changelog.md](docs/vodka-changelog.md).
 
+## [2.1.0-beta.13] - 2026-12-18
+
+### Fixed
+
+- Go here in game stopped at step 3 of 12 on the way to Breakfast Run. That step is a join: it comes on only once all 9 of its branches have finished, and the move followed just one of them. A move now takes in every step that leads into the mission after the jump (69 for Breakfast Run). The game runs the ones it can by itself; each one still waiting after 4 seconds is moved on through its exits into the mission. The move stops only when nothing has changed for 40 seconds, and names the steps it waits on.
+
+### Experimental
+
+- Story moves in game (Go here, Pass, Skip prologue, Save now, Switch character, Go to start) are experimental. They run the game's own story code through ViceHook, on game build 1.0.2.1 only. Your saves are backed up before every move, as "Before a story move".
+- A step that is moved on for you doesn't play out: a text, a call or a side mission on the way is skipped, as a jump skips it.
+
 ## [2.1.0-beta.12] - 2026-12-18
 
 ### Added
