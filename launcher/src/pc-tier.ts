@@ -48,6 +48,17 @@ export function gpuTier(hw: Hardware | undefined): number {
   return Math.max(0, Math.min(3, tier))
 }
 
+// The card's memory, apart from its speed. A 4 GB card holds the Series S
+// data only with coarser streamed textures and fewer rendered pixels; a
+// 6 GB card with one level off the textures; an 8 GB card fits the Series S
+// data whole but not the Series X data with full textures.
+export type MemoryClass = 'tiny' | 'small' | 'mid' | 'large'
+export function memoryClass(hw: Hardware | undefined): MemoryClass {
+  const memory = gib(hw)
+  if (!memory) return 'large'
+  return memory < 5.5 ? 'tiny' : memory < 7.5 ? 'small' : memory < 9.5 ? 'mid' : 'large'
+}
+
 // The city is bound by the threads translating the console's GPU work, so
 // thread count sets how high a cap is worth asking for.
 export function cpuTier(hw: Hardware | undefined): number {

@@ -8,7 +8,7 @@ import { vendor } from '../src/runtimePlan.ts'
 
 // Evaluate the real launcher handlers without booting Tauri (same pattern as rollback.test.mjs).
 const names = [
-  'saveTitleSetting', 'formatChoiceLabel', 'settingValue', 'frameGenerationOptions', 'isNvidiaGpu', 'isIntelGpu', 'neuralRenderingGpu',
+  'saveTitleSetting', 'formatChoiceLabel', 'settingValue', 'frameGenerationOptions', 'isNvidiaGpu', 'hasDlss', 'isIntelGpu', 'neuralRenderingGpu',
   'generatorSelect', 'detectHardware', 'compactGpuName', 'getFieldDimState', 'presetOverrides', 'renderQuickGraphicsInner', 'renderTitleSettingRow', 'refreshSettings',
   'formatSliderReadout',
 ]
@@ -63,7 +63,7 @@ function detecting(tab, saved) {
     percentageKeys: new Set(), displayChoice: app.settingValue, renderResolutionSelectHtml: () => '', renderUpscalerModeSelectHtml: () => '',
     renderPresetRow: () => ({ hint: '', control: '' }), renderTuningRow: () => ({ hint: '', control: '' }), renderOptimizerRow: () => ({ hint: '', control: '' }), renderResolutionRow: () => ({ hint: '', control: '' }),
     renderedAt: () => '', shortUpscalers: options => options, reviewLastSession() {},
-    runtimeNote: () => '', renderFitHint: () => '', renderModeCards: () => '', renderHardwarePanel: () => '',
+    runtimeNote: () => '', renderFitHint: () => '', renderModeCards: () => '', renderSettingsProfiles: () => '', renderHardwarePanel: () => '',
   })
   if (tab === 'Play') app.updateQuickGraphics()
   else app.drawSettingsTabContent()

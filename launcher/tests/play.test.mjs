@@ -13,7 +13,7 @@ const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGr
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',
   'requestPlayAfterFocus', 'renderFactsBarInner', 'applyTuning', 'pcTunings', 'currentTuning', 'tuningFor', 'screenCap', 'gpuTier', 'cpuTier', 'byName', 'gib',
-  'goalSettings', 'goalLaunch', 'presetUpscaler', 'upscalerName', 'matchesPicturePreset', 'displayResolution', 'recommendedGoal', 'applyAutoSetup', 'pickedTuning', 'renderTuningRow',
+  'goalSettings', 'goalLaunch', 'presetUpscaler', 'memoryFit', 'memoryClass', 'upscalerName', 'matchesPicturePreset', 'displayResolution', 'recommendedGoal', 'applyAutoSetup', 'pickedTuning', 'renderTuningRow',
   'playSummary', 'profileText', 'targetText', 'upscalerText', 'frameGenerationText', 'displayChoice', 'defaultUpscalerMode']
 const variables = ['TITLE_CASE', 'profiles', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart',
   'goalLabels', 'goals', 'goalProfiles', 'goalCaps', 'gpuCaps', 'lowCaps', 'capChoices', 'nvidiaTiers', 'amdTiers', 'intelTiers', 'tuningKey', 'tunedKeys']
@@ -23,7 +23,7 @@ const parts = statements.filter(node =>
 assert.equal(parts.length, names.length + variables.length)
 const script = launcherScript(parts.map(node => node.getText().replace(/^export /, '')).join('\n'))
 
-function fixture(nvidia = true, intel = false) {
+function fixture(nvidia = true, intel = false, dlss = nvidia) {
   const elements = {}
   const writes = []
   const state = {
@@ -32,7 +32,7 @@ function fixture(nvidia = true, intel = false) {
     config: { launch: { console: 'series-s', resolution: '1920x1080' }, paths: { cacheDir: 'cache' } },
     shaderStats: new ShaderStats(), telemetry: { startedAt: 1000 }, Date: { now: () => 11000 },
     setupChecks: [], selectedRuntimes: () => ({ pending: [], recommended: [] }),
-    isNvidiaGpu: () => nvidia, isIntelGpu: () => intel, optimizerActive: () => false, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},
+    isNvidiaGpu: () => nvidia, hasDlss: () => dlss, isIntelGpu: () => intel, optimizerActive: () => false, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},
     el: id => elements[id], icons: { play: 'play', stop: 'stop' }, esc: String, tx: String,
     t: (key, ...values) => key.replace(/\{(\d+)\}/g, (_, index) => values[index]),
     pathsReady: () => true, profileChosen: () => true, getLanguage: () => 'en', formatDuration: ms => String(ms), formatBytes: bytes => (bytes / 2 ** 30).toFixed(1) + ' GiB',
@@ -500,4 +500,38 @@ test('the PortWatch Lab preset sets 1440p upscaled to a 4K output, no frame gene
   const { settings } = pinned.labPreset(true)
   assert.equal('frame_generation' in settings, false)
   assert.equal('frame_rate' in settings, false)
+})
+
+test('small cards get presets that fit their memory, and GTX cards get FSR instead of DLSS', () => {
+  const s = fixture()
+  s.definitions = new Map()
+  const at = (gb, gpu = 'NVIDIA GeForce RTX 3050') => {
+    s.hardware = { vramBytes: gb * 2 ** 30, gpu }
+    return Object.fromEntries(s.graphicsPresets().map(p => [p.id, p]))
+  }
+  let p = at(4)
+  for (const id of ['low', 'medium', 'high', 'ultra']) {
+    assert.equal(p[id].launch.console, 'series-s', id)
+    assert.equal(p[id].settings.texture_detail, '2 levels down', id)
+    assert.equal(p[id].settings.upscaler_mode, 'performance', id)
+    assert.equal(p[id].settings.draw_scale, '70%', id)
+  }
+  p = at(6)
+  assert.equal(p.ultra.launch.console, 'series-s')
+  assert.equal(p.ultra.settings.texture_detail, '1 level down')
+  assert.equal(p.ultra.settings.upscaler_mode, 'balanced')
+  assert.equal(p.low.settings.upscaler_mode, 'performance')
+  p = at(8)
+  assert.equal(p.medium.settings.texture_detail, 'full')
+  assert.equal(p.high.launch.console, 'series-x')
+  assert.equal(p.high.settings.texture_detail, '1 level down')
+  assert.equal(p.ultra.settings.upscaler_mode, 'quality')
+  p = at(16)
+  assert.equal(p.ultra.settings.texture_detail, 'full')
+  assert.equal(p.ultra.settings.upscaler_mode, 'native')
+  const gtx = fixture(true, false, false)
+  gtx.definitions = new Map()
+  gtx.hardware = { vramBytes: 4 * 2 ** 30, gpu: 'NVIDIA GeForce GTX 1050 Ti' }
+  for (const preset of gtx.graphicsPresets()) assert.equal(preset.settings.upscaler, 'fsr', preset.id)
+  assert.equal(gtx.labPreset(true).settings.upscaler, 'fsr')
 })

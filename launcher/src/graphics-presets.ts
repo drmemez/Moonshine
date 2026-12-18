@@ -1,8 +1,8 @@
 import { advancedEngineFields, graphicsTabFields, performanceTabFields, postfxFields, upscalingTabFields, worldFields } from './controls'
 import { t } from './i18n'
-import { goals, tuningFor, type Goal } from './pc-tier'
+import { goals, memoryClass, tuningFor, type Goal } from './pc-tier'
 import { flushSettingWrites, saveConfig } from './persistence'
-import { displayResolution, formatChoiceLabel, isIntelGpu, isNvidiaGpu, settingValue } from './render'
+import { displayResolution, formatChoiceLabel, hasDlss, isIntelGpu, isNvidiaGpu, settingValue } from './render'
 import { state } from './state'
 import { type LaunchOptions, type Values } from './types'
 import { views } from './views'
@@ -28,9 +28,33 @@ function presetOverrides(): [string, string][] {
     .flatMap(key => pins[key] ? [[key, pins[key]]] : [])
 }
 
-// Arc cards run XeSS on their own matrix units, ahead of FSR there.
+// Arc cards run XeSS on their own matrix units, ahead of FSR there. GTX
+// cards are NVIDIA but have no DLSS, so they get FSR.
 function presetUpscaler(nvidia: boolean): string {
-  return nvidia ? 'dlss' : isIntelGpu() ? 'xess' : 'fsr'
+  return nvidia && hasDlss() ? 'dlss' : isIntelGpu() ? 'xess' : 'fsr'
+}
+
+type Profile = typeof profiles[number]
+
+// What the card's memory changes in a preset (pc-tier memoryClass): the
+// console data, texture detail, rendered pixels and, on a 4 GB card, how
+// much of the world is drawn and peopled.
+function memoryFit(profile: Profile): { console: string; settings: Values } {
+  const highMode = profile.mode === 'quality' || profile.mode === 'native'
+  switch (memoryClass(state.hardware)) {
+    case 'tiny':
+      return { console: 'series-s', settings: {
+        texture_detail: '2 levels down', upscaler_mode: 'performance', draw_scale: '70%', crowd_density: '50%', traffic_density: '50%',
+      } }
+    case 'small':
+      return { console: 'series-s', settings: { texture_detail: '1 level down', ...(highMode ? { upscaler_mode: 'balanced' } : {}) } }
+    case 'mid':
+      return profile.console === 'series-x'
+        ? { console: profile.console, settings: { texture_detail: '1 level down', ...(profile.mode === 'native' ? { upscaler_mode: 'quality' } : {}) } }
+        : { console: profile.console, settings: {} }
+    default:
+      return { console: profile.console, settings: {} }
+  }
 }
 
 // Native frames in every preset, the Settings shortcut included (D1):
@@ -52,14 +76,21 @@ function upscalingPreset(nvidia: boolean, mode: string): GraphicsPreset {
 
 function graphicsPresets() {
   const nvidia = isNvidiaGpu()
-  return profiles.map(profile => {
+  return profiles.map(base => {
+    const fit = memoryFit(base)
+    const profile = {
+      ...base, console: fit.console,
+      mode: fit.settings.upscaler_mode ?? base.mode, texture: fit.settings.texture_detail ?? base.texture,
+      draw: fit.settings.draw_scale ?? base.draw, density: fit.settings.crowd_density ?? base.density,
+    }
     const { launch, settings } = upscalingPreset(nvidia, profile.mode)
     launch.console = profile.console
     Object.assign(settings, {
       texture_detail: profile.texture, draw_scale: profile.draw, crowd_density: profile.density,
       traffic_density: profile.density, motion_blur: profile.blur, depth_of_field: profile.blur,
     })
-    const mode = profile.mode === 'native' && !nvidia ? t('Native') : formatChoiceLabel(profile.mode)
+    for (const [key] of presetOverrides()) delete settings[key]
+    const mode = profile.mode === 'native' && !hasDlss() ? t('Native') : formatChoiceLabel(profile.mode)
     const description = [
       profile.console === 'series-s' ? 'Series S' : 'Series X',
       ...(presetOverrides().length
@@ -242,7 +273,7 @@ function applyTuning(goal: string): void {
 function labPreset(nvidia: boolean): GraphicsPreset {
   const high = graphicsPresets().find(item => item.id === 'high')!
   const settings: Values = {
-    ...high.settings, upscaler: nvidia ? 'dlss' : 'fsr', upscaler_mode: 'quality', frame_generation: 'off', frame_rate: '120',
+    ...high.settings, upscaler: nvidia && hasDlss() ? 'dlss' : 'fsr', upscaler_mode: 'quality', frame_generation: 'off', frame_rate: '120',
   }
   for (const [key] of presetOverrides()) delete settings[key]
   if (state.config.linux?.pins?.frame_rate) delete settings.frame_rate
@@ -250,7 +281,7 @@ function labPreset(nvidia: boolean): GraphicsPreset {
 }
 
 function labPresetLabel(nvidia: boolean): string {
-  return t('The settings PortWatch Lab scores builds at: 1440p upscaled to 4K with {0} Quality, the Series X data with ray tracing, no frame generation and a 120 FPS cap. Record the run with bench.ps1 to report it.', nvidia ? 'DLSS' : 'FSR')
+  return t('The settings PortWatch Lab scores builds at: 1440p upscaled to 4K with {0} Quality, the Series X data with ray tracing, no frame generation and a 120 FPS cap. Record the run with bench.ps1 to report it.', nvidia && hasDlss() ? 'DLSS' : 'FSR')
 }
 
 function applyLabPreset(): void {

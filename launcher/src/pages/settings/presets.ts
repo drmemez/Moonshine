@@ -1,7 +1,7 @@
 import { icons } from '../../controls'
 import { labPresetLabel, presetOverrides, upscalingPresetLabel } from '../../graphics-presets'
 import { t } from '../../i18n'
-import { getFieldDimState, isBusyProcess, isIntelGpu, isNvidiaGpu, settingValue, tx } from '../../render'
+import { getFieldDimState, hasDlss, isBusyProcess, isIntelGpu, isNvidiaGpu, settingValue, tx } from '../../render'
 import { state } from '../../state'
 import { esc } from '../../ui'
 
@@ -13,7 +13,7 @@ function renderUpscalingPreset(): string {
     <span class="setting-desc">${esc(upscalingPresetLabel(nvidia))}
       ${excluded ? `<button type="button" class="link-btn" data-jump-settings="app" data-show-overrides>${tx('Launch overrides')}</button>` : ''}</span>
     <button type="button" class="btn sm" data-action="apply-best-preset">
-      ${nvidia ? tx('Apply RTX preset') : isIntelGpu() ? tx('Apply XeSS preset') : tx('Apply FSR preset')}
+      ${hasDlss() ? tx('Apply RTX preset') : isIntelGpu() ? tx('Apply XeSS preset') : tx('Apply FSR preset')}
     </button>
   </div>`
 }

@@ -98,6 +98,14 @@ function isNvidiaGpu(): boolean {
   return vendor(state.hardware) === 'nvidia'
 }
 
+// GTX cards report as NVIDIA but have no tensor cores, so no DLSS. Reflex
+// still works on them.
+function hasDlss(): boolean {
+  if (!isNvidiaGpu()) return false
+  const hw = state.hardware
+  return /\brtx\b/i.test(hw?.gpu ?? '') || ['ampere', 'ada', 'blackwell'].includes(hw?.arch ?? '')
+}
+
 // Keep workstation models and suffixes in sync with dlss/nr/runtime.rs.
 function neuralRenderingGpu(gpu: string): boolean {
   const name = gpu.replace(/\0+$/, '').replace(/[ \t\n\r\f]+/g, ' ').replace(/^ | $/g, '')
@@ -271,7 +279,7 @@ function getFieldDimState(key: string): { disabled: boolean; offHint?: string } 
   if (key === 'reflex' && !isNvidiaGpu()) {
     return { disabled: true, offHint: t('Reflex needs an NVIDIA card. On this card, Frame queue limit cuts input lag instead.') }
   }
-  if (!isNvidiaGpu() && ['dlssPreset', 'dlssInt8', 'ray_reconstruction', 'mfgUnlocker', 'useMfgUnlocker'].includes(key)) {
+  if (!hasDlss() && ['dlssPreset', 'dlssInt8', 'ray_reconstruction', 'mfgUnlocker', 'useMfgUnlocker'].includes(key)) {
     return { disabled: true, offHint: t('DLSS needs an RTX card. FSR works on most GPUs.') }
   }
   if (key === 'upscaler_mode' || key === 'upscaler_sharpening') {
@@ -320,7 +328,7 @@ function renderSegmentedHtml(
   disabled = false,
 ): string {
   const label = kind === 'setting' ? state.definitions.get(key)?.label : launchFields.find(f => f.key === key)?.label
-  if (!isNvidiaGpu() && (key === 'upscaler' || key === 'frame_generator')) {
+  if (!hasDlss() && (key === 'upscaler' || key === 'frame_generator')) {
     options = options.filter(option => option.value !== 'dlss')
     if (current === 'dlss') current = 'default'
   }
@@ -757,6 +765,7 @@ export {
   isBusyProcess,
   isFieldModified,
   isIntelGpu,
+  hasDlss,
   isNvidiaGpu,
   isTitleModified,
   larpRootDir,
