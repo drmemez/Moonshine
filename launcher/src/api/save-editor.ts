@@ -222,6 +222,23 @@ export const gameLinkStatus = (config: Config) =>
 export const installGameLink = (config: Config) =>
   invoke<GameLink>('live_story_install', { config })
 
+export interface StoryStep {
+  /** The flow node, 8 hex digits. */
+  node: string
+  title: string
+  kind: string
+  /** As the game's own list counts it: the prologue is chapter 1. */
+  chapter: number
+  order: number
+  /** Starts the moment it comes on, so it has to be armed before the pass that leads to it. */
+  selfStart: boolean
+}
+
+export const storySteps = () => invoke<StoryStep[]>('live_story_list')
+
+export const storyTool = (what: 'status' | 'armed' | 'clear') =>
+  invoke<GameAnswer>('live_story_tool', { what })
+
 /** Passes each of these missions in the running game as soon as it is active; an empty list clears them. */
 export const armInGame = (missions: string[]) =>
   invoke<GameAnswer>('live_story_arm', { missions })

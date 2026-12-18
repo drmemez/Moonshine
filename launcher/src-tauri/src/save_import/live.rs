@@ -16,16 +16,18 @@ use std::sync::mpsc;
 use std::time::Duration;
 use tauri::State;
 
+mod storylist;
+
 const PIPE: &str = r"\\.\pipe\ViceHook";
 const VERSION: &str = "0.14.2";
 const ZIP_URL: &str =
     "https://github.com/0x000NULL/vicehook/releases/download/v0.14.2/ViceHook-0.14.2-windows-x64.zip";
 const ZIP_SHA256: &str = "4f49292fbbd9d245a2abe21ee5958385a3c66d6228f0fe56c822621a4e96fc9e";
 const ZIP_MAX: u64 = 32 * 1024 * 1024;
-/// Files taken from the release zip, and where they go in the mods folder.
+/// Files taken from the release zip, and where they go in the mods folder. Only the hook: the launcher is its
+/// menu, so ViceMenu (a few ms a frame in game) is left out.
 const FILES: &[(&str, &str)] = &[
     ("bin/ViceHook.dll", "ViceHook.dll"),
-    ("bin/ViceMenu.asi", "ViceMenu.asi"),
     ("LICENSE", "ViceHook-licence/LICENSE"),
     ("NOTICE.md", "ViceHook-licence/NOTICE.md"),
 ];
@@ -160,7 +162,7 @@ fn install_from(zip: &[u8], dir: &Path) -> Result<()> {
     for (inside, to) in FILES {
         let dest = dir.join(to);
         // A ViceHook the player already has (maybe newer, maybe another mod's) is kept as it is.
-        if present && (to.eq_ignore_ascii_case("ViceHook.dll") || to.eq_ignore_ascii_case("ViceMenu.asi")) {
+        if present && to.eq_ignore_ascii_case("ViceHook.dll") {
             continue;
         }
         let mut entry = archive.by_name(inside).with_context(|| format!("{inside} is missing from the download"))?;
@@ -237,13 +239,60 @@ fn busy_of(lines: &[String]) -> Option<bool> {
     })
 }
 
-/// `m{node}` mission ids are flow node ids; ViceHook takes them as 8 hex digits.
+/// A story step as the launcher's `m{node}` mission id (decimal) or as ViceHook's 8 hex digits; ViceHook takes the
+/// hex form.
 fn node_of(mission: &str) -> Result<String> {
-    let n: u32 = mission
-        .strip_prefix('m')
-        .and_then(|d| d.parse().ok())
-        .with_context(|| format!("{mission} is not a story mission"))?;
+    let n: Option<u32> = match mission.strip_prefix('m') {
+        Some(d) => d.parse().ok(),
+        None if mission.len() == 8 => u32::from_str_radix(mission, 16).ok(),
+        None => None,
+    };
+    let n = n.with_context(|| format!("{mission} is not a story mission"))?;
     Ok(format!("{n:08X}"))
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StoryStep {
+    node: String,
+    title: &'static str,
+    kind: &'static str,
+    /// Chapter as the game's own list counts it: the prologue is chapter 1.
+    chapter: u8,
+    order: u16,
+    /// It starts the moment its node comes on, so it has to be armed before the pass that leads to it.
+    self_start: bool,
+}
+
+/// Every story step in story order, the list the in-game tools work from.
+#[tauri::command]
+pub(crate) fn live_story_list() -> Vec<StoryStep> {
+    storylist::STORY
+        .iter()
+        .map(|&(node, title, kind, chapter, order, self_start)| StoryStep {
+            node: format!("{node:08X}"),
+            title,
+            kind,
+            chapter,
+            order,
+            self_start,
+        })
+        .collect()
+}
+
+/// Read-only story tools: the flow's state, the armed list; and clearing what is armed.
+#[tauri::command]
+pub(crate) async fn live_story_tool(what: String) -> crate::Reply<Answer> {
+    read(move || {
+        let line = match what.as_str() {
+            "status" => "flow",
+            "armed" => "flow arm",
+            "clear" => "flow arm clear",
+            _ => bail!("{what} is not a story tool"),
+        };
+        call(line)
+    })
+    .await
 }
 
 fn status_now(config: &Config) -> LinkStatus {
@@ -359,6 +408,13 @@ mod tests {
         assert_eq!(arm_line(&[]).unwrap(), "flow arm clear");
         assert_eq!(arm_line(&["m738800590".into(), "m1".into()]).unwrap(), "flow arm 2C0933CE 00000001");
         assert!(arm_line(&["x".into()]).is_err());
+        assert_eq!(node_of("2C0933CE").unwrap(), "2C0933CE");
+        assert!(node_of("2C0933C").is_err());
+        let list = live_story_list();
+        assert_eq!(list.len(), 266);
+        assert!(list.windows(2).all(|w| w[0].order < w[1].order));
+        let breakfast = list.iter().find(|s| s.title == "Breakfast Run").unwrap();
+        assert_eq!((breakfast.node.as_str(), breakfast.order), ("2C0933CE", 104));
         assert!(node_of("x1").is_err());
     }
 

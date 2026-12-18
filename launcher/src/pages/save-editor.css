@@ -389,6 +389,15 @@
 .sp-link-copy strong { font-size: 13.5px; }
 .sp-link-copy small { font-size: 12px; color: var(--fg-muted); line-height: 1.45; }
 .sp-link.ok { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.sp-tools { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; }
+.sp-tools h4 { margin: 0; font-size: 14px; }
+.sp-offers { list-style: none; margin: 0; padding: 0; display: grid; }
+.sp-offers li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-block-end: 1px solid var(--border); }
+.sp-offers li:last-child { border-block-end: 0; }
+.sp-arm summary { cursor: pointer; font-size: 13px; padding: 4px 0; }
+.sp-arm .sp-offers { max-block-size: 260px; overflow-y: auto; }
+.sp-tool-out { display: grid; gap: 4px; }
+.sp-tool-out pre { margin: 0; max-block-size: 220px; overflow: auto; font-size: 12px; white-space: pre-wrap; color: var(--fg-muted); }
 .sp-link.ok strong { color: var(--ok); }
 .sp-link.warn, .sp-link.busy { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 .sp-link.busy strong { color: var(--warn); }

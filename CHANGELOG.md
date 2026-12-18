@@ -6,6 +6,22 @@ All notable changes to Moonshine are listed here. The format follows
 in the VODKA builds it is forked from, are kept in
 [docs/vodka-changelog.md](docs/vodka-changelog.md).
 
+## [2.1.0-beta.5] - 2026-12-18
+
+### Added
+
+- Saves → Story and missions → In the game has the in-game story tools: Missions on offer lists the missions the game offers right now, each with Pass; missions that start by themselves can be armed so the game passes them the frame they start; armed missions can be listed and cleared; Story status shows the game's story runner.
+
+### Changed
+
+- Go here in game passes every story step before the mission you pick, side missions and missions that start by themselves included, in the game's own story order (266 steps).
+- While the game is running, This save and A new save are locked, with a note saying why: the game writes its own copy over save files. In the game stays usable while you play.
+- The game link installs only ViceHook. Its in-game menu, ViceMenu, is no longer installed: the launcher does what its story page did, and the menu took about 5 ms a frame.
+
+### Notes
+
+- Moving the story through the in-game story steps is checked against the game's own story list; past chapter 2, ViceHook does not send the map-discovery message for a passed mission, so parts of the map may stay unrevealed after a long move.
+
 ## [2.1.0-beta.4] - 2026-12-18
 
 ### Added
