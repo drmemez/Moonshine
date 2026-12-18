@@ -2,6 +2,7 @@ import {
   backupSaves, currentSaves, deleteSaveBackups, findSaves, importSaves, listSaveBackups,
   openSavesFolder, previewSaveImport, restoreSaves, type ImportResult, type SaveBackup,
 } from '../api/saves'
+import { reportInGame } from '../api/save-editor'
 import { backendText } from '../backend-text'
 import { confirmAction } from '../confirm'
 import { icons } from '../controls'
@@ -349,7 +350,12 @@ async function runSaveAction(name: string, triggerBtn?: HTMLButtonElement): Prom
     } else if (name === 'saves-restore' && entry) {
       if (!await confirmSaveRestore(entry) || saveChangesBlocked() || dataDir !== state.config.paths.dataDir) return
       await changeSaves(name, async () => {
-        const undo = await restoreSaves(dataDir, entry.id)
+        void reportInGame(state.config, 'working', t('Restoring a backup'), t('Putting your saves back'))
+        const undo = await restoreSaves(dataDir, entry.id).catch(error => {
+          void reportInGame(state.config, 'failed', t('Restoring a backup'), String(error))
+          throw error
+        })
+        void reportInGame(state.config, 'done', t('Saves restored.'), t('Load the restored save from the pause menu.'))
         if (dataDir !== state.config.paths.dataDir) return
         for (const src of state.saveSources ?? []) delete state.setupResults['saves:' + JSON.stringify([dataDir, src.dataDir])]
         setNotice(t('Saves restored.'))

@@ -251,8 +251,15 @@ export type Lead = 'jason' | 'lucia'
 
 /** Makes this lead the player, switching only when the other one is playing. */
 /** Runs the story through every step from a mission just jumped to up to the next one. */
-export const driveInGame = (from: string, to: string) =>
-  invoke<GameAnswer>('live_story_drive', { from, to })
+export const driveInGame = (config: Config, from: string, to: string) =>
+  invoke<GameAnswer>('live_story_drive', { config, from, to })
+
+export type MoveState = 'working' | 'done' | 'failed'
+export type Progress = { state: MoveState; title: string; lines: string[]; at: number }
+/** What a story move or restore is doing; the same text the panel in the game shows. */
+export const moveProgress = () => invoke<Progress | null>('live_progress')
+export const reportInGame = (config: Config, state: MoveState, title: string, line?: string) =>
+  invoke<void>('live_report', { config, state, title, line: line ?? null }).catch(() => undefined)
 
 export const setLeadInGame = (lead: Lead) => invoke<GameAnswer>('live_set_lead', { lead })
 

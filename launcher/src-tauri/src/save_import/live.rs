@@ -166,6 +166,7 @@ fn install_from(zip: &[u8], dir: &Path) -> Result<()> {
         if present && to.eq_ignore_ascii_case("ViceHook.dll") {
             continue;
         }
+
         let mut entry = archive.by_name(inside).with_context(|| format!("{inside} is missing from the download"))?;
         let mut bytes = Vec::new();
         entry.read_to_end(&mut bytes)?;
@@ -177,6 +178,71 @@ fn install_from(zip: &[u8], dir: &Path) -> Result<()> {
         fs::rename(&part, &dest).with_context(|| format!("Could not put {} in the mods folder", dest.display()))?;
     }
     turn_link_on(dir)
+}
+
+/// The runtime's folder, where it reads the status it shows over the game (`story-status.txt`).
+static RUNTIME_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+fn remember_runtime(config: &Config) {
+    if let Some(dir) = Path::new(&config.paths.larp_exe).parent().filter(|d| !d.as_os_str().is_empty()) {
+        *RUNTIME_DIR.lock().unwrap_or_else(|e| e.into_inner()) = Some(dir.to_path_buf());
+    }
+}
+
+#[derive(Serialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Progress {
+    state: String,
+    title: String,
+    lines: Vec<String>,
+    at: u64,
+}
+
+static PROGRESS: Mutex<Option<Progress>> = Mutex::new(None);
+
+/// What a story move or a restore is doing, for the launcher and for the panel in the game. `state` is working,
+/// done or failed; `line` is added to the log, `title` replaces the heading when it isn't empty.
+pub(crate) fn report(state: &str, title: &str, line: Option<&str>) {
+    let mut guard = PROGRESS.lock().unwrap_or_else(|e| e.into_inner());
+    let p = guard.get_or_insert_with(Progress::default);
+    if state == "working" && p.state != "working" {
+        p.lines.clear();
+    }
+    p.state = state.to_owned();
+    if !title.is_empty() {
+        p.title = title.chars().take(120).collect();
+    }
+    if let Some(line) = line {
+        p.lines.push(line.chars().filter(|c| !c.is_control()).take(200).collect());
+        let over = p.lines.len().saturating_sub(40);
+        p.lines.drain(..over);
+    }
+    p.at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let shown = p.clone();
+    drop(guard);
+    let dir = RUNTIME_DIR.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if let Some(dir) = dir {
+        let mut text = format!("{}\n{}\n{}\n", shown.state, shown.at, shown.title);
+        for line in &shown.lines {
+            text.push_str(line);
+            text.push('\n');
+        }
+        let part = dir.join("story-status.part");
+        if fs::write(&part, text).is_ok() {
+            let _ = fs::rename(&part, dir.join("story-status.txt"));
+        }
+    }
+}
+
+#[tauri::command]
+pub(crate) fn live_progress() -> Option<Progress> {
+    PROGRESS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+#[tauri::command]
+pub(crate) fn live_report(config: Config, state: String, title: String, line: Option<String>) {
+    remember_runtime(&config);
+    report(&state, &title, line.as_deref());
 }
 
 /// Where ViceHook.dll was last found; the folder its console reads `ViceConsole.run` from.
@@ -363,6 +429,7 @@ pub(crate) async fn live_story_drive(config: Config, from: String, to: String) -
         let from = u32::from_str_radix(&node_of(&from)?, 16)?;
         let to = u32::from_str_radix(&node_of(&to)?, 16)?;
         let route = story.route(from, to).context("The game's story has no way from that mission to this one.")?;
+        report("working", "", Some(&format!("{} steps to take the game through", route.len())));
         drive(&route, to, active_now)
     })
     .await
@@ -376,6 +443,7 @@ fn drive(route: &[(u32, u32)], to: u32, active: impl Fn(u32) -> Result<bool>) ->
     let mut lines = Vec::new();
     for (i, &(node, port)) in route.iter().enumerate() {
         let next = route.get(i + 1).map_or(to, |r| r.0);
+        report("working", "", Some(&format!("Step {} of {}: {node:08X}", i + 1, route.len())));
         let since = std::time::Instant::now();
         let mut posted = false;
         while !active(next)? {
@@ -389,7 +457,9 @@ fn drive(route: &[(u32, u32)], to: u32, active: impl Fn(u32) -> Result<bool>) ->
                         bail!(MISSION_RUNNING);
                     }
                 }
-                lines.push(format!("{node:08X} {}", if passed { "passed" } else { "moved on" }));
+                let done = format!("{node:08X} {}", if passed { "passed" } else { "moved on" });
+                report("working", "", Some(&done));
+                lines.push(done);
                 posted = true;
             }
             ensure!(waited < STEP_LIMIT, "The story stopped at step {node:08X} and did not go on.");
@@ -508,9 +578,19 @@ fn switch_lead() -> Result<Answer> {
     let (other, none) = result_ref(&call("VI_GET_SECONDARY_PLAYER_PED")?)
         .context("The game did not say where the other character is.")?;
     ensure!(!none, "The other character isn't in the world right now. The story brings them in when a mission needs them.");
+    // The game swaps only to a lead that has finished streaming in; right after a story move that can take a moment.
+    for _ in 0..20 {
+        let ready = call(&format!("{READY_FOR_SWITCH} {other}"))?;
+        if ready.lines.iter().any(|l| l.ends_with("= true")) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
     let (player, _) = result_ref(&call("GET_PLAYER_INDEX")?).context("The game did not give the player.")?;
-    call(&format!("{CHANGE_PLAYER_PED} {player} {other} false true false"))
+    call(&format!("{CHANGE_PLAYER_PED} {player} {other} false false false"))
 }
+
+const READY_FOR_SWITCH: &str = "_0x317FC19343F91A7B";
 
 /// Puts the player in the other lead, the way the game's own lead switch does.
 #[tauri::command]
@@ -562,6 +642,7 @@ pub(crate) async fn live_story_tool(what: String) -> crate::Reply<Answer> {
 
 fn status_now(config: &Config) -> LinkStatus {
     let mut s = LinkStatus::default();
+    remember_runtime(config);
     let Ok(dir) = mods_dir(config) else {
         s.problem = Some("Choose the Moonshine core in Settings first.".into());
         return s;

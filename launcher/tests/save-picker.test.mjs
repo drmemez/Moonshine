@@ -38,6 +38,7 @@ function fixture() {
     importSaves: (preview, label) => state.invoke('import_save_slots', { preview, label }),
     confirmSaveRestore: async () => true,
     restoreSaves: (dataDir, backupId) => state.invoke('restore_saves', { dataDir, backupId }),
+    reportInGame: async () => {},
     backupSaves: dataDir => state.invoke('backup_saves', { dataDir }),
     openSavesFolder: (dataDir, backupId) => state.invoke('open_saves_folder', { dataDir, backupId }),
     invoke(command, args) {

@@ -487,3 +487,4 @@
   gap: 6px;
   cursor: pointer;
 }
+.sp-link-copy small.sp-log { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; opacity: .85; }

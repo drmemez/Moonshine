@@ -1,6 +1,6 @@
 import { open } from '@tauri-apps/plugin-dialog'
 import {
-  armInGame, finishedInGame, jumpInGame, MISSION_RUNNING, saveInGame, setLeadInGame, type Lead, gameLinkStatus, goToStartInGame, installGameLink, driveInGame, passInGame, revealInGame, storySteps, storyTool, switchCharacterInGame, type GameLink, type StoryStep,
+  armInGame, finishedInGame, jumpInGame, MISSION_RUNNING, saveInGame, setLeadInGame, type Lead, gameLinkStatus, goToStartInGame, installGameLink, driveInGame, moveProgress, reportInGame, type Progress, passInGame, revealInGame, storySteps, storyTool, switchCharacterInGame, type GameLink, type StoryStep,
   importStoryPoints, listStoryPoints, listStorySaves, newStorySave, readSaveStory, removeStoryPoint, setSaveStory, startProfileFromPoint,
   type StoryMission, type StoryPoint, type StorySave, type StoryTimeline, type StoryView,
 } from '../api/save-editor'
@@ -40,6 +40,8 @@ interface StoryState {
   link?: GameLink
   checking?: boolean
   /** A jump the game is running now. */
+  progress?: Progress
+  moved?: { ok: boolean; title: string; text: string }
   jumping?: { mission: string; title: string; since: number; armed: string[]; finished: Set<string>; midMission: boolean; then?: { id: string; title: string }; lead?: Lead; start: boolean }
   /** What the last story tool printed. */
   toolOut?: { title: string; lines: string[] }
@@ -246,6 +248,27 @@ function renderPending(disabled: string): string {
 }
 
 function renderLink(disabled: string): string {
+  return renderMoved() + linkState(disabled)
+}
+
+/** Green when the last move got there, yellow-red when it stopped, until the next move. */
+function renderMoved(): string {
+  const moved = story?.moved
+  if (!moved || story?.jumping) return ''
+  return `<div class="sp-link ${moved.ok ? 'ok' : 'warn'}" role="status">
+    <div class="sp-link-copy">
+      <strong>${esc(moved.ok ? t('Done: {0}', moved.title) : t('Stopped on the way to {0}', moved.title))}</strong>
+      <small>${esc(moved.text)}</small>
+    </div>
+  </div>`
+}
+
+function progressLines(): string {
+  const lines = story?.progress?.lines.slice(-4) ?? []
+  return lines.map(l => `<small class="sp-log">${esc(l)}</small>`).join('')
+}
+
+function linkState(disabled: string): string {
   const link = story?.link
   const off = story?.checking ? ' disabled' : disabled
   const check = `<button type="button" class="btn sm" data-action="story-link-check"${off}>${tx(story?.checking ? 'Checking…' : 'Check again')}</button>`
@@ -265,6 +288,7 @@ function renderLink(disabled: string): string {
       <div class="sp-link-copy">
         <strong>${tx('Moving the story to {0}…', story.jumping.title)}</strong>
         <small>${tx('The game is jumping its story there ({0} s). Keep the game unpaused until this says it is done.', secs)}</small>
+        ${progressLines()}
         ${(() => { const at = missions().filter(runningNow).map(m => m.title); return at.length ? `<small>${tx('Now at: {0}', at.join(', '))}</small>` : '' })()}
       </div>
     </div>`
@@ -555,6 +579,8 @@ async function goInGame(missionId: string): Promise<void> {
   // place) brings on the target. A jump only brings the story to that mission before.
   const before1 = mainBefore(mission)
   const jumpTo = before1 ?? mission
+  story.moved = undefined
+  void reportInGame(state.config, 'working', t('Moving the story to {0}', mission.title), t('Backing up your saves'))
   const started = await change(async dataDir => {
     await backupSavesInGame(dataDir)
     finished = new Set(await finishedInGame().catch(() => [] as string[]))
@@ -569,12 +595,17 @@ async function goInGame(missionId: string): Promise<void> {
       return jumpInGame(jumpTo.id, true)
     }
   }, true)
-  if (!started) return
+  if (!started) {
+    void reportInGame(state.config, 'failed', '', t('Cancelled'))
+    return
+  }
   if (!started.ok) {
+    void reportInGame(state.config, 'failed', '', started.lines.at(-1) ?? '')
     setNotice(t('The game did not start the move: {0}', started.lines.at(-1) ?? ''), true)
     await checkLink()
     return
   }
+  void reportInGame(state.config, 'working', '', t('Jumping to {0}', jumpTo.title))
   story.jumping = { mission: jumpTo.id, title: jumpTo.title, since: Date.now(), armed: before.map(nodeOf), finished, midMission, then: before1 ? { id: mission.id, title: mission.title } : undefined, lead: (lead === 'jason' || lead === 'lucia') && !at?.selfStart ? lead : undefined, start: !!at?.start && !at.selfStart }
   views.renderPane()
   void watchMove()
@@ -584,10 +615,25 @@ async function goInGame(missionId: string): Promise<void> {
 async function watchMove(): Promise<void> {
   const move = story?.jumping
   if (!move || !story) return
+  const seen = ''
+  const changed = Date.now()
+  const ticker = setInterval(() => {
+    void moveProgress().then(p => {
+      if (!story || story.jumping !== move) return
+      story.progress = p ?? undefined
+      if (state.tab === 'Saves') views.renderPane()
+    }, () => undefined)
+  }, 1000)
+  try {
+    await followMove(move, seen, changed)
+  } finally {
+    clearInterval(ticker)
+  }
+}
+
+async function followMove(move: NonNullable<StoryState['jumping']>, seen: string, changed: number): Promise<void> {
   const quiet = 5 * 60 * 1000
   const limit = 30 * 60 * 1000
-  let seen = ''
-  let changed = Date.now()
   while (story?.jumping === move) {
     await new Promise(r => setTimeout(r, 3000))
     if (story?.jumping !== move) return
@@ -605,12 +651,17 @@ async function watchMove(): Promise<void> {
       const next = move.then
       move.then = undefined
       const from = move.mission
+      void reportInGame(state.config, 'working', '', t('At {0}. Taking the game through the steps to {1}.', move.title, next.title))
       if (state.tab === 'Saves') views.renderPane()
       try {
-        await driveInGame(from, next.id)
+        await driveInGame(state.config, from, next.id)
       } catch (error) {
         story.jumping = undefined
-        setNotice(t('The story stopped on the way to {0}: {1}', next.title, String(error)), true)
+        const why = backendText(String(error))
+        void reportInGame(state.config, 'failed', t('Stopped on the way to {0}', next.title), why)
+        story.moved = { ok: false, title: next.title, text: why }
+        setNotice(t('The story stopped on the way to {0}: {1}', next.title, why), true)
+        if (state.tab === 'Saves') views.renderPane()
         return
       }
       move.armed = [...move.armed, nodeOf(from)]
@@ -634,6 +685,7 @@ async function watchMove(): Promise<void> {
       if (move.lead) {
         const who = move.lead === 'lucia' ? 'Lucia' : 'Jason'
         const lead = move.lead
+        void reportInGame(state.config, 'working', '', t('Switching to {0}', who))
         const trySwitch = () => setLeadInGame(lead).then(a => ({ ok: a.ok, error: '' }), e => ({ ok: false, error: String(e) }))
         let switched = await trySwitch()
         if (!switched.ok) {
@@ -642,14 +694,17 @@ async function watchMove(): Promise<void> {
           switched = await trySwitch()
         }
         placed.push(switched.ok ? t('You are {0}.', who) : t('Could not switch to {0}: {1}', who, backendText(switched.error)))
+        void reportInGame(state.config, 'working', '', placed.at(-1))
         // The game moves the new lead's camera and streaming over a moment; a teleport before that can land short.
         await new Promise(r => setTimeout(r, 2500))
       }
       if (move.start) {
+        void reportInGame(state.config, 'working', '', t('Going to the start of {0}', move.title))
         const moved = await goToStartInGame(move.title).then(a => a.ok, () => false)
         if (moved) placed.push(t('You are at the start of {0}.', move.title))
         await new Promise(r => setTimeout(r, 1500))
       }
+      void reportInGame(state.config, 'working', '', t('Saving the game'))
       const saved = await saveInGame().then(a => a.ok, () => false)
       story.done = [
         t('The game is at {0}.', move.title),
@@ -658,11 +713,15 @@ async function watchMove(): Promise<void> {
         move.midMission ? t('Then load that save to leave the mission you were in.') : '',
         t('Your saves from before the move are under Backups, as "Before a story move".'),
       ].filter(Boolean).join(' ')
+      story.moved = { ok: true, title: move.title, text: story.done }
+      void reportInGame(state.config, 'done', t('Done: {0}', move.title), saved ? t('Saved. Wait for the save icon.') : t('Save the game from its pause menu to keep it.'))
       setNotice(story.done)
     } else if (gone) {
-      setNotice(t('The game closed before the move to {0} finished.', move.title), true)
+      story.moved = { ok: false, title: move.title, text: t('The game closed before the move to {0} finished.', move.title) }
+      setNotice(story.moved.text, true)
     } else {
       const at = missions().filter(m => link?.active.includes(nodeHex(m.id))).map(m => m.title)
+      void reportInGame(state.config, 'failed', t('Stopped on the way to {0}', move.title), at.length ? t('Now at: {0}', at.join(', ')) : '')
       setNotice(at.length
         ? t('The story stopped moving at {0}. Finish or start that part in the game, then try again.', at.join(', '))
         : t('The move to {0} ended, but the game is not showing that mission yet. If you were in a mission or cutscene, finish it, load your save and try again.', move.title), true)
