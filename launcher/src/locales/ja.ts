@@ -2288,4 +2288,5 @@ export default {
   "The game did not switch you: {0}": "ゲームは切り替えませんでした: {0}",
   "You are at the start of {0}.": "{0} の開始地点にいます。",
   "The game did not move you: {0}": "ゲームは移動させませんでした: {0}",
+  "Before a story move": "ストーリー移動の前",
 } satisfies Record<string, string>

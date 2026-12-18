@@ -53,6 +53,13 @@ pub(crate) async fn backup_saves(
     .await
 }
 
+/// A copy of the saves before the running game moves its story. The game keeps running, so this one doesn't
+/// wait for it to close; it only copies, and the game writes its saves itself afterwards.
+#[tauri::command]
+pub(crate) async fn backup_saves_in_game(data_dir: PathBuf) -> Reply<backup::Backup> {
+    read(move || backup::snapshot(&title(&data_dir)?, Reason::StoryMove)).await
+}
+
 #[tauri::command]
 pub(crate) async fn delete_save_backups(
     state: State<'_, Launcher>,

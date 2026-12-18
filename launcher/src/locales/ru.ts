@@ -2379,4 +2379,5 @@ export default {
   "The game did not switch you: {0}": "Игра не переключила вас: {0}",
   "You are at the start of {0}.": "Вы у начала {0}.",
   "The game did not move you: {0}": "Игра не переместила вас: {0}",
+  "Before a story move": "Перед переходом по сюжету",
 } satisfies Record<string, string>

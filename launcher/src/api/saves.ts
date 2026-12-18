@@ -55,6 +55,10 @@ export const previewSaveImport = (dataDir: string, source: string) =>
 export const importSaves = (preview: ImportPreview, label: string | null = null) =>
   invoke<ImportResult>('import_save_slots', { preview, label })
 
+/** A backup taken while the game runs, before it moves its own story. */
+export const backupSavesInGame = (dataDir: string) =>
+  invoke<SaveBackup>('backup_saves_in_game', { dataDir })
+
 export const backupSaves = (dataDir: string) =>
   invoke<SaveBackup>('backup_saves', { dataDir })
 

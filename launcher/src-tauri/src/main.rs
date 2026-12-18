@@ -870,6 +870,7 @@ fn main() {
             save_import::commands::current_saves,
             save_import::commands::list_save_backups,
             save_import::commands::backup_saves,
+            save_import::commands::backup_saves_in_game,
             save_import::commands::restore_saves,
             save_import::commands::preview_save_import,
             save_import::commands::import_save_slots,

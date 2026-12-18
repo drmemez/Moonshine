@@ -12,7 +12,7 @@ import { isBusyProcess, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
-import { backupSaves, switchSaveProfile, type SaveProfile } from '../api/saves'
+import { backupSaves, backupSavesInGame, switchSaveProfile, type SaveProfile } from '../api/saves'
 import { askProfileName, markProfileOpened, refreshSaveProfiles } from './save-profiles'
 import { saveDate } from './saves/confirm'
 import { group, openGroup } from './saves/group'
@@ -537,7 +537,7 @@ async function goInGame(missionId: string): Promise<void> {
   if (!await confirmAction(t('Go to {0} in the game', mission.title), body, t('Go there'))) return
   let finished = new Set<string>()
   const started = await change(async dataDir => {
-    await backupSaves(dataDir)
+    await backupSavesInGame(dataDir)
     finished = new Set(await finishedInGame().catch(() => [] as string[]))
     return armInGame(before)
   }, true)
@@ -635,7 +635,7 @@ async function passNow(id: string): Promise<void> {
     <p>${tx('Do it from free roam, before the mission starts. Your saves are backed up first.')}</p>`
   if (!await confirmAction(t('Pass {0} in the game', mission.title), body, t('Pass it'))) return
   const answer = await change(async dataDir => {
-    await backupSaves(dataDir)
+    await backupSavesInGame(dataDir)
     return passInGame(id)
   }, true)
   if (!answer) return

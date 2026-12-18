@@ -2209,4 +2209,5 @@ export default {
   "The game did not switch you: {0}": "Il gioco non ti ha cambiato: {0}",
   "You are at the start of {0}.": "Sei all'inizio di {0}.",
   "The game did not move you: {0}": "Il gioco non ti ha spostato: {0}",
+  "Before a story move": "Prima di uno spostamento nella storia",
 } satisfies Record<string, string>

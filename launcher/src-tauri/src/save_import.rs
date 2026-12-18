@@ -39,6 +39,7 @@ enum Reason {
     Edit(String),
     Deleted(String),
     Play,
+    StoryMove,
 }
 
 impl Reason {
@@ -52,6 +53,7 @@ impl Reason {
             Self::Edit(slot) => format!("{EDIT_PREFIX}{slot}"),
             Self::Deleted(slot) => format!("Before deleting {slot}"),
             Self::Play => "Before playing".into(),
+            Self::StoryMove => "Before a story move".into(),
         }
     }
 

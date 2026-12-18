@@ -114,6 +114,7 @@ fn prune(title: &Path, now: Duration, protected: &str) -> Result<()> {
     // or one taken before the saves were replaced.
     let manual = Reason::Manual.description();
     let play = Reason::Play.description();
+    let story = Reason::StoryMove.description();
     for backup in list(title)?
         .into_iter()
         .filter(|b| b.id.starts_with(PREFIX) && b.reason == play)
@@ -128,7 +129,7 @@ fn prune(title: &Path, now: Duration, protected: &str) -> Result<()> {
         .into_iter()
         .filter(|b| b.id.starts_with(PREFIX))
         .skip(KEEP)
-        .filter(|b| b.reason == manual || b.reason.starts_with(EDIT_PREFIX))
+        .filter(|b| b.reason == manual || b.reason == story || b.reason.starts_with(EDIT_PREFIX))
     {
         let stamp = Duration::from_nanos(timestamp(&backup.id).unwrap());
         if backup.id == protected || now.saturating_sub(stamp) < DAY {

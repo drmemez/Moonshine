@@ -2325,4 +2325,5 @@ export default {
   "The game did not switch you: {0}": "游戏未切换角色：{0}",
   "You are at the start of {0}.": "你已在 {0} 的起点。",
   "The game did not move you: {0}": "游戏未移动你：{0}",
+  "Before a story move": "剧情移动前",
 } satisfies Record<string, string>

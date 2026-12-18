@@ -2341,4 +2341,5 @@ export default {
   "The game did not switch you: {0}": "게임이 전환하지 않았습니다: {0}",
   "You are at the start of {0}.": "{0}의 시작 지점에 있습니다.",
   "The game did not move you: {0}": "게임이 이동시키지 않았습니다: {0}",
+  "Before a story move": "스토리 이동 전",
 } satisfies Record<string, string>
