@@ -375,6 +375,12 @@ fn launch_process(
     changes: Values,
 ) -> Reply<()> {
     guarded_start(state, config, |config| {
+        if kind == process::Kind::Play
+            && let Err(error) = save_import::before_play(&config)
+        {
+            // A missed copy must never stop the game from starting.
+            eprintln!("Could not back up saves before playing: {error:#}");
+        }
         reply(state.runner.start(app, &state.base, config, kind, changes))
     })
 }

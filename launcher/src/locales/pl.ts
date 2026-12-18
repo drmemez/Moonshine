@@ -2162,4 +2162,5 @@ export default {
   "Left stick curve": "Krzywa lewej gałki",
   "Right stick sensitivity": "Czułość prawej gałki",
   "Right stick curve": "Krzywa prawej gałki",
+  "Before playing": "Przed grą",
 } satisfies Record<string, string>

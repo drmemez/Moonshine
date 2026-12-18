@@ -2162,4 +2162,5 @@ export default {
   "Left stick curve": "Sol çubuk eğrisi",
   "Right stick sensitivity": "Sağ çubuk hassasiyeti",
   "Right stick curve": "Sağ çubuk eğrisi",
+  "Before playing": "Oynamadan önce",
 } satisfies Record<string, string>

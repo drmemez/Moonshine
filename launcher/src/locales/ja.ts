@@ -2241,4 +2241,5 @@ export default {
   "Left stick curve": "左スティックのカーブ",
   "Right stick sensitivity": "右スティックの感度",
   "Right stick curve": "右スティックのカーブ",
+  "Before playing": "プレイ前",
 } satisfies Record<string, string>

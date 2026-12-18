@@ -12,6 +12,8 @@ const PREFIX: &str = "saves-backup-v1-";
 const LEGACY: &str = "saves-backup-";
 const RECORD: &str = "backup.json";
 const KEEP: usize = 10;
+/// Backups taken at each Play that are kept, newest first.
+const KEEP_PLAYS: usize = 5;
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -111,6 +113,17 @@ fn prune(title: &Path, now: Duration, protected: &str) -> Result<()> {
     // the newest backup, one younger than a day (including clock rollback),
     // or one taken before the saves were replaced.
     let manual = Reason::Manual.description();
+    let play = Reason::Play.description();
+    for backup in list(title)?
+        .into_iter()
+        .filter(|b| b.id.starts_with(PREFIX) && b.reason == play)
+        .skip(KEEP_PLAYS)
+    {
+        let root = title.join(&backup.id);
+        if backup.id != protected && fs::read_dir(&root)?.count() == 2 {
+            fs::remove_dir_all(&root)?;
+        }
+    }
     for backup in list(title)?
         .into_iter()
         .filter(|b| b.id.starts_with(PREFIX))
@@ -177,6 +190,20 @@ pub(super) fn snapshot(title: &Path, reason: Reason) -> Result<Backup> {
     let backup = prepare(title, reason, story_slots(&current).0, Some(&current))?;
     finish(title, &backup);
     Ok(backup)
+}
+
+/// A copy of the active profile's saves as the game starts, so a bad
+/// session or a broken save can be undone from Backups.
+pub(crate) fn before_play(config: &crate::config::Config) -> Result<()> {
+    let dir = &config.paths.data_dir;
+    if dir.as_os_str().is_empty() {
+        return Ok(());
+    }
+    let title = crate::config::absolute(dir)?.join(TITLE);
+    if regular_directory(&title.join("saves"))? {
+        snapshot(&title, Reason::Play)?;
+    }
+    Ok(())
 }
 
 pub(crate) fn before_update(base: &Path, version: &str) -> Result<()> {
@@ -308,4 +335,27 @@ fn retention_only_removes_managed_backups_outside_both_protections() {
     assert!(!recent.exists());
     assert!(before_import.exists() && before_restore.exists());
     assert_eq!(list(title).unwrap().len(), KEEP + 4);
+}
+
+#[test]
+fn only_the_newest_play_backups_are_kept() {
+    let temp = tempfile::tempdir().unwrap();
+    let title = temp.path();
+    let play = Reason::Play.description();
+    let made: Vec<_> = (0..KEEP_PLAYS + 3)
+        .map(|i| {
+            let id = format!("{PREFIX}{}", (DAY + Duration::from_secs(i as u64)).as_nanos());
+            let root = title.join(&id);
+            fs::create_dir_all(root.join("saves")).unwrap();
+            let record = Record { id, slots: 0, reason: play.clone() };
+            fs::write(root.join(RECORD), serde_json::to_vec(&record).unwrap()).unwrap();
+            root
+        })
+        .collect();
+    let protected = made[0].file_name().unwrap().to_str().unwrap().to_owned();
+    prune(title, DAY * 2, &protected).unwrap();
+    assert!(made[0].exists());
+    assert!(made[KEEP_PLAYS + 2].exists() && made[3].exists());
+    assert!(!made[1].exists() && !made[2].exists());
+    assert_eq!(list(title).unwrap().iter().filter(|b| b.reason == play).count(), KEEP_PLAYS + 1);
 }

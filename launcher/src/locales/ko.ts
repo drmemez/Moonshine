@@ -2294,4 +2294,5 @@ export default {
   "Left stick curve": "왼쪽 스틱 곡선",
   "Right stick sensitivity": "오른쪽 스틱 감도",
   "Right stick curve": "오른쪽 스틱 곡선",
+  "Before playing": "플레이 전",
 } satisfies Record<string, string>

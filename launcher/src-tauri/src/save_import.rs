@@ -24,7 +24,7 @@ pub(crate) mod commands;
 pub(crate) mod editor;
 pub(crate) mod live;
 pub(crate) mod profiles;
-pub(crate) use backup::before_update;
+pub(crate) use backup::{before_play, before_update};
 
 const IMPORT_BUSY: &str = "Stop the current operation before importing saves.";
 const EDIT_PREFIX: &str = "Before editing ";
@@ -38,6 +38,7 @@ enum Reason {
     Removed(String),
     Edit(String),
     Deleted(String),
+    Play,
 }
 
 impl Reason {
@@ -50,6 +51,7 @@ impl Reason {
             Self::Removed(profile) => format!("Removed profile {profile}"),
             Self::Edit(slot) => format!("{EDIT_PREFIX}{slot}"),
             Self::Deleted(slot) => format!("Before deleting {slot}"),
+            Self::Play => "Before playing".into(),
         }
     }
 

@@ -2332,4 +2332,5 @@ export default {
   "Left stick curve": "Кривая левого стика",
   "Right stick sensitivity": "Чувствительность правого стика",
   "Right stick curve": "Кривая правого стика",
+  "Before playing": "Перед игрой",
 } satisfies Record<string, string>

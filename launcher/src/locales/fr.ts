@@ -2318,4 +2318,5 @@ export default {
   "Left stick curve": "Courbe du stick gauche",
   "Right stick sensitivity": "Sensibilité du stick droit",
   "Right stick curve": "Courbe du stick droit",
+  "Before playing": "Avant de jouer",
 } satisfies Record<string, string>

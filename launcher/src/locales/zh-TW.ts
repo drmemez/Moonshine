@@ -2318,4 +2318,5 @@ export default {
   "Left stick curve": "左搖桿曲線",
   "Right stick sensitivity": "右搖桿靈敏度",
   "Right stick curve": "右搖桿曲線",
+  "Before playing": "遊戲前",
 } satisfies Record<string, string>
