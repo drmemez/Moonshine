@@ -86,6 +86,7 @@ import {
   updateSystemBadge,
   updateTopbarLiveChip,
 } from './shell'
+import { openQuickFind } from './quickfind'
 import { state } from './state'
 import {
   type Bootstrap,
@@ -403,9 +404,21 @@ function wireEvents(): void {
       if (handleSettingsShortcut(event)) return
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        if (state.tab !== 'Settings') selectTab('Settings')
-        else drawSettingsTabContent()
-        el<HTMLInputElement>('setting-search')?.focus()
+        openQuickFind({
+          selectTab: tab => selectTab(tab, true),
+          showSettings: (section, search) => {
+            if (section) state.settingsTab = section
+            state.search = search
+            if (state.tab !== 'Settings') selectTab('Settings')
+            else drawSettingsTabContent()
+            if (search) el<HTMLInputElement>('setting-search')?.focus()
+          },
+          // Play from the finder never doubles as Stop.
+          runAction: name => {
+            if (name === 'hero-play' && state.process?.active) return
+            void runAction(name)
+          },
+        })
         return
       }
 

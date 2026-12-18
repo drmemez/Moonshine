@@ -1836,3 +1836,27 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .notice-close:active {
   color: var(--fg-muted);
 }
+
+.quickfind {
+  inline-size: min(560px, calc(100vw - 48px));
+  margin-block-start: 12vh;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--card);
+  color: var(--fg);
+}
+.quickfind::backdrop { background: rgb(0 0 0 / 45%); }
+.quickfind-input { inline-size: 100%; font-size: 15px; }
+.quickfind-list { max-block-size: 50vh; overflow: auto; margin: 8px 0 0; padding: 0; list-style: none; }
+.quickfind-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: var(--r-in);
+  cursor: pointer;
+}
+.quickfind-list li[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.quickfind-kind { color: var(--fg-muted); font-size: 12px; }
+.quickfind-hint { margin: 8px 2px 0; color: var(--fg-muted); font-size: 12px; }
