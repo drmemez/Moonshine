@@ -6,7 +6,7 @@ All notable changes to Moonshine are listed here. The format follows
 in the VODKA builds it is forked from, are kept in
 [docs/vodka-changelog.md](docs/vodka-changelog.md).
 
-## [Unreleased]
+## [2.1.0-beta.4] - 2026-12-18
 
 ### Added
 
