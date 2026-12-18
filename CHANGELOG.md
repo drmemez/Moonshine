@@ -6,6 +6,17 @@ All notable changes to Moonshine are listed here. The format follows
 in the VODKA builds it is forked from, are kept in
 [docs/vodka-changelog.md](docs/vodka-changelog.md).
 
+## [2.1.0-beta.7] - 2026-12-18
+
+### Fixed
+
+- In the game: Pass and Go here in game did nothing. The backup taken before the move waited for the game to close, so the move stopped before it reached the game. The backup now runs while the game is open.
+- New game, no prologue made a save at the start of the prologue: the game's own list counts the prologue as chapter 1. It now starts at chapter 2, from a save the game wrote right after the prologue when one is kept.
+
+### Notes
+
+- A soft, fuzzy picture in the distance comes from Upscaler mode. Unset, it uses the Series X default, Performance, which renders at half resolution (1280x720 for 2560x1440). Quality or Native in Settings > Picture fixes it on cards that can afford it.
+
 ## [2.1.0-beta.6] - 2026-12-18
 
 ### Added
