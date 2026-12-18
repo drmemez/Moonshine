@@ -6,6 +6,24 @@ All notable changes to Moonshine are listed here. The format follows
 in the VODKA builds it is forked from, are kept in
 [docs/vodka-changelog.md](docs/vodka-changelog.md).
 
+## [2.1.0-beta.8] - 2026-12-18
+
+### Changed
+
+- In the game: Go here in game uses the game's own story jump. It lands in a few seconds, with everything before the mission set up and the mission on offer, instead of waiting for the game to offer every mission on the way. Most missions only start when you walk into them, so the old way could wait forever.
+- From inside a mission or cutscene, Go here asks once and then jumps anyway. Load the save the jump writes to leave the old mission behind.
+- Pass on a mission that is already running jumps to the next main mission instead.
+- Skip prologue jumps to chapter 2's first mission when the game is connected.
+- The game saves where a move lands, and Save the game now writes the game's autosave whenever you like.
+
+### Fixed
+
+- PC recommendations said shader replacements needed fixing on a correct install. The check compared against a fingerprint from before this build's shader changes. The release build now stops if the fingerprint and the shaders ever disagree.
+
+### Notes
+
+- The game's jump can reset cash and some per-mission stats. Set them again in the save editor afterwards.
+
 ## [2.1.0-beta.7] - 2026-12-18
 
 ### Fixed
