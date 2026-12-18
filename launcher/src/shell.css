@@ -261,13 +261,13 @@ select:disabled {
   display: flex;
   align-items: baseline;
   gap: 4px;
-  min-height: 30px;
+  min-height: 34px;
   padding: 6px 10px;
   border: 0;
   border-radius: var(--r-in);
   background: transparent;
   color: var(--fg-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .rail-update-btn:hover:not(:disabled) {
@@ -283,13 +283,14 @@ select:disabled {
 
 .rail-update-ver {
   font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 400;
-  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
 }
 
 .rail-update-label {
-  font-size: 12px;
+  font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
 }

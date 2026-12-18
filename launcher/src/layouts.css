@@ -307,8 +307,8 @@ html:is([lang="ja"], [lang="ko"], [lang^="zh"], [dir="rtl"]) .page-eyebrow { let
     text-align: center;
   }
 
-  & .rail-update-ver { font-size: 10px; overflow-wrap: anywhere; }
-  & .has-update .compact-update { display: block; font-size: 10px; }
+  & .rail-update-ver { font-size: 12px; overflow-wrap: anywhere; }
+  & .has-update .compact-update { display: block; font-size: 12px; }
 
   & .canvas-inner { padding-top: 6px; }
 
