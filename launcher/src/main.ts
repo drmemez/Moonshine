@@ -1,4 +1,5 @@
-import { isSaveEditorField, onSaveEditorInput, runSaveEditorAction } from './pages/save-editor'
+import { gameClosed, isSaveEditorField, onSaveEditorInput, runSaveEditorAction } from './pages/save-editor'
+import { refreshStoryPoints } from './pages/story-points'
 import { editRunner, resolvePendingImport, runRunnerAction } from './runner-actions'
 import type { DiagnosticLogLine, DiagnosticStatus } from './api/diagnostics'
 import { listenForProcessStatus } from './api/launcherShell'
@@ -537,6 +538,8 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
       if (wasActive) noteSessionEnd(state.process)
       if (state.tab === 'Saves') void refreshSaveSources()
       void refreshSaveProfiles()
+      void gameClosed()
+      void refreshStoryPoints()
       void refreshBindings()
       void Promise.all([refreshSettings(), refreshSession()]).then(reviewLastSession)
     }

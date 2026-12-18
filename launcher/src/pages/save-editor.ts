@@ -136,6 +136,26 @@ export function storySavesOpen(): boolean {
   return !!editor?.openId && editor.dataDir === state.config.paths.dataDir
 }
 
+/** The game writes saves while it runs: once it closes, the list and the open save are read again from disk,
+ *  so nothing on screen is older than the files. Changes not applied yet stay queued; they are applied to the
+ *  save as it is now. */
+export async function gameClosed(): Promise<void> {
+  const ed = editor
+  if (!ed || ed.dataDir !== state.config.paths.dataDir) return
+  await refreshStorySaves()
+  if (!ed.openId) return
+  if (!ed.saves?.some(s => s.id === ed.openId)) {
+    ed.openId = undefined
+    ed.summary = undefined
+    clearPending(ed)
+    redrawEditor()
+    return
+  }
+  ed.values = freshValues()
+  ed.rows = freshRows()
+  await reloadSummary()
+}
+
 export async function refreshStorySaves(): Promise<void> {
   const dataDir = state.config.paths.dataDir
   if (!dataDir) return
